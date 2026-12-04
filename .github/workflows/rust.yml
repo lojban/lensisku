@@ -118,6 +118,7 @@ jobs:
       WIKI_TEST_DATABASE_URL: postgres://postgres:security-test-only@127.0.0.1:55432/wiki_test
       LENSISKU_FEED_TEST_DATABASE_URL: postgres://postgres:security-test-only@127.0.0.1:55432/feed_test
       COLLECTIONS_TEST_DATABASE_URL: postgres://postgres:security-test-only@127.0.0.1:55432/lensisku_test
+      EXPORT_TEST_DATABASE_URL: postgres://postgres:security-test-only@127.0.0.1:55432/lensisku_test
       FLASHCARDS_TEST_DATABASE_URL: postgres://postgres:security-test-only@127.0.0.1:55432/lensisku_test
     steps:
     - uses: actions/checkout@v4
@@ -149,3 +150,4 @@ jobs:
         activity_feed_fixtures import_paths_current_behaviour
         merge_anonymous_progress_current_behaviour apply_mix_keeps_owner_progress_active
         dialogue_audio_cache_and_per_question_scores
+        keeps_last_dictionary_export_until_replacement_is_ready

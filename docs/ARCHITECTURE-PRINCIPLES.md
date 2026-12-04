@@ -49,6 +49,9 @@ These are the rules the lensisku backend follows, why, and where they are (or ar
   prerequisites, add-cards-to-level, level data in `export_collection_full`.
 - **Cache with explicit keys and invalidation.** `index.html` is cached in `utils/seo.rs` and
   reloaded when its mtime/size changes; locale catalogs are parsed once (`LazyLock`).
+- Public dictionary downloads serve the last successful export during refresh. Edits advance
+  a revision. Background and on-demand generation replace the whole artifact after success,
+  and a generation for an older revision cannot overwrite a newer artifact.
 - **Cap input-derived sizes**: actix payload limits, `pagination.rs` caps, clamp every
   user-controlled limit.
 - Justify performance changes with before/after measurements.

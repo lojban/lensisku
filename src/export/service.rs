@@ -434,9 +434,8 @@ pub async fn export_with_access_check(
     .await
 }
 
-/// `use_dictionary_cache`: when true, serve a recent row from `cached_dictionary_exports` (up to 4 days)
-/// instead of regenerating. Background refresh must pass `false` so exports actually rebuild after the
-/// daily skip window, instead of re-reading stale cache rows.
+/// Interactive exports can reuse a current-generation artifact for up to four days.
+/// The background refresh bypasses reuse and publishes a replacement after generation.
 #[allow(clippy::too_many_arguments)]
 pub async fn export_dictionary(
     pool: &Pool,
@@ -464,45 +463,37 @@ pub async fn export_dictionary(
         .await;
     }
 
-    if use_dictionary_cache {
-        let mut client = pool.get().await?;
-        let transaction = client.transaction().await?;
-
-        // Try to get from cache first using transaction. The cache key must include
-        // every option that affects output: target language, source language, format,
-        // and the positive_scores_only flag.
-        if let Some(row) = transaction
-            .query_opt(
-                "SELECT content, content_type, filename
-                 FROM cached_dictionary_exports
-                 WHERE language_tag = $1
-                   AND source_language_tag = $2
-                   AND format = $3
-                   AND positive_scores_only = $4
-                   AND created_at > NOW() - INTERVAL '4 days'",
-                &[
-                    &lang,
-                    &source_language_tag,
-                    &format.to_string(),
-                    &positive_scores_only,
-                ],
-            )
-            .await?
-        {
-            // Commit transaction since we successfully found a cached result
-            transaction.commit().await?;
-            return Ok((
-                row.get("content"),
-                row.get("content_type"),
-                row.get("filename"),
-            ));
-        }
-
-        // Commit transaction since we'll generate a new export
-        transaction.commit().await?;
+    let format_str = format.to_string();
+    let client = pool.get().await?;
+    // Read the revision before generation. Any concurrent edit then leaves the newly
+    // published file marked for refresh, even when this is the first export for the pair.
+    let row = client
+        .query_one(
+            "SELECT current.revision, cached.content, cached.content_type, cached.filename
+             FROM (SELECT dictionary_export_revision($1, $2) AS revision) current
+             LEFT JOIN cached_dictionary_exports cached
+               ON $5
+              AND cached.language_tag = $1
+              AND cached.source_language_tag = $2
+              AND cached.format = $3
+              AND cached.positive_scores_only = $4
+              AND cached.source_revision = current.revision
+              AND cached.created_at > NOW() - INTERVAL '4 days'",
+            &[
+                &lang,
+                &source_language_tag,
+                &format_str,
+                &positive_scores_only,
+                &use_dictionary_cache,
+            ],
+        )
+        .await?;
+    if let Some(content) = row.get::<_, Option<Vec<u8>>>("content") {
+        return Ok((content, row.get("content_type"), row.get("filename")));
     }
+    let revision: i64 = row.get("revision");
+    drop(client);
 
-    // If not in cache, or batch refresh bypassed cache read, generate
     let result = generate_export(
         pool,
         lang,
@@ -514,42 +505,41 @@ pub async fn export_dictionary(
     )
     .await?;
 
-    // Cache the result of on-demand dictionary exports so the next identical
-    // request does not pay the xelatex generation cost again.
-    if use_dictionary_cache && collection_id.is_none() {
-        let format_str = format.to_string();
-        match pool.get().await {
-            Ok(c) => {
-                if let Err(e) = c
-                    .execute(
-                        "INSERT INTO cached_dictionary_exports
-                         (language_tag, source_language_tag, format, positive_scores_only, content, content_type, filename)
-                         VALUES ($1, $2, $3, $4, $5, $6, $7)
-                         ON CONFLICT (language_tag, source_language_tag, format, positive_scores_only)
-                         DO UPDATE SET
-                            content = EXCLUDED.content,
-                            content_type = EXCLUDED.content_type,
-                            filename = EXCLUDED.filename,
-                            created_at = CURRENT_TIMESTAMP",
-                        &[
-                            &lang,
-                            &source_language_tag,
-                            &format_str,
-                            &positive_scores_only,
-                            &result.0.as_slice(),
-                            &result.1,
-                            &result.2,
-                        ],
-                    )
-                    .await
-                {
-                    error!("Failed to cache on-demand {} export for {}: {}", format, lang, e);
-                }
-            }
-            Err(e) => {
-                error!("Failed to get DB pool to cache on-demand {} export for {}: {}", format, lang, e);
-            }
-        }
+    // Replace the whole artifact atomically only after generation succeeds.
+    // An older generation finishing late must not overwrite a newer one.
+    let publication = async {
+        let client = pool.get().await?;
+        client
+            .execute(
+                "INSERT INTO cached_dictionary_exports
+                 (language_tag, source_language_tag, format, positive_scores_only,
+                  source_revision, content, content_type, filename)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+                 ON CONFLICT (language_tag, source_language_tag, format, positive_scores_only)
+                 DO UPDATE SET
+                    source_revision = EXCLUDED.source_revision,
+                    content = EXCLUDED.content,
+                    content_type = EXCLUDED.content_type,
+                    filename = EXCLUDED.filename,
+                    created_at = CURRENT_TIMESTAMP
+                 WHERE cached_dictionary_exports.source_revision <= EXCLUDED.source_revision",
+                &[
+                    &lang,
+                    &source_language_tag,
+                    &format_str,
+                    &positive_scores_only,
+                    &revision,
+                    &result.0,
+                    &result.1,
+                    &result.2,
+                ],
+            )
+            .await?;
+        Ok::<(), ExportError>(())
+    }
+    .await;
+    if let Err(error) = publication {
+        error!("Failed to cache {} export for {}: {}", format, lang, error);
     }
 
     Ok(result)
@@ -1931,7 +1921,6 @@ pub async fn list_cached_exports(pool: &Pool) -> Result<Vec<CachedExport>, Expor
     let mut client = pool.get().await?;
     let transaction = client.transaction().await?;
 
-    // Only list exports that are still within the cache TTL.
     let rows = transaction
         .query(
             "SELECT cde.language_tag, cde.source_language_tag,
@@ -1939,7 +1928,6 @@ pub async fn list_cached_exports(pool: &Pool) -> Result<Vec<CachedExport>, Expor
                 cde.positive_scores_only, cde.filename, cde.created_at
          FROM cached_dictionary_exports cde
          JOIN languages l ON cde.language_tag = l.tag
-         WHERE cde.created_at > NOW() - INTERVAL '4 days'
          ORDER BY l.realname",
             &[],
         )
@@ -1979,8 +1967,7 @@ pub async fn get_cached_export(
          WHERE language_tag = $1
            AND source_language_tag = $2
            AND format = $3
-           AND positive_scores_only = $4
-           AND created_at > NOW() - INTERVAL '4 days'",
+           AND positive_scores_only = $4",
             &[
                 &language_tag,
                 &source_language_tag,
@@ -2018,22 +2005,23 @@ pub async fn export_all_dictionaries(pool: &Pool) -> Result<(), ExportError> {
     // variant; other variants are generated on demand via the interactive endpoint.
     let cached_exports_rows = client
         .query(
-            "SELECT language_tag, source_language_tag, format, positive_scores_only, MAX(created_at) as last_export
+            "SELECT language_tag, format, created_at
              FROM cached_dictionary_exports
-             GROUP BY language_tag, source_language_tag, format, positive_scores_only",
-            &[],
+             WHERE source_language_tag = $1 AND positive_scores_only
+               AND source_revision = dictionary_export_revision(language_tag, source_language_tag)",
+            &[&DEFAULT_SOURCE_LANGUAGE_TAG],
         )
         .await?;
 
     let mut cached_exports = std::collections::HashMap::new();
     for row in cached_exports_rows {
         let lang_tag: String = row.get("language_tag");
-        let source_tag: String = row.get("source_language_tag");
         let format: String = row.get("format");
-        let positive_only: bool = row.get("positive_scores_only");
-        let last_export: DateTime<Utc> = row.get("last_export");
-        cached_exports.insert((lang_tag, source_tag, format, positive_only), last_export);
+        let last_export: DateTime<Utc> = row.get("created_at");
+        cached_exports.insert((lang_tag, format), last_export);
     }
+
+    drop(client);
 
     let canonical_options = ExportOptions {
         format: None,
@@ -2042,22 +2030,18 @@ pub async fn export_all_dictionaries(pool: &Pool) -> Result<(), ExportError> {
         source_lang: Some(DEFAULT_SOURCE_LANGUAGE_TAG.to_string()),
     };
 
-    for lang in languages {
-        for format in &[
-            ExportFormat::Pdf,
-            ExportFormat::LaTeX,
-            ExportFormat::Xml,
-            ExportFormat::Json,
-            ExportFormat::Tsv,
-        ] {
-            let format_str = format.to_string();
-            let cache_key = (
-                lang.clone(),
-                DEFAULT_SOURCE_LANGUAGE_TAG.to_string(),
-                format_str.clone(),
-                true,
-            );
-            if let Some(last_export_time) = cached_exports.get(&cache_key) {
+    // Publish machine-readable exports for all languages before starting the PDF work.
+    for format in [
+        ExportFormat::Xml,
+        ExportFormat::Json,
+        ExportFormat::Tsv,
+        ExportFormat::LaTeX,
+        ExportFormat::Pdf,
+    ] {
+        let format_str = format.to_string();
+        for lang in &languages {
+            if let Some(last_export_time) = cached_exports.get(&(lang.clone(), format_str.clone()))
+            {
                 let duration_since_last =
                     chrono::Utc::now().signed_duration_since(*last_export_time);
                 if duration_since_last < chrono::Duration::days(1) {
@@ -2074,11 +2058,10 @@ pub async fn export_all_dictionaries(pool: &Pool) -> Result<(), ExportError> {
                 lang, format
             );
 
-            // Must bypass DB cache read or we would keep re-storing stale blobs (< 4 days old).
-            match export_dictionary(
+            if let Err(error) = export_dictionary(
                 pool,
-                &lang,
-                *format,
+                lang,
+                format,
                 &canonical_options,
                 None,
                 DEFAULT_SOURCE_LANGID,
@@ -2087,35 +2070,10 @@ pub async fn export_all_dictionaries(pool: &Pool) -> Result<(), ExportError> {
             )
             .await
             {
-                Ok((content, content_type, filename)) => {
-                    let c = pool.get().await?;
-                    if let Err(e) = c
-                        .execute(
-                            "INSERT INTO cached_dictionary_exports
-                             (language_tag, source_language_tag, format, positive_scores_only, content, content_type, filename)
-                             VALUES ($1, $2, $3, $4, $5, $6, $7)
-                             ON CONFLICT (language_tag, source_language_tag, format, positive_scores_only)
-                             DO UPDATE SET
-                                content = EXCLUDED.content,
-                                content_type = EXCLUDED.content_type,
-                                filename = EXCLUDED.filename,
-                                created_at = CURRENT_TIMESTAMP",
-                            &[
-                                &lang,
-                                &DEFAULT_SOURCE_LANGUAGE_TAG,
-                                &format.to_string(),
-                                &true,
-                                &content,
-                                &content_type,
-                                &filename,
-                            ],
-                        )
-                        .await
-                    {
-                        error!("Failed to cache export for {}: {}", lang, e);
-                    }
-                }
-                Err(e) => error!("Failed to export {} dictionary to {}: {}", lang, format, e),
+                error!(
+                    "Failed to export {} dictionary to {}: {}",
+                    lang, format, error
+                );
             }
         }
     }
@@ -3141,6 +3099,113 @@ mod positive_scores_integration {
         cfg.dbname = Some(env::var("DB_NAME").expect("DB_NAME"));
         cfg.create_pool(Some(Runtime::Tokio1), tokio_postgres::NoTls)
             .unwrap()
+    }
+
+    #[tokio::test]
+    #[ignore = "requires EXPORT_TEST_DATABASE_URL with the migrated disposable schema"]
+    async fn keeps_last_dictionary_export_until_replacement_is_ready() {
+        let url = crate::test_db_guard::disposable_database_url("EXPORT_TEST_DATABASE_URL");
+        let manager = deadpool_postgres::Manager::new(url.parse().unwrap(), tokio_postgres::NoTls);
+        let pool = Pool::builder(manager).build().unwrap();
+        let client = pool.get().await.unwrap();
+        let suffix = std::process::id();
+        let tag = format!("export-test-{suffix}");
+        let langid: i32 = client
+            .query_one(
+                "INSERT INTO languages (tag, englishname, lojbanname, realname)
+                 VALUES ($1, 'Export test language', 'Export test language', 'Export test language')
+                 RETURNING langid",
+                &[&tag],
+            )
+            .await
+            .unwrap()
+            .get(0);
+        let userid: i32 = client
+            .query_one(
+                "INSERT INTO users (username, password, email, created_at, role)
+                 VALUES ($1, 'unused', $2, NOW(), 'user') RETURNING userid",
+                &[&tag, &format!("{tag}@example.invalid")],
+            )
+            .await
+            .unwrap()
+            .get(0);
+        let valsiid: i32 = client
+            .query_one(
+                "INSERT INTO valsi (word, typeid, userid, time)
+                 VALUES ($1, 1, $2, 0) RETURNING valsiid",
+                &[&tag, &userid],
+            )
+            .await
+            .unwrap()
+            .get(0);
+        let definitionid: i32 = client
+            .query_one(
+                "INSERT INTO definitions (langid, valsiid, definitionnum, definition, userid, time)
+                 VALUES ($1, $2, 1, 'original export text', $3, 0) RETURNING definitionid",
+                &[&langid, &valsiid, &userid],
+            )
+            .await
+            .unwrap()
+            .get(0);
+        let options = ExportOptions {
+            positive_scores_only: Some(false),
+            ..Default::default()
+        };
+        let generate = || {
+            export_dictionary(
+                &pool,
+                &tag,
+                ExportFormat::Xml,
+                &options,
+                None,
+                1,
+                "jbo",
+                true,
+            )
+        };
+        let download = || get_cached_export(&pool, &tag, "jbo", "xml", false);
+
+        let (original, _, _) = generate().await.unwrap();
+        assert!(String::from_utf8_lossy(&original).contains("original export text"));
+        client
+            .execute(
+                "UPDATE definitions SET definition = 'replacement export text'
+                 WHERE definitionid = $1",
+                &[&definitionid],
+            )
+            .await
+            .unwrap();
+        assert_eq!(download().await.unwrap().0, original);
+
+        let (replacement, _, _) = generate().await.unwrap();
+        assert!(String::from_utf8_lossy(&replacement).contains("replacement export text"));
+        assert_eq!(download().await.unwrap().0, replacement);
+
+        client
+            .execute(
+                "UPDATE cached_dictionary_exports SET created_at = NOW() - INTERVAL '5 days'
+                 WHERE language_tag = $1",
+                &[&tag],
+            )
+            .await
+            .unwrap();
+        let cached = list_cached_exports(&pool).await.unwrap();
+        assert!(cached.iter().any(|entry| entry.language_tag == tag));
+        assert_eq!(download().await.unwrap().0, replacement);
+
+        // An official headword change also invalidates exports through the all-language rafsi trigger.
+        let renamed = format!("{tag}-renamed");
+        client
+            .execute(
+                "UPDATE valsi SET word = $1 WHERE valsiid = $2",
+                &[&renamed, &valsiid],
+            )
+            .await
+            .unwrap();
+        assert_eq!(download().await.unwrap().0, replacement);
+        let (updated, _, _) = generate().await.unwrap();
+        assert!(String::from_utf8_lossy(&updated).contains(&renamed));
+        assert_eq!(download().await.unwrap().0, updated);
     }
 
     fn parse_entries(bytes: &[u8]) -> Vec<serde_json::Value> {
