@@ -1,7 +1,7 @@
 <template>
   <UnsavedChangesDialog />
   <BackgroundComponent />
-  <div v-if="isWinterSeason" class="snowflakes" aria-hidden="true">
+  <div v-if="showSeasonalEffects" class="snowflakes" aria-hidden="true">
     <div
       v-for="(flake, index) in snowflakes"
       :key="index"
@@ -12,7 +12,7 @@
     </div>
   </div>
 
-  <div v-if="isWinterSeason && showPyro" class="pyro" />
+  <div v-if="showSeasonalEffects && showPyro" class="pyro" />
   <!-- Full-viewport spinner only while the first client route boots (prerendered shell + auth).
        Later navigations keep the current page live and show the top progress bar instead. -->
   <div
@@ -498,6 +498,12 @@ const isWinterSeason = computed(() => {
   return now >= startDate && now < endDate
 })
 
+// Lingo (Duolingo-style) routes use their own full-bleed shell: no ambient snow or fireworks there.
+const isLingoRoute = computed(
+  () => Boolean(route.meta.lingoShell) || /(^|\/)lingo(\/|$)/.test(route.path)
+)
+const showSeasonalEffects = computed(() => isWinterSeason.value && !isLingoRoute.value)
+
 const generateSnowflakes = () =>
   Array(6)
     .fill(null)
@@ -509,7 +515,17 @@ const generateSnowflakes = () =>
 
 const snowflakes = ref(generateSnowflakes())
 
+let pyroTimer: ReturnType<typeof setTimeout> | undefined
+const triggerPyro = () => {
+  showPyro.value = true
+  if (pyroTimer) clearTimeout(pyroTimer)
+  pyroTimer = setTimeout(() => {
+    showPyro.value = false
+  }, 3000)
+}
+
 const handleLogoClick = async () => {
+  triggerPyro()
   await router.push({ path: homePath.value, query: {} })
   await nextTick()
   document.querySelector('.feed-page__body')?.scrollTo({ top: 0, behavior: 'instant' })
