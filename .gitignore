@@ -1,3 +1,9 @@
+# Local editor state and generated artifacts
+.DS_Store
+.vscode/
+/.playwright-mcp/
+/scripts/files/guaspi-en.json
+
 mail_archive.db
 lojban-list
 target
