@@ -297,9 +297,11 @@ export const fetchSemanticGraph = (params: Record<string, unknown>, signal?: Abo
   }
   return api.get('/jbovlaste/semantic-graph', { params: finalParams, signal })
 }
-export const getValsiDetails = (id: number | string) => api.get(`/jbovlaste/valsi/${id}`)
-export const getValsiDefinitions = (id: number | string) =>
-  api.get(`/jbovlaste/valsi/${id}/definitions`)
+type EntryParams = { source_langid?: string; highlight_definition_id?: string }
+export const getValsiDetails = (id: number | string, params?: EntryParams) =>
+  api.get('/jbovlaste/valsi/' + encodeURIComponent(String(id)), { params })
+export const getValsiDefinitions = (id: number | string, params?: EntryParams) =>
+  api.get('/jbovlaste/valsi/' + encodeURIComponent(String(id)) + '/definitions', { params })
 
 export const getValsiSoundBlob = (idOrWord: string | number) =>
   api.get(`/jbovlaste/valsi/${encodeURIComponent(String(idOrWord))}/sound`, {

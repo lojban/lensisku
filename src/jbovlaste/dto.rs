@@ -185,8 +185,41 @@ impl From<&crate::collections::dto::CollectionItemResponse> for FilteredCollecti
 }
 #[derive(Debug, Deserialize, ToSchema)]
 pub struct ValsiDefinitionsQuery {
+    pub source_langid: Option<i32>,
+    pub highlight_definition_id: Option<i32>,
     pub langid: Option<i32>,
     pub username: Option<String>,
+}
+
+/// Keep the spelling, source and highlighted definition consistent on every entry route.
+pub struct EntryLookup {
+    pub id: Option<i32>,
+    pub word: String,
+    pub source: Option<i32>,
+    pub highlight: Option<i32>,
+}
+
+impl EntryLookup {
+    pub fn new(path: &str, source: Option<i32>, highlight: Option<i32>) -> Self {
+        // A highlighted path is a spelling, including numeric headwords.
+        let id = if highlight.is_none() && path.bytes().all(|b| b.is_ascii_digit()) {
+            path.parse().ok()
+        } else {
+            None
+        };
+        Self {
+            id,
+            word: path.replace('_', " "),
+            source: source.or_else(|| (id.is_none() && highlight.is_none()).then_some(1)),
+            highlight,
+        }
+    }
+}
+
+impl ValsiDefinitionsQuery {
+    pub fn lookup(&self, path: &str) -> EntryLookup {
+        EntryLookup::new(path, self.source_langid, self.highlight_definition_id)
+    }
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
@@ -543,4 +576,30 @@ pub struct SemanticGraphEdge {
 pub struct SemanticGraphResponse {
     pub nodes: Vec<SemanticGraphNode>,
     pub edges: Vec<SemanticGraphEdge>,
+}
+
+#[cfg(test)]
+mod entry_lookup_tests {
+    use super::*;
+
+    #[test]
+    fn activity_links_identify_the_source_without_using_the_translation_language() {
+        let query = actix_web::web::Query::<ValsiDefinitionsQuery>::from_query(
+            "highlight_definition_id=91048&langid=2",
+        )
+        .unwrap();
+        let entry = query.lookup("ziu");
+        assert_eq!(entry.highlight, Some(91048));
+        assert_eq!(entry.source, None);
+        assert_eq!(entry.word, "ziu");
+        assert_eq!(EntryLookup::new("two_words", None, None).word, "two words");
+        assert_eq!(EntryLookup::new("ziu", None, None).source, Some(1));
+        assert_eq!(EntryLookup::new("101", None, None).id, Some(101));
+        assert_eq!(EntryLookup::new("101", None, None).source, None);
+        assert_eq!(EntryLookup::new("101", None, Some(42)).id, None);
+        assert!(actix_web::web::Query::<ValsiDefinitionsQuery>::from_query(
+            "highlight_definition_id=2147483648"
+        )
+        .is_err());
+    }
 }

@@ -27,6 +27,7 @@ const props = defineProps({
     type: Boolean,
     default: true,
   },
+  sourceLangId: { type: Number, default: 1 },
   langId: {
     type: String,
     default: '',
@@ -264,7 +265,13 @@ const renderContent = async () => {
               }
             },
             renderer(token) {
-              const url = new URL(`/valsi/${token.href.replace(/ /g, '_')}`, window.location.origin)
+              const url = new URL(
+                '/valsi/' + encodeURIComponent(token.href.replace(/ /g, '_')),
+                window.location.origin
+              )
+              if (props.sourceLangId && props.sourceLangId !== 1) {
+                url.searchParams.set('source_langid', String(props.sourceLangId))
+              }
               if (props.langId) url.searchParams.set('langid', props.langId)
               if (props.username) url.searchParams.set('username', props.username)
               return `<a
@@ -361,7 +368,7 @@ onMounted(() => {
 })
 
 watch(
-  () => props.content,
+  [() => props.content, () => props.sourceLangId],
   () => {
     contentKey.value++
     renderQueued = false

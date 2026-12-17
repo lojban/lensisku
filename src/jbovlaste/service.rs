@@ -27,7 +27,7 @@ pub async fn definition_cache_target(pool: &Pool, definition_id: i32) -> Option<
 }
 
 use super::broadcast::Broadcaster;
-use super::dto::ClientIdGroup;
+use super::dto::{ClientIdGroup, EntryLookup};
 use super::{
     AddDefinitionRequest, BulkImportParams, DefinitionListResponse, DefinitionResponse, Example,
     GetImageDefinitionQuery, ImageData, KeywordMapping, ListDefinitionsQuery,
@@ -2356,19 +2356,32 @@ pub async fn get_valsi_sound_urls_from_db(
     Ok(result)
 }
 
+// A highlight selects the owning entry, so the definitions query still returns all its senses.
+pub(super) const ENTRY_FILTER: &str = "v.typeid <> 16
+        AND (($1::int IS NOT NULL AND v.valsiid = $1) OR ($1 IS NULL AND v.word = $2))
+        AND ($3::int IS NULL OR v.source_langid = $3)
+        AND ($4::int IS NULL OR v.valsiid = (SELECT valsiid FROM definitions WHERE definitionid = $4))";
+
+fn entry_sound_url(row: &tokio_postgres::Row) -> Option<String> {
+    row.get::<_, bool>("has_sound").then(|| {
+        format!(
+            "/api/jbovlaste/valsi/{}/sound",
+            row.get::<_, i32>("valsiid")
+        )
+    })
+}
+
 pub async fn get_entry_details(
     pool: &Pool,
-    id_or_word: &str,
+    entry: &EntryLookup,
     parsers: Option<&Arc<HashMap<i32, Peg>>>,
 ) -> Result<ValsiDetail, AppError> {
     let mut client = pool.get().await?;
     let transaction = client.transaction().await?;
 
-    let id_or_word = id_or_word.replace('_', " ");
-
     let result = transaction
         .query_opt(
-            "SELECT v.valsiid, v.word, vt.descriptor as type_name, v.rafsi, v.source_langid,
+            &format!("SELECT v.valsiid, v.word, vt.descriptor as type_name, v.rafsi, v.source_langid,
              v.cached_decomposition, v.canonical_word, v.related_expansion_key, v.trivial_se_checked,
              (SELECT COUNT(c.commentid)
               FROM threads t
@@ -2376,11 +2389,8 @@ pub async fn get_entry_details(
               WHERE t.valsiid = v.valsiid AND t.definitionid = 0) as comment_count
              FROM valsi v
              JOIN valsitypes vt ON v.typeid = vt.typeid
-             WHERE v.typeid <> 16 AND CASE
-                WHEN $1 ~ '^\\d+$' THEN v.valsiid = $1::int AND v.source_langid = 1
-                ELSE v.word = $2 AND v.source_langid = 1
-            END",
-            &[&id_or_word, &id_or_word],
+             WHERE {}", ENTRY_FILTER),
+            &[&entry.id, &entry.word, &entry.source, &entry.highlight],
         )
         .await?;
 
@@ -2409,6 +2419,10 @@ pub async fn get_entry_details(
                 related_forms: Vec::new(),
             };
 
+            if detail.source_langid != 1 {
+                transaction.commit().await?;
+                return Ok(detail);
+            }
             let mut key = row.get::<_, Option<String>>("related_expansion_key");
             let mut base_word = None;
             if !row.get::<_, bool>("trivial_se_checked")
@@ -4193,7 +4207,7 @@ pub async fn get_definition(
     let transaction = client.transaction().await?;
 
     // Get main definition details
-    let row = transaction.query_one(
+    let row = transaction.query_opt(
         "
         WITH image_check AS (
             SELECT EXISTS (
@@ -4201,7 +4215,9 @@ pub async fn get_definition(
                 WHERE definition_id = $1
             ) as has_image
         )
-        SELECT d.*, v.rafsi as official_rafsi, d.rafsi as experimental_rafsi, v.word as valsiword, v.valsiid as valsiid, v.source_langid, v.typeid as valsi_typeid,
+        SELECT d.*, v.rafsi as official_rafsi, d.rafsi as experimental_rafsi, v.word as valsiword, v.valsiid as valsiid, v.typeid as valsi_typeid,
+                EXISTS (SELECT 1 FROM valsi_sounds vs WHERE vs.valsi_id = v.valsiid
+                        AND octet_length(vs.sound_data) > 0 AND vs.mime_type LIKE 'audio/%') AS has_sound,
                 l.realname as langrealname, u.username,
                 vt.descriptor as type_name,
                 i.has_image,
@@ -4224,16 +4240,17 @@ pub async fn get_definition(
          JOIN languages l ON d.langid = l.langid
          CROSS JOIN image_check i
          JOIN users u ON d.userid = u.userid
-         WHERE d.definitionid = $1
-         AND v.source_langid = 1",
+         WHERE d.definitionid = $1",
         &[&definition_id, &user_id],
     ).await?;
 
-    let source_langid: i32 = row.get("source_langid");
+    let Some(row) = row else {
+        return Ok(None);
+    };
     let valsi_typeid: i16 = row.get("valsi_typeid");
 
-    // Lojban valsi (including phrases) can have glosswords; place keywords skip phrases.
-    let (gloss_keywords, place_keywords) = if source_langid == 1 {
+    // Dictionary entries (including phrases) can have glosswords; place keywords skip phrases.
+    let (gloss_keywords, place_keywords) = {
         let gloss_keywords_rows = transaction
             .query(
                 "SELECT n.word, n.meaning
@@ -4276,14 +4293,11 @@ pub async fn get_definition(
         };
 
         (Some(gloss_keywords), Some(place_keywords))
-    } else {
-        (None, None)
     };
 
     transaction.commit().await?;
 
     // Fetch examples
-    let client = pool.get().await?;
     let example_rows = client
         .query(
             "SELECT e.exampleid, e.content, e.examplenum, e.time, u.username
@@ -4306,14 +4320,10 @@ pub async fn get_definition(
         })
         .collect();
 
-    let word: String = row.get("valsiword");
-    #[allow(clippy::cloned_ref_to_slice_refs)]
-    let sound_urls = get_valsi_sound_urls_from_db(pool, &[word.clone()]).await?;
-
     let definition = DefinitionDetail {
         similarity: None,
         embedding: None,
-        sound_url: sound_urls.get(&word).cloned().flatten(),
+        sound_url: entry_sound_url(&row),
         definitionid: row.get("definitionid"),
         valsiword: row.get("valsiword"),
         valsiid: row.get("valsiid"),
@@ -5409,7 +5419,7 @@ pub async fn update_vote(
 
 pub async fn get_definitions_by_entry(
     pool: &Pool,
-    id_or_word: &str,
+    entry: &EntryLookup,
     user_id: Option<i32>,
     preferred_langid: Option<i32>,
     preferred_username: Option<String>,
@@ -5418,23 +5428,25 @@ pub async fn get_definitions_by_entry(
     let transaction = client.transaction().await?;
 
     // Build the base query that works for both ID and word lookups
-    let base_query = "WITH definition_ranks AS (
+    let base_query = format!("WITH definition_ranks AS (
             SELECT DISTINCT ON (d.definitionid)
                    d.*, v.rafsi as official_rafsi, d.rafsi as experimental_rafsi,
                    v.word as valsiword,
+                   EXISTS (SELECT 1 FROM valsi_sounds vs WHERE vs.valsi_id = v.valsiid
+                           AND octet_length(vs.sound_data) > 0 AND vs.mime_type LIKE 'audio/%') AS has_sound,
                    v.valsiid,
                    vt.descriptor as type_name,
                    l.realname as langrealname,
                    u.username,
                    EXISTS(SELECT 1 FROM definition_images WHERE definition_id = d.definitionid) as has_image,
                    CASE
-                       WHEN $3::int IS NOT NULL THEN can_edit_definition(d.definitionid, $3)
+                       WHEN $5::int IS NOT NULL THEN can_edit_definition(d.definitionid, $5)
                        ELSE false
                    END as can_edit,
                    CASE
-                       WHEN $4::int IS NOT NULL AND $5::text IS NOT NULL AND d.langid = $4 AND u.username = $5 THEN 1
-                       WHEN $4::int IS NOT NULL AND d.langid = $4 THEN 2
-                       WHEN $5::text IS NOT NULL AND u.username = $5 THEN 3
+                       WHEN $6::int IS NOT NULL AND $7::text IS NOT NULL AND d.langid = $6 AND u.username = $7 THEN 1
+                       WHEN $6::int IS NOT NULL AND d.langid = $6 THEN 2
+                       WHEN $7::text IS NOT NULL AND u.username = $7 THEN 3
                        ELSE 4
                    END as sort_rank
             FROM definitions d
@@ -5442,26 +5454,23 @@ pub async fn get_definitions_by_entry(
             JOIN users u ON d.userid = u.userid
             JOIN valsi v ON d.valsiid = v.valsiid
             JOIN valsitypes vt ON v.typeid = vt.typeid
-            WHERE v.typeid <> 16 AND CASE
-                WHEN $1 ~ '^\\d+$' THEN v.valsiid = $1::int AND v.source_langid = 1
-                ELSE v.word = $2 AND v.source_langid = 1
-            END
+            WHERE {}
         )
         SELECT r.*
         FROM definition_ranks r
-        ORDER BY r.sort_rank, r.langid, r.time DESC".to_string();
-
-    let id_or_word = id_or_word.replace('_', " ");
+        ORDER BY r.sort_rank, r.langid, r.time DESC", ENTRY_FILTER);
 
     let mut definitions: Vec<DefinitionDetail> = transaction
         .query(
             &base_query,
             &[
-                &id_or_word,         // $1
-                &id_or_word,         // $2
-                &user_id,            // $3
-                &preferred_langid,   // $4
-                &preferred_username, // $5
+                &entry.id,
+                &entry.word,
+                &entry.source,
+                &entry.highlight,
+                &user_id,
+                &preferred_langid,
+                &preferred_username,
             ],
         )
         .await?
@@ -5495,7 +5504,7 @@ pub async fn get_definitions_by_entry(
             can_edit: row.get("can_edit"),
             created_at: row.get("created_at"),
             has_image: row.get("has_image"),
-            sound_url: None,
+            sound_url: entry_sound_url(row),
             metadata: None,
             examples: None,
             decomposition: None,
@@ -5504,11 +5513,9 @@ pub async fn get_definitions_by_entry(
         .collect();
 
     // Rest of the function remains the same...
-    if definitions.is_empty() {
+    let Some(valsi_id) = definitions.first().map(|d| d.valsiid) else {
         return Ok(definitions);
-    }
-
-    let valsi_id = definitions[0].valsiid;
+    };
 
     // Get all definition IDs
     let def_ids: Vec<i32> = definitions.iter().map(|d| d.definitionid).collect();
@@ -5562,12 +5569,8 @@ pub async fn get_definitions_by_entry(
         )
         .await?;
 
-    let words: Vec<String> = definitions.iter().map(|d| d.valsiword.clone()).collect();
-    let sound_urls = get_valsi_sound_urls_from_db(pool, &words).await?;
-
     // Update definitions with the collected data
     for def in &mut definitions {
-        def.sound_url = sound_urls.get(&def.valsiword).cloned().flatten();
         // Update comment count
         if let Some(row) = comment_counts
             .iter()
@@ -7524,6 +7527,74 @@ mod rafsi_authority_tests {
 mod wiki_redirect_tests {
     use super::*;
 
+    async fn check_multilingual_routes(pool: &Pool) {
+        use crate::jbovlaste::controller;
+        use actix_web::{http::StatusCode, test, web, App};
+
+        // A shared spelling must never mix definitions or audio across dictionaries.
+        pool.get()
+            .await
+            .unwrap()
+            .batch_execute(
+                "
+            INSERT INTO valsi (valsiid, word, source_langid, typeid)
+            VALUES (100, 'ziu', 1, 15), (101, 'ziu', 316, 15);
+            INSERT INTO definitions (definitionid, valsiid, definition)
+            VALUES (100, 100, 'other'), (101, 101, 'first'), (102, 101, 'second');
+            INSERT INTO valsi_sounds VALUES (100, 'audio', 'audio/ogg');
+        ",
+            )
+            .await
+            .unwrap();
+
+        let app = test::init_service(
+            App::new()
+                .app_data(web::Data::new(pool.clone()))
+                .app_data(web::Data::new(Arc::new(HashMap::<i32, Peg>::new())))
+                .service(controller::get_entry_details)
+                .service(controller::get_definitions_by_entry)
+                .service(controller::get_definition)
+                .service(controller::get_valsi_sound),
+        )
+        .await;
+        for (path, expected) in [
+            ("ziu", 100),
+            ("101", 101),
+            ("ziu?source_langid=316", 101),
+            ("ziu?highlight_definition_id=101&langid=2", 101),
+        ] {
+            let req = test::TestRequest::get()
+                .uri(&format!("/valsi/{path}"))
+                .to_request();
+            let body: serde_json::Value = test::call_and_read_body_json(&app, req).await;
+            assert_eq!(body["valsi"]["valsiid"], expected);
+        }
+        let req = test::TestRequest::get()
+            .uri("/valsi/ziu/definitions?highlight_definition_id=101")
+            .to_request();
+        let defs: Vec<DefinitionDetail> = test::call_and_read_body_json(&app, req).await;
+        assert_eq!(defs.len(), 2);
+        assert!(defs
+            .iter()
+            .all(|d| d.valsiid == 101 && d.sound_url.is_none()));
+        let req = test::TestRequest::get().uri("/definition/101").to_request();
+        let def: DefinitionDetail = test::call_and_read_body_json(&app, req).await;
+        assert_eq!(def.valsiid, 101);
+        for uri in [
+            "/valsi/ziu?source_langid=1&highlight_definition_id=101",
+            "/valsi/wrong/definitions?highlight_definition_id=101",
+            "/valsi/ziu/sound?source_langid=316",
+            "/definition/999",
+        ] {
+            let req = test::TestRequest::get().uri(uri).to_request();
+            assert_eq!(
+                test::call_service(&app, req).await.status(),
+                StatusCode::NOT_FOUND,
+                "{uri}"
+            );
+        }
+    }
+
     // Run against a fresh disposable database with WIKI_TEST_DATABASE_URL.
     #[tokio::test]
     #[ignore = "requires WIKI_TEST_DATABASE_URL pointing to a fresh disposable database"]
@@ -7549,30 +7620,51 @@ mod wiki_redirect_tests {
                 .unwrap();
             client.batch_execute(assertions).await.unwrap();
         }
-        let dictionary = get_entry_details(&pool, "vlasisku", None).await.unwrap();
+        let dictionary = get_entry_details(&pool, &EntryLookup::new("vlasisku", None, None), None)
+            .await
+            .unwrap();
         assert_eq!(dictionary.type_name, "phrase");
         assert_eq!(
-            get_entry_details(&pool, &dictionary.valsiid.to_string(), None)
-                .await
-                .unwrap()
-                .valsiid,
+            get_entry_details(
+                &pool,
+                &EntryLookup::new(&dictionary.valsiid.to_string(), None, None),
+                None
+            )
+            .await
+            .unwrap()
+            .valsiid,
             dictionary.valsiid
         );
         // The first row is the wiki page; its numeric id must not resolve in the dictionary.
-        assert!(get_entry_details(&pool, "1", None)
-            .await
-            .unwrap_err()
-            .to_string()
-            .contains("Valsi not found"));
-        let definitions = get_definitions_by_entry(&pool, "vlasisku", None, None, None)
-            .await
-            .unwrap();
+        assert!(
+            get_entry_details(&pool, &EntryLookup::new("1", None, None), None)
+                .await
+                .unwrap_err()
+                .to_string()
+                .contains("Valsi not found")
+        );
+        let definitions = get_definitions_by_entry(
+            &pool,
+            &EntryLookup::new("vlasisku", None, None),
+            None,
+            None,
+            None,
+        )
+        .await
+        .unwrap();
         assert_eq!(definitions.len(), 1);
         assert_eq!(definitions[0].definition, "dictionary body");
-        assert!(get_definitions_by_entry(&pool, "1", None, None, None)
-            .await
-            .unwrap()
-            .is_empty());
+        check_multilingual_routes(&pool).await;
+        assert!(get_definitions_by_entry(
+            &pool,
+            &EntryLookup::new("1", None, None),
+            None,
+            None,
+            None
+        )
+        .await
+        .unwrap()
+        .is_empty());
         let wiki = get_wiki_by_word(&pool, "vlasisku", None)
             .await
             .unwrap()

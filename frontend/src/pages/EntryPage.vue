@@ -10,11 +10,12 @@
           <AudioPlayer
             v-if="definitions.length > 0 && definitions[0].sound_url"
             :url="definitions[0].sound_url"
-            :valsi-id-or-word="paramStr(route.params.id)"
+            :valsi-id-or-word="String(valsi.valsiid)"
             class="shrink-0"
           />
         </template>
         <template #meta>
+          <span v-if="sourceLanguage" class="text-sm font-medium">{{ sourceLanguage }}</span>
           <span
             class="inline-flex shrink-0 items-center rounded-full px-2.5 py-1 text-xs font-medium sm:px-3 sm:text-sm"
             :class="getTypeClass(valsi.type_name)"
@@ -165,7 +166,7 @@
             <div class="flex justify-between items-start">
               <div>
                 <RouterLink
-                  :to="`/valsi/${trans.valsiword}?highlight_definition_id=${trans.definitionid}`"
+                  :to="`/valsi/${encodeURIComponent(trans.valsiword.replace(/ /g, '_'))}?highlight_definition_id=${trans.definitionid}`"
                   class="font-bold text-blue-600 hover:underline"
                 >
                   {{ trans.valsiword }}
@@ -225,7 +226,7 @@ import { useAuth } from '@/composables/useAuth'
 import { useCollectionsCache } from '@/composables/useCollectionsCache'
 import { useError } from '@/composables/useError'
 import { useSeoHead } from '@/composables/useSeoHead'
-import { paramStr } from '@/utils/routeQuery'
+import { paramStr, queryStr } from '@/utils/routeQuery'
 
 const route = useRoute()
 
@@ -257,17 +258,26 @@ const relatedForms = ref([])
 const isLoading = ref(true)
 const { showError, clearError } = useError()
 
+const sourceLanguage = computed(() => {
+  if (!valsi.value || valsi.value.source_langid === 1) return ''
+  const language = languages.value.find((lang) => lang.id === valsi.value.source_langid)
+  return language?.real_name || language?.english_name || language?.tag
+})
+
 const entryTitle = computed(() => valsi.value?.word || t('entryPage.entry'))
 const entryDescription = computed(() => {
   const v = valsi.value
   if (!v) return ''
+  if (v.source_langid !== 1) return [v.word, sourceLanguage.value].filter(Boolean).join(' — ')
   const typeLabel = tm('wordTypes')[v.type_name]
   return t('entryPage.metaDescription', { word: v.word, type: typeLabel })
 })
 const entryPathWithoutLocale = computed(() => {
   const word = valsi.value?.canonical_word || valsi.value?.word || paramStr(route.params.id)
   if (!word) return route.path.replace(/^\/(en|jbo|ru|ja|zh)/, '') || '/valsi'
-  return `/valsi/${encodeURIComponent(String(word).replace(/ /g, '_'))}`
+  const source = valsi.value?.source_langid
+  const suffix = source && source !== 1 ? '?source_langid=' + source : ''
+  return '/valsi/' + encodeURIComponent(String(word).replace(/ /g, '_')) + suffix
 })
 
 useSeoHead({
@@ -277,22 +287,39 @@ useSeoHead({
   pathWithoutLocale: entryPathWithoutLocale,
 })
 
-// Remove the local getTypeClass implementation
+let requestId = 0
+const highlightedDefinitionId = computed(() => queryStr(route.query.highlight_definition_id))
+const sourceId = computed(() => queryStr(route.query.source_langid))
 
 const fetchDefinitionsDetails = async () => {
+  const current = ++requestId
+  const params = {
+    highlight_definition_id: highlightedDefinitionId.value || undefined,
+    source_langid: sourceId.value || undefined,
+  }
   isLoading.value = true
   clearError()
 
   try {
     const valsiId = paramStr(route.params.id)
     const [valsiRes, defsRes] = await Promise.all([
-      getValsiDetails(valsiId),
-      getValsiDefinitions(valsiId),
+      getValsiDetails(valsiId, params),
+      getValsiDefinitions(valsiId, params),
     ])
 
-    valsi.value = valsiRes.data.valsi
-
-    definitions.value = defsRes.data
+    if (current !== requestId) return
+    const entry = valsiRes.data.valsi
+    if (
+      !defsRes.data.every((def) => def.valsiid === entry.valsiid) ||
+      (params.source_langid && entry.source_langid !== Number(params.source_langid)) ||
+      (params.highlight_definition_id &&
+        !defsRes.data.some((def) => def.definitionid === Number(params.highlight_definition_id)))
+    ) {
+      throw new Error()
+    }
+    valsi.value = entry
+    definitions.value = defsRes.data.map((def) => ({ ...def, source_langid: entry.source_langid }))
+    scrollToDefinition(current)
     const related = valsiRes.data.valsi.related_forms || []
     const relatedResults = await Promise.allSettled(
       related.map(async (form) => ({
@@ -300,11 +327,15 @@ const fetchDefinitionsDetails = async () => {
         definitions: (await getValsiDefinitions(form.valsiid)).data,
       }))
     )
+    if (current !== requestId) return
     relatedForms.value = relatedResults.flatMap((result) =>
       result.status === 'fulfilled' && result.value.definitions.length ? [result.value] : []
     )
   } catch (e) {
-    if (e.response?.status === 404) {
+    if (current !== requestId) return
+    valsi.value = null
+    definitions.value = []
+    if (e.response?.status === 404 && !params.highlight_definition_id && !params.source_langid) {
       router.push({
         path: '/valsi/add',
         query: {
@@ -315,38 +346,25 @@ const fetchDefinitionsDetails = async () => {
       })
       return
     }
-    showError(e.response?.data || t('entryPage.loadError'))
+    showError(t('entryPage.loadError'))
     console.error('Error fetching valsi details:', e)
   } finally {
-    isLoading.value = false
+    if (current === requestId) isLoading.value = false
   }
 }
 
-// Watch for route changes to handle navigation between different valsi
-watch(
-  () => route.params.id,
-  async (newId, oldId) => {
-    if (newId !== oldId) {
-      await fetchDefinitionsDetails()
-    }
-  }
-)
+watch([() => route.params.id, highlightedDefinitionId, sourceId], () => {
+  valsi.value = null
+  definitions.value = []
+  relatedForms.value = []
+  void fetchDefinitionsDetails()
+})
 
-watch(
-  () => route.query.highlight_definition_id,
-  (newVal) => {
-    if (newVal) {
-      scrollToDefinition()
-    }
-  }
-)
-
-const highlightedDefinitionId = computed(() => route.query.highlight_definition_id)
-
-const scrollToDefinition = () => {
-  const definitionId = route.query.highlight_definition_id
-  if (definitionId) {
+const scrollToDefinition = (current: number) => {
+  const definitionId = highlightedDefinitionId.value
+  if (/^[0-9]+$/.test(definitionId)) {
     setTimeout(() => {
+      if (current !== requestId) return
       const element = document.querySelector(`[data-definition-id="${definitionId}"]`)
       if (element) {
         element.scrollIntoView({ behavior: 'smooth', block: 'center' })
@@ -363,9 +381,6 @@ onMounted(async () => {
     void preloadCollections()
   }
   await fetchDefinitionsDetails()
-  if (highlightedDefinitionId.value) {
-    scrollToDefinition()
-  }
   const langsResponse = await getLanguages()
   languages.value = langsResponse.data
 })
@@ -380,6 +395,7 @@ const fetchTranslations = async () => {
   }
 
   if (definitions.value.length > 0) {
+    const loadedDefinitions = definitions.value
     const allTranslations = []
     for (const def of definitions.value) {
       try {
@@ -391,6 +407,7 @@ const fetchTranslations = async () => {
         console.error('Error fetching translations for def', def.definitionid, e)
       }
     }
+    if (loadedDefinitions !== definitions.value) return
     // Deduplicate by definitionid
     translations.value = Array.from(
       new Map(allTranslations.map((item) => [item.definitionid, item])).values()

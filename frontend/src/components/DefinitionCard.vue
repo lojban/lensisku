@@ -334,6 +334,7 @@
 
       <div class="definition-card-content text-sm text-gray-700 mt-2">
         <LazyMathJax
+          :source-lang-id="definition.source_langid"
           :content="
             definition.definition || definition.free_content_back || definition.content || ''
           "
@@ -347,7 +348,11 @@
           class="w-full text-sm text-gray-600 bg-gray-100 p-2 rounded-md"
         >
           <h4 class="italic text-gray-600">{{ t('components.definitionCard.notesLabel') }}</h4>
-          <LazyMathJax :content="definition.notes" :enable-markdown="true" />
+          <LazyMathJax
+            :source-lang-id="definition.source_langid"
+            :content="definition.notes"
+            :enable-markdown="true"
+          />
         </div>
         <!-- Gloss Keywords (glosswords) -->
         <div

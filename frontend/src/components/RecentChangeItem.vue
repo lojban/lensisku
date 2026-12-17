@@ -269,7 +269,7 @@ const getChangeLink = (change) => {
     }
     return `/wiki/${encodeURIComponent(String(change.word || '').replace(/ /g, '_'))}`
   }
-  return `/valsi/${change.word.replace(/ /g, '_')}?highlight_definition_id=${change.definition_id}`
+  return `/valsi/${encodeURIComponent(change.word.replace(/ /g, '_'))}?highlight_definition_id=${change.definition_id}`
 }
 
 const openComment = (event?: MouseEvent) => {

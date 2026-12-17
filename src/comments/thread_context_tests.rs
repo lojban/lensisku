@@ -106,7 +106,7 @@ async fn definition_discussion_includes_all_threads_but_not_other_definitions() 
     assert_eq!(result.total, 1);
     let details = crate::jbovlaste::service::get_definitions_by_entry(
         &pool,
-        &vid.to_string(),
+        &crate::jbovlaste::EntryLookup::new(&vid.to_string(), None, None),
         None,
         None,
         None,

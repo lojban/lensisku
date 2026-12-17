@@ -1,3 +1,4 @@
+use super::{EntryLookup, ValsiDefinitionsQuery};
 use crate::error::AppError;
 use actix_web::{get, web, HttpResponse, Responder};
 use deadpool_postgres::Pool;
@@ -21,28 +22,21 @@ fn entry_description(
         }
     }
     seo::compact(
-        &format!(
-            "{word} — Lojban word ({type_name}). Definitions and usage in {}.",
-            seo::site_title(locale)
-        ),
+        &format!("{word} ({type_name}) — {}", seo::site_title(locale)),
         155,
     )
 }
 
 async fn fetch_valsi_seo(
     pool: &Pool,
-    id_or_word: &str,
+    entry: &EntryLookup,
     locale: &str,
-) -> Result<Option<(String, String)>, AppError> {
+) -> Result<Option<(String, String, i32)>, AppError> {
     let client = pool.get().await?;
-    let decoded = urlencoding::decode(id_or_word)
-        .map(|s| s.into_owned())
-        .unwrap_or_else(|_| id_or_word.to_string());
-    let word = decoded.replace('_', " ");
-
     let row = client
         .query_opt(
-            "SELECT v.word, vt.descriptor AS type_name,
+            &format!(
+                "SELECT v.word, v.source_langid, vt.descriptor AS type_name,
                     (SELECT LEFT(d.definition, 800)
                      FROM definitions d
                      WHERE d.valsiid = v.valsiid
@@ -50,14 +44,10 @@ async fn fetch_valsi_seo(
                      LIMIT 1) AS body
              FROM valsi v
              JOIN valsitypes vt ON v.typeid = vt.typeid
-             WHERE v.typeid <> 16
-               AND v.source_langid = 1
-               AND CASE
-                     WHEN $1 ~ '^\\d+$' THEN v.valsiid = $1::int
-                     ELSE v.word = $2
-                   END
-             LIMIT 1",
-            &[&decoded, &word],
+             WHERE {}",
+                super::service::ENTRY_FILTER
+            ),
+            &[&entry.id, &entry.word, &entry.source, &entry.highlight],
         )
         .await?;
 
@@ -68,6 +58,7 @@ async fn fetch_valsi_seo(
         (
             word.clone(),
             entry_description(&word, &type_name, body.as_deref(), locale),
+            row.get("source_langid"),
         )
     }))
 }
@@ -76,6 +67,7 @@ async fn fetch_valsi_seo(
 pub async fn valsi_page(
     pool: web::Data<Pool>,
     path: web::Path<(String, String)>,
+    query: web::Query<ValsiDefinitionsQuery>,
 ) -> impl Responder {
     let (locale, word_raw) = path.into_inner();
     let word_raw = word_raw.trim_end_matches('/').to_string();
@@ -87,11 +79,14 @@ pub async fn valsi_page(
         return HttpResponse::NotFound().finish();
     }
 
-    match fetch_valsi_seo(&pool, &word_raw, &locale).await {
-        Ok(Some((word, description))) => {
+    match fetch_valsi_seo(&pool, &query.lookup(&word_raw), &locale).await {
+        Ok(Some((word, description, source))) => {
             let slug = word.replace(' ', "_");
             let encoded = urlencoding::encode(&slug);
-            let canonical_path = format!("/{locale}/valsi/{encoded}");
+            let mut canonical_path = format!("/{locale}/valsi/{encoded}");
+            if source != 1 {
+                canonical_path.push_str(&format!("?source_langid={source}"));
+            }
             seo::html_response(&locale, &word, &description, &canonical_path).await
         }
         Ok(None) => HttpResponse::NotFound().finish(),

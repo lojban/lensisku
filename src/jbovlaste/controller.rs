@@ -613,6 +613,8 @@ pub async fn search_definitions(
                   etymologies, and metadata. Returns a 404 if the valsi is not found.",
     params(
         ("id_or_word" = String, Path, description = "Valsi ID or word"),
+        ("source_langid" = Option<i32>, Query, description = "Source language. Unscoped spellings default to Lojban."),
+        ("highlight_definition_id" = Option<i32>, Query, description = "Definition identifying the entry for this spelling."),
     ),
     responses(
         (status = 200, description = "Valsi details", body = ValsiDetail),
@@ -627,23 +629,14 @@ pub async fn search_definitions(
 pub async fn get_entry_details(
     pool: web::Data<Pool>,
     id_or_word: web::Path<String>,
+    query: web::Query<ValsiDefinitionsQuery>,
     parsers: web::Data<Arc<HashMap<i32, Peg>>>,
 ) -> impl Responder {
-    match service::get_entry_details(&pool, &id_or_word.into_inner(), Some(&parsers)).await {
+    match service::get_entry_details(&pool, &query.lookup(&id_or_word), Some(&parsers)).await {
         Ok(valsi_detail) => HttpResponse::Ok().json(json!({
             "valsi": valsi_detail
         })),
-        Err(e) => {
-            if e.detail().contains("Valsi not found") {
-                HttpResponse::NotFound().json(json!({
-                    "error": "Valsi not found"
-                }))
-            } else {
-                HttpResponse::InternalServerError().json(json!({
-                    "error": format!("Database error: {}", e.detail())
-                }))
-            }
-        }
+        Err(e) => HttpResponse::from_error(e),
     }
 }
 
@@ -653,6 +646,8 @@ pub async fn get_entry_details(
     path = "/jbovlaste/valsi/{id_or_word}/sound",
     params(
         ("id_or_word" = String, Path, description = "Valsi ID or word"),
+        ("source_langid" = Option<i32>, Query, description = "Source language. Unscoped spellings default to Lojban."),
+        ("highlight_definition_id" = Option<i32>, Query, description = "Definition identifying the entry for this spelling."),
     ),
     responses(
         (status = 200, description = "Sound data", content_type = "audio/*"),
@@ -666,13 +661,14 @@ pub async fn get_entry_details(
 pub async fn get_valsi_sound(
     pool: web::Data<Pool>,
     id_or_word: web::Path<String>,
+    query: web::Query<ValsiDefinitionsQuery>,
     parsers: web::Data<Arc<HashMap<i32, Peg>>>,
 ) -> impl Responder {
-    let id_or_word = id_or_word.into_inner();
-    let valsi_detail = match service::get_entry_details(&pool, &id_or_word, Some(&parsers)).await {
-        Ok(d) => d,
-        Err(_) => return HttpResponse::NotFound().finish(),
-    };
+    let valsi_detail =
+        match service::get_entry_details(&pool, &query.lookup(&id_or_word), Some(&parsers)).await {
+            Ok(d) => d,
+            Err(_) => return HttpResponse::NotFound().finish(),
+        };
     match service::get_valsi_sound(&pool, valsi_detail.valsiid).await {
         Ok(Some((sound_data, mime_type))) => {
             let cd = ContentDisposition {
@@ -695,6 +691,8 @@ pub async fn get_valsi_sound(
     path = "/jbovlaste/valsi/{id_or_word}/definitions",
     params(
         ("id_or_word" = String, Path, description = "Valsi ID or word"),
+        ("source_langid" = Option<i32>, Query, description = "Source language. Unscoped spellings default to Lojban."),
+        ("highlight_definition_id" = Option<i32>, Query, description = "Definition identifying the entry for this spelling."),
         ("langid" = Option<i32>, Query, description = "Preferred language ID"),
         ("username" = Option<String>, Query, description = "Preferred username")
     ),
@@ -707,7 +705,7 @@ pub async fn get_valsi_sound(
         ("bearer_auth" = [])
     ),
     summary = "Get definitions for valsi",
-    description = "Retrieve all definitions for a specific valsi (Lojban word), ordered by preferred \
+    description = "Retrieve all definitions for a specific dictionary entry, ordered by preferred \
                   language and username if specified. Each definition includes full details, scores, \
                   and keyword mappings."
 )]
@@ -721,7 +719,7 @@ pub async fn get_definitions_by_entry(
     let is_authenticated = claims.is_some();
     match service::get_definitions_by_entry(
         &pool,
-        &id_or_word.into_inner(),
+        &query.lookup(&id_or_word),
         claims.map(|c| c.sub),
         query.langid,
         query.username.clone(),
@@ -1045,18 +1043,13 @@ pub async fn add_definition(
 #[utoipa::path(
     get,
     tag = "jbovlaste",
-    path = "/jbovlaste/definition",
+    path = "/jbovlaste/definition/{id}",
     summary = "Get definition details",
-    description = "Retrieves detailed information about a specific definition, including its gloss words, \
-                  place structure, and any associated notes or examples.",
-    request_body = AddDefinitionRequest,
+    params(("id" = i32, Path, description = "Definition ID in any source language")),
     responses(
-        (status = 200, description = "Valsi added successfully", body = AddValsiResponse),
-        (status = 400, description = "Invalid request"),
+        (status = 200, description = "Definition details", body = DefinitionDetail),
+        (status = 404, description = "Definition not found"),
         (status = 500, description = "Internal server error")
-    ),
-    security(
-        ("bearer_auth" = [])
     )
 )]
 #[get("/definition/{id}")]
