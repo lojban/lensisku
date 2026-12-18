@@ -53,6 +53,14 @@
               <span>{{ t('recentChanges.commentFallback') }}</span>
             </template>
             <span v-else>{{ change.word }}</span>
+            <span
+              v-if="
+                change.source_language_tag && ['definition', 'valsi'].includes(change.change_type)
+              "
+              class="ml-2 text-xs font-normal text-gray-600"
+            >
+              {{ change.source_language_name || change.source_language_tag }}
+            </span>
           </RouterLink>
           <span
             v-if="change.language_name && change.change_type === 'definition'"
@@ -128,14 +136,22 @@
                       v-if="hasDiffContent(diffChange.old_value)"
                       class="bg-red-50 p-2 rounded text-sm mb-1"
                     >
-                      <LazyMathJax :content="diffChange.old_value" :enable-markdown="true" />
+                      <LazyMathJax
+                        :source-tag="change.source_language_tag"
+                        :content="diffChange.old_value"
+                        :enable-markdown="true"
+                      />
                     </div>
 
                     <div
                       v-if="hasDiffContent(diffChange.new_value)"
                       class="bg-green-50 p-2 rounded text-sm"
                     >
-                      <LazyMathJax :content="diffChange.new_value" :enable-markdown="true" />
+                      <LazyMathJax
+                        :source-tag="change.source_language_tag"
+                        :content="diffChange.new_value"
+                        :enable-markdown="true"
+                      />
                     </div>
                   </template>
                   <template
@@ -149,6 +165,7 @@
                       class="p-2 rounded text-sm"
                     >
                       <LazyMathJax
+                        :source-tag="change.source_language_tag"
                         :content="diffChange.new_value || diffChange.old_value"
                         :enable-markdown="true"
                       />
@@ -186,6 +203,7 @@ import { useI18n } from 'vue-i18n'
 import { getTypeClass } from '@/utils/wordTypeUtils'
 import { useDateFormat } from '@/composables/useDateFormat'
 
+import { entryPath } from '@/utils/entryPath'
 import { useLocalePath } from '@/composables/useLocalePath'
 import CommentItem from '@/components/CommentItem.vue'
 import LazyMathJax from '@/components/LazyMathJax.vue'
@@ -269,7 +287,8 @@ const getChangeLink = (change) => {
     }
     return `/wiki/${encodeURIComponent(String(change.word || '').replace(/ /g, '_'))}`
   }
-  return `/valsi/${encodeURIComponent(change.word.replace(/ /g, '_'))}?highlight_definition_id=${change.definition_id}`
+  const path = entryPath(change.word, change.source_language_tag)
+  return change.definition_id ? path + '?highlight_definition_id=' + change.definition_id : path
 }
 
 const openComment = (event?: MouseEvent) => {

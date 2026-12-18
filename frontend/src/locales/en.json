@@ -1365,6 +1365,7 @@
     "loadDataError": "Failed to load data"
   },
   "entryPage": {
+    "chooseSource": "Choose an entry language",
     "definitions": "Definitions",
     "noDefinitions": "No definitions available for this word.",
     "dictionary": "Dictionary",

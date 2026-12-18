@@ -72,7 +72,6 @@ pub(crate) fn activity_feed_query(mut query: String, source: &str) -> String {
             "WHERE v.typeid = 16",
         )
     } else {
-        query = query.replace(" AND v.source_langid = 1", "");
         (
             "definition",
             "'native'",
@@ -233,7 +232,7 @@ JOIN definitions d ON dv.definition_id = d.definitionid
 JOIN valsi v ON d.valsiid = v.valsiid
 JOIN users u ON dv.user_id = u.userid
 LEFT JOIN languages l ON dv.langid = l.langid
-WHERE u.username != 'officialdata' AND v.source_langid = 1 AND dv.mw_revid IS NULL AND v.typeid != 16 {}
+WHERE u.username != 'officialdata' AND dv.mw_revid IS NULL AND v.typeid != 16 {}
 {})",
             where_extra, order_limit
         ));
@@ -283,7 +282,7 @@ WHERE u.username != 'officialdata' AND v.source_langid = 1 AND dv.mw_revid IS NU
     v.valsiid::bigint AS cursor_id
 FROM valsi v
 JOIN users u ON v.userid = u.userid
-WHERE u.username != 'officialdata' AND v.source_langid = 1 AND v.typeid <> 16 {}
+WHERE u.username != 'officialdata' AND v.typeid <> 16 {}
 {})",
             where_extra, order_limit
         ));

@@ -191,6 +191,33 @@ pub struct ValsiDefinitionsQuery {
     pub username: Option<String>,
 }
 
+#[derive(Debug, Deserialize, utoipa::IntoParams)]
+#[into_params(parameter_in = Query)]
+pub struct EntrySourcesQuery {
+    pub word: String,
+    pub source_tag: Option<String>,
+    pub source_langid: Option<i32>,
+    pub highlight_definition_id: Option<i32>,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct EntrySource {
+    pub valsiid: i32,
+    pub source_langid: i32,
+    pub tag: String,
+    pub name: String,
+    #[serde(skip)]
+    pub preview: Option<String>,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct EntrySources {
+    pub word: String,
+    pub sources: Vec<EntrySource>,
+    /// Absent selection means an ambiguous spelling without a Lojban entry.
+    pub selected_id: Option<i32>,
+}
+
 /// Keep the spelling, source and highlighted definition consistent on every entry route.
 pub struct EntryLookup {
     pub id: Option<i32>,

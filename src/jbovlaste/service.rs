@@ -573,6 +573,7 @@ pub async fn semantic_search_with_official_filter(
 
         let word: String = row.get("valsiword");
         definitions.push(DefinitionDetail {
+            source_langid: Some(source_langid_value),
             embedding: None,
             similarity: row
                 .get::<_, Option<f64>>("similarity")
@@ -1533,6 +1534,7 @@ pub async fn search_definitions(
 
         let word: String = row.get("valsiword");
         definitions.push(DefinitionDetail {
+            source_langid: Some(source_langid_value),
             similarity: None,
             definitionid: def_id,
             valsiword: word.clone(),
@@ -1888,6 +1890,7 @@ pub async fn fast_search_definitions(
 
         let word: String = row.get("valsiword");
         definitions.push(DefinitionDetail {
+            source_langid: Some(source_langid_value),
             similarity: None,
             definitionid: def_id,
             valsiword: word.clone(),
@@ -2356,6 +2359,69 @@ pub async fn get_valsi_sound_urls_from_db(
     Ok(result)
 }
 
+/// Resolve a browser URL once, including old numeric links and unqualified spellings.
+pub async fn resolve_entry(
+    pool: &Pool,
+    q: &super::EntrySourcesQuery,
+    preview: bool,
+) -> Result<Option<super::EntrySources>, AppError> {
+    let lookup = EntryLookup::new(&q.word, q.source_langid, q.highlight_definition_id);
+    let id = lookup.id.filter(|_| q.source_tag.is_none());
+    let client = pool.get().await?;
+    let rows = client.query(
+        "SELECT v.valsiid, v.word, v.source_langid, l.tag,
+            COALESCE(NULLIF(l.realname, ''), NULLIF(l.englishname,''), l.tag) AS name,
+            ($3::int IS NULL OR v.valsiid = (SELECT valsiid FROM definitions WHERE definitionid = $3)) AS matches_highlight,
+            CASE WHEN $4 THEN (SELECT LEFT(d.definition, 800) FROM definitions d
+                WHERE d.valsiid = v.valsiid ORDER BY d.definitionid LIMIT 1) END AS preview
+         FROM valsi v JOIN languages l ON l.langid = v.source_langid
+         WHERE v.typeid <> 16 AND v.word = CASE WHEN $1::int IS NULL THEN $2::text
+             ELSE (SELECT word FROM valsi WHERE valsiid = $1 AND typeid <> 16) END
+           AND EXISTS (SELECT 1 FROM definitions d WHERE d.valsiid = v.valsiid)
+         ORDER BY (v.source_langid = 1) DESC, l.tag",
+        &[&id, &lookup.word, &q.highlight_definition_id, &preview],
+    ).await?;
+    let Some(first) = rows.first() else {
+        return Ok(None);
+    };
+    let word = first.get("word");
+    let explicit = id.is_some()
+        || q.source_tag.is_some()
+        || q.source_langid.is_some()
+        || q.highlight_definition_id.is_some();
+    let single = rows.len() == 1;
+    let mut selected_id = None;
+    let mut sources = Vec::with_capacity(rows.len());
+    for row in rows {
+        let source = super::EntrySource {
+            valsiid: row.get("valsiid"),
+            source_langid: row.get("source_langid"),
+            tag: row.get("tag"),
+            name: row.get("name"),
+            preview: row.get("preview"),
+        };
+        if id.is_none_or(|i| i == source.valsiid)
+            && q.source_langid.is_none_or(|i| i == source.source_langid)
+            && q.source_tag
+                .as_ref()
+                .is_none_or(|tag| tag.eq_ignore_ascii_case(&source.tag))
+            && row.get::<_, bool>("matches_highlight")
+            && (explicit || source.source_langid == 1 || single)
+        {
+            selected_id = Some(source.valsiid);
+        }
+        sources.push(source);
+    }
+    if selected_id.is_none() && explicit {
+        return Ok(None);
+    }
+    Ok(Some(super::EntrySources {
+        word,
+        sources,
+        selected_id,
+    }))
+}
+
 // A highlight selects the owning entry, so the definitions query still returns all its senses.
 pub(super) const ENTRY_FILTER: &str = "v.typeid <> 16
         AND (($1::int IS NOT NULL AND v.valsiid = $1) OR ($1 IS NULL AND v.word = $2))
@@ -2602,6 +2668,7 @@ pub async fn get_wiki_by_word(
             transaction.commit().await?;
 
             let definition = DefinitionDetail {
+                source_langid: Some(source_langid),
                 similarity: None,
                 embedding: None,
                 sound_url: None,
@@ -4215,7 +4282,7 @@ pub async fn get_definition(
                 WHERE definition_id = $1
             ) as has_image
         )
-        SELECT d.*, v.rafsi as official_rafsi, d.rafsi as experimental_rafsi, v.word as valsiword, v.valsiid as valsiid, v.typeid as valsi_typeid,
+        SELECT d.*, v.rafsi as official_rafsi, d.rafsi as experimental_rafsi, v.word as valsiword, v.valsiid as valsiid, v.source_langid, v.typeid as valsi_typeid,
                 EXISTS (SELECT 1 FROM valsi_sounds vs WHERE vs.valsi_id = v.valsiid
                         AND octet_length(vs.sound_data) > 0 AND vs.mime_type LIKE 'audio/%') AS has_sound,
                 l.realname as langrealname, u.username,
@@ -4321,6 +4388,7 @@ pub async fn get_definition(
         .collect();
 
     let definition = DefinitionDetail {
+        source_langid: row.get("source_langid"),
         similarity: None,
         embedding: None,
         sound_url: entry_sound_url(&row),
@@ -5004,7 +5072,7 @@ pub async fn list_definitions(
         SELECT
             d.definitionid, d.valsiid, d.langid, d.definition, d.notes, d.etymology, d.created_at,
             d.selmaho, d.jargon, d.definitionnum, d.time, d.owner_only,
-            v.word as valsiword,
+            v.word as valsiword, v.source_langid,
             u.username,
             l.realname as langrealname,
             vt.descriptor as type_name,
@@ -5045,6 +5113,7 @@ pub async fn list_definitions(
     let definitions: Vec<DefinitionDetail> = rows
         .iter()
         .map(|row| DefinitionDetail {
+            source_langid: row.get("source_langid"),
             similarity: None,
             embedding: None,
             sound_url: None, // Sounds are typically for Lojban words
@@ -5204,7 +5273,7 @@ pub async fn list_non_lojban_definitions(
         SELECT
             d.definitionid, d.valsiid, d.langid, d.definition, d.notes, d.etymology, d.created_at,
             d.selmaho, d.jargon, d.definitionnum, d.time, d.owner_only,
-            v.word as valsiword,
+            v.word as valsiword, v.source_langid,
             u.username,
             l.realname as langrealname,
             vt.descriptor as type_name,
@@ -5233,6 +5302,7 @@ pub async fn list_non_lojban_definitions(
     let definitions: Vec<DefinitionDetail> = rows
         .iter()
         .map(|row| DefinitionDetail {
+            source_langid: row.get("source_langid"),
             similarity: None,
             embedding: None,
             sound_url: None, // Sounds are typically for Lojban words
@@ -5431,7 +5501,7 @@ pub async fn get_definitions_by_entry(
     let base_query = format!("WITH definition_ranks AS (
             SELECT DISTINCT ON (d.definitionid)
                    d.*, v.rafsi as official_rafsi, d.rafsi as experimental_rafsi,
-                   v.word as valsiword,
+                   v.word as valsiword, v.source_langid,
                    EXISTS (SELECT 1 FROM valsi_sounds vs WHERE vs.valsi_id = v.valsiid
                            AND octet_length(vs.sound_data) > 0 AND vs.mime_type LIKE 'audio/%') AS has_sound,
                    v.valsiid,
@@ -5476,6 +5546,7 @@ pub async fn get_definitions_by_entry(
         .await?
         .iter()
         .map(|row| DefinitionDetail {
+            source_langid: row.get("source_langid"),
             similarity: None,
             embedding: None,
             definitionid: row.get("definitionid"),
@@ -5687,6 +5758,19 @@ pub struct GetRecentChangesParams {
     pub user_id: Option<i32>,
 }
 
+fn recent_changes_sql(queries: &[String], limit: i64) -> String {
+    format!(
+        "WITH all_changes AS ({})
+         SELECT a.*, l.tag AS source_language_tag, l.realname AS source_language_name
+         FROM all_changes a
+         LEFT JOIN valsi v ON v.valsiid = a.valsiid AND v.typeid <> 16
+         LEFT JOIN languages l ON l.langid = v.source_langid
+         ORDER BY a.time DESC, a.type_sort_order ASC, a.cursor_id DESC
+         LIMIT {limit}",
+        queries.join(" UNION ALL ")
+    )
+}
+
 pub async fn get_recent_changes(
     pool: &Pool,
     redis_cache: &RedisCache,
@@ -5706,11 +5790,11 @@ pub async fn get_recent_changes(
 
     let cache_key = match user_id {
         None => format!(
-            "recent_changes:v3:view:{feed}:source:{source}:limit:{:?}:after:{:?}:types:{:?}:home:{}",
+            "recent_changes:v4:view:{feed}:source:{source}:limit:{:?}:after:{:?}:types:{:?}:home:{}",
             limit, after, types, home
         ),
         Some(uid) => format!(
-            "recent_changes:v3:view:{feed}:source:{source}:limit:{:?}:after:{:?}:types:{:?}:home:{}:user:{}",
+            "recent_changes:v4:view:{feed}:source:{source}:limit:{:?}:after:{:?}:types:{:?}:home:{}:user:{}",
             limit, after, types, home, uid
         ),
     };
@@ -5759,15 +5843,7 @@ pub async fn get_recent_changes(
                     });
                 }
 
-                let final_query = format!(
-                    "WITH all_changes AS ({})
-                     SELECT * FROM all_changes
-                     ORDER BY time DESC, type_sort_order ASC, cursor_id DESC
-                     LIMIT {}",
-                    queries.join(" UNION ALL "),
-                    limit_val
-                );
-
+                let final_query = recent_changes_sql(&queries, limit_val);
                 let base_changes = transaction.query(&final_query, &[]).await?;
                 let mut changes = Vec::new();
                 let mut last_cursor: Option<(i32, i32, i64)> = None;
@@ -5812,6 +5888,8 @@ pub async fn get_recent_changes(
 
                     let username: String = row.get("username");
                     let mut change = RecentChange {
+                        source_language_tag: row.get("source_language_tag"),
+                        source_language_name: row.get("source_language_name"),
                         event_id: feed.then(|| {
                             format!("{}:{}", row.get::<_, String>("event_kind"), cursor_id)
                         }),
@@ -6664,7 +6742,7 @@ pub async fn list_definitions_by_client_id(
         SELECT
             d.definitionid, d.valsiid, d.langid, d.definition, d.notes, d.etymology, d.created_at,
             d.selmaho, d.jargon, d.definitionnum, d.time, d.owner_only, d.metadata,
-            v.word as valsiword,
+            v.word as valsiword, v.source_langid,
             u.username,
             l.realname as langrealname,
             vt.descriptor as type_name,
@@ -6694,6 +6772,7 @@ pub async fn list_definitions_by_client_id(
         let word: String = row.get("valsiword");
 
         definitions.push(DefinitionDetail {
+            source_langid: row.get("source_langid"),
             definitionid: def_id,
             valsiword: word.clone(),
             valsiid: row.get("valsiid"),
@@ -7538,9 +7617,11 @@ mod wiki_redirect_tests {
             .batch_execute(
                 "
             INSERT INTO valsi (valsiid, word, source_langid, typeid)
-            VALUES (100, 'ziu', 1, 15), (101, 'ziu', 316, 15);
+            VALUES (100, 'ziu', 1, 15), (101, 'ziu', 316, 15),
+                (102, 'qy', 316, 15), (103, 'shared', 58, 15), (104, 'shared', 316, 15);
             INSERT INTO definitions (definitionid, valsiid, definition)
-            VALUES (100, 100, 'other'), (101, 101, 'first'), (102, 101, 'second');
+            VALUES (100, 100, 'other'), (101, 101, 'first'), (102, 101, 'second'),
+                (103, 102, 'single'), (104, 103, 'one'), (105, 104, 'two');
             INSERT INTO valsi_sounds VALUES (100, 'audio', 'audio/ogg');
         ",
             )
@@ -7551,12 +7632,29 @@ mod wiki_redirect_tests {
             App::new()
                 .app_data(web::Data::new(pool.clone()))
                 .app_data(web::Data::new(Arc::new(HashMap::<i32, Peg>::new())))
+                .service(controller::entry_sources)
                 .service(controller::get_entry_details)
                 .service(controller::get_definitions_by_entry)
                 .service(controller::get_definition)
                 .service(controller::get_valsi_sound),
         )
         .await;
+        for (query, selected, count) in [
+            ("word=ziu", Some(100), 2),
+            ("word=ziu&source_tag=art-guaspi", Some(101), 2),
+            ("word=ziu&highlight_definition_id=101", Some(101), 2),
+            ("word=qy", Some(102), 1),
+            ("word=shared", None, 2),
+            ("word=101", Some(101), 2),
+            ("word=vlasisku", Some(2), 1),
+        ] {
+            let req = test::TestRequest::get()
+                .uri(&format!("/entry-sources?{query}"))
+                .to_request();
+            let body: serde_json::Value = test::call_and_read_body_json(&app, req).await;
+            assert_eq!(body["selected_id"], json!(selected), "{query}");
+            assert_eq!(body["sources"].as_array().unwrap().len(), count);
+        }
         for (path, expected) in [
             ("ziu", 100),
             ("101", 101),
@@ -7581,6 +7679,9 @@ mod wiki_redirect_tests {
         let def: DefinitionDetail = test::call_and_read_body_json(&app, req).await;
         assert_eq!(def.valsiid, 101);
         for uri in [
+            "/entry-sources?word=ziu&source_tag=jbo&highlight_definition_id=101",
+            "/entry-sources?word=ziu&source_tag=unknown",
+            "/entry-sources?word=shared&highlight_definition_id=101",
             "/valsi/ziu?source_langid=1&highlight_definition_id=101",
             "/valsi/wrong/definitions?highlight_definition_id=101",
             "/valsi/ziu/sound?source_langid=316",
@@ -7825,6 +7926,14 @@ mod activity_feed_tests {
         transaction
             .batch_execute(include_str!("../../tests/fixtures/activity_feed.sql"))
             .await?;
+        for feed in [false, true] {
+            let queries = recent_change_queries(Some("definition"), false, feed, "all", None, 10);
+            let change = transaction
+                .query_one(&recent_changes_sql(&queries, 10), &[])
+                .await?;
+            assert_eq!(change.get::<_, String>("source_language_tag"), "art-guaspi");
+            assert_eq!(change.get::<_, i32>("langid"), 1);
+        }
         for source in ["all", "native", "imported"] {
             let mut cursor = None;
             let mut events = Vec::new();
@@ -7837,7 +7946,7 @@ mod activity_feed_tests {
                     cursor,
                     2,
                 );
-                let sql = format!("SELECT * FROM ({}) feed ORDER BY time DESC, type_sort_order ASC, cursor_id DESC LIMIT 2", queries.join(" UNION ALL "));
+                let sql = recent_changes_sql(&queries, 2);
                 let rows = transaction.query(&sql, &[]).await?;
                 if rows.is_empty() {
                     break;

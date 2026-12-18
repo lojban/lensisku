@@ -211,6 +211,7 @@ pub enum PreparedToolSlot {
 pub struct ValidatedReference {
     pub definitionid: i32,
     pub valsiword: String,
+    pub source_langid: Option<i32>,
     pub type_name: String,
     pub langid: i32,
     pub langrealname: String,

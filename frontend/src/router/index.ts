@@ -147,7 +147,7 @@ const baseRoutes: Array<RouteRecordRaw> = [
     meta: upsertPageMeta,
   },
   {
-    path: '/valsi/:id',
+    path: '/valsi/:sourceTag?/:id',
     name: 'Entry',
     component: () => import('../pages/EntryPage.vue'),
   },

@@ -45,6 +45,7 @@
 
           <div
             v-if="
+              isLojban &&
               definition.definitionid &&
               ((definition.type_name && showWordType) ||
                 definition.selmaho ||
@@ -100,12 +101,22 @@
           </div>
 
           <div class="mt-3">
-            <LazyMathJax :content="definition.definition" :enable-markdown="true" />
+            <LazyMathJax
+              :source-tag="sourceTag"
+              :source-lang-id="definition.source_langid"
+              :content="definition.definition"
+              :enable-markdown="true"
+            />
           </div>
           <!-- Notes -->
           <div v-if="definition.notes" class="mt-3 pt-2 border-t">
             <div class="text-sm text-gray-600 bg-gray-50 rounded p-2">
-              <LazyMathJax :content="definition.notes" :enable-markdown="true" />
+              <LazyMathJax
+                :source-tag="sourceTag"
+                :source-lang-id="definition.source_langid"
+                :content="definition.notes"
+                :enable-markdown="true"
+              />
             </div>
           </div>
           <!-- Gloss Keywords -->
@@ -175,6 +186,8 @@ import { computed, ref } from 'vue'
 import { isSemanticPreciseMatch } from '@/utils/searchQueryUtils'
 import { RouterLink } from 'vue-router'
 import { useI18n } from 'vue-i18n'
+import { useLocalePath } from '@/composables/useLocalePath'
+import { entryPath } from '@/utils/entryPath'
 import { getTypeClass } from '@/utils/wordTypeUtils'
 import LazyMathJax from './LazyMathJax.vue'
 import AuthorLink from '@/components/AuthorLink.vue'
@@ -189,6 +202,7 @@ const showValsiModal = ref(false)
 const showCanonicalModal = ref(false)
 
 type LanguageRow = {
+  tag?: string
   id?: number
   langid?: number
   real_name?: string
@@ -253,9 +267,16 @@ const isCanonicalTruncated = computed(() => canonicalWord.value.length > MAX_VAL
 const canonicalWordLink = computed(() => ({
   path: `/valsi/${encodeURIComponent(canonicalWord.value.replace(/ /g, '_'))}`,
 }))
+const localePath = useLocalePath()
+const sourceTag = computed(
+  () => props.languages.find((l) => l.id === props.definition.source_langid)?.tag
+)
+const isLojban = computed(() => (props.definition.source_langid ?? 1) === 1)
 const valsiDefinitionLink = computed(() =>
   props.definition.definitionid
-    ? `/valsi/${encodeURIComponent(valsiWord.value.replace(/ /g, '_'))}?highlight_definition_id=${props.definition.definitionid}`
+    ? localePath(entryPath(valsiWord.value, sourceTag.value)) +
+      '?highlight_definition_id=' +
+      props.definition.definitionid
     : '#'
 )
 const displayedFreeContent = computed(() => {

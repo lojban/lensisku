@@ -13,8 +13,9 @@ CREATE TABLE comments (commentid integer, threadid integer);
 INSERT INTO threads VALUES (1, 1, 1);
 CREATE TABLE users (userid integer PRIMARY KEY, username text);
 INSERT INTO users VALUES (1, 'test editor');
-CREATE TABLE languages (langid integer PRIMARY KEY, realname text);
-INSERT INTO languages VALUES (2, 'English');
+CREATE TABLE languages (langid integer PRIMARY KEY, realname text, tag text, englishname text DEFAULT NULL);
+INSERT INTO languages (langid,realname,tag) VALUES (1, 'Lojban', 'jbo'), (2, 'English', 'en'),
+    (316, 'Guaspi', 'art-guaspi'), (58, 'Loglan', 'art-loglan');
 CREATE TABLE definitions (
     definitionid integer PRIMARY KEY, metadata jsonb, valsiid integer,
     langid integer NOT NULL DEFAULT 2, userid integer NOT NULL DEFAULT 1,

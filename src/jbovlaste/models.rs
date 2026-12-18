@@ -85,6 +85,7 @@ pub struct ValsiDetail {
 
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
 pub struct DefinitionDetail {
+    pub source_langid: Option<i32>,
     pub definitionid: i32,
     pub valsiword: String,
     pub valsiid: i32,
@@ -215,6 +216,7 @@ fn rafsi_shape_rank(rafsi: &str) -> u8 {
 impl From<tokio_postgres::Row> for DefinitionDetail {
     fn from(row: tokio_postgres::Row) -> Self {
         Self {
+            source_langid: row.try_get("source_langid").ok(),
             similarity: row
                 .get::<_, Option<f64>>("similarity")
                 .map(|d| (1.0 - d).max(0.0)),
@@ -270,6 +272,8 @@ pub struct KeywordMapping {
 
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
 pub struct RecentChange {
+    pub source_language_tag: Option<String>,
+    pub source_language_name: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub event_id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

@@ -83,7 +83,7 @@
         {{ analysisError }}
       </AlertComponent>
       <!-- Word Type Display -->
-      <div v-if="!isEditMode && wordType" class="space-y-4">
+      <div v-if="!isEditMode && sourceLangId === 1 && wordType" class="space-y-4">
         <AlertComponent type="info" :label="t('upsertDefinition.detectedTypeLabel')">
           <p class="font-semibold">{{ tm('wordTypes')[wordType] }}</p>
         </AlertComponent>
@@ -499,6 +499,7 @@ import { useAuth } from '@/composables/useAuth'
 import { useError } from '@/composables/useError'
 import { useSuccessToast } from '@/composables/useSuccessToast'
 import { useSeoHead } from '@/composables/useSeoHead'
+import { entryPath } from '@/utils/entryPath'
 import { queryStr } from '@/utils/routeQuery'
 import { normalizeSearchQuery } from '@/utils/searchQueryUtils'
 
@@ -670,6 +671,7 @@ const loadDefinitionData = async (definitionId: string | number) => {
       word.value = def.valsiword
       originalWord.value = def.valsiword
       wordId.value = def.valsiid
+      sourceLangId.value = def.source_langid ?? 1
       langId.value = String(def.langid)
       definition.value = def.definition
       officialRafsi.value = def.official_rafsi || ''
@@ -718,7 +720,11 @@ const languageOptionLabel = (option: unknown) => (option as LanguageOption).real
 const selectedSourceLanguage = computed<unknown[]>({
   get: () => languages.value.filter((language) => language.id === Number(sourceLangId.value)),
   set: (selection) => {
-    if (selection.length) sourceLangId.value = (selection[0] as LanguageOption).id
+    if (selection.length) {
+      sourceLangId.value = (selection[0] as LanguageOption).id
+      clearAnalysis()
+      if (word.value) void doAnalyzeWord()
+    }
   },
 })
 const selectedDefinitionLanguage = computed<unknown[]>({
@@ -848,7 +854,9 @@ onMounted(async () => {
   } else {
     const wordFromUrl = queryStr(route.query.word)
     if (wordFromUrl) {
-      word.value = decodeURIComponent(wordFromUrl)
+      const source = Number(queryStr(route.query.source_langid))
+      if (Number.isSafeInteger(source) && source > 0) sourceLangId.value = source
+      word.value = wordFromUrl
       prefilledWord.value = true
       await doAnalyzeWord() // Analyze prefilled word
     } else {
@@ -942,7 +950,14 @@ const doAnalyzeWord = async () => {
   analysisError.value = ''
 
   try {
-    const response = await analyzeWord(word.value)
+    // Match the backend's generic entry type for languages without a morphology parser.
+    if (sourceLangId.value !== 1 && sourceLangId.value !== 58) {
+      clearAnalysis()
+      wordType.value = 'phrase'
+      lastAnalyzedWord.value = word.value
+      return
+    }
+    const response = await analyzeWord(word.value, sourceLangId.value)
     if (response.data?.success) {
       clearError()
       wordType.value = response.data.word_type
@@ -1115,7 +1130,9 @@ const submitValsi = async () => {
       setTimeout(() => {
         router.push(
           localePath(
-            `/valsi/${word.value.replace(/ /g, '_')}?highlight_definition_id=${newDefinitionId}`
+            entryPath(word.value, languages.value.find((l) => l.id === sourceLangId.value)?.tag) +
+              '?highlight_definition_id=' +
+              newDefinitionId
           )
         )
       }, redirectDelayMs)

@@ -224,7 +224,7 @@
                 class="shrink-0"
               />
               <span
-                v-if="definition.type_name && props.showWordType"
+                v-if="isLojban && definition.type_name && props.showWordType"
                 class="px-2 py-1 text-xs font-medium rounded-full"
                 :class="getTypeClass(definition.type_name)"
               >
@@ -250,7 +250,7 @@
                 </RouterLink>
               </span>
               <RouterLink
-                v-if="!isPhrase && definition.selmaho"
+                v-if="isLojban && !isPhrase && definition.selmaho"
                 :to="{ path: '/', query: selmahoLinkQuery }"
                 class="badge-definition-tag"
                 :title="
@@ -312,7 +312,12 @@
       <div v-if="(hasNotes || showNotesEdit) && definition.definitionid" class="mt-3 pt-2 border-t">
         <div v-if="hasNotes">
           <div class="definition-card-content text-sm text-gray-600 bg-gray-50 rounded">
-            <LazyMathJax v-if="notes" :content="notes" :enable-markdown="true" />
+            <LazyMathJax
+              v-if="notes"
+              :source-tag="sourceTag"
+              :content="notes"
+              :enable-markdown="true"
+            />
           </div>
         </div>
       </div>
@@ -334,6 +339,7 @@
 
       <div class="definition-card-content text-sm text-gray-700 mt-2">
         <LazyMathJax
+          :source-tag="sourceTag"
           :source-lang-id="definition.source_langid"
           :content="
             definition.definition || definition.free_content_back || definition.content || ''
@@ -349,6 +355,7 @@
         >
           <h4 class="italic text-gray-600">{{ t('components.definitionCard.notesLabel') }}</h4>
           <LazyMathJax
+            :source-tag="sourceTag"
             :source-lang-id="definition.source_langid"
             :content="definition.notes"
             :enable-markdown="true"
@@ -385,7 +392,11 @@
           <h4 class="italic text-gray-600">
             {{ t('components.definitionCard.etymologyLabel') }}
           </h4>
-          <LazyMathJax :content="definition.etymology" :enable-markdown="true" />
+          <LazyMathJax
+            :source-tag="sourceTag"
+            :content="definition.etymology"
+            :enable-markdown="true"
+          />
         </div>
 
         <div v-if="hasMetadata" class="w-full mt-2">
@@ -454,7 +465,11 @@
                   </td>
 
                   <td class="px-3 py-2 text-gray-700">
-                    <LazyMathJax :content="ex.content ?? ''" :enable-markdown="true" />
+                    <LazyMathJax
+                      :source-tag="sourceTag"
+                      :content="ex.content ?? ''"
+                      :enable-markdown="true"
+                    />
                   </td>
 
                   <td class="px-3 py-2 whitespace-nowrap text-gray-500 text-xs">
@@ -534,9 +549,14 @@
                 : t('components.definitionCard.translateButtonTitle')
             "
             @click="
-              router.push(
-                `/valsi/add?word=${encodeURIComponent(definition.valsiword ?? definition.word ?? '')}${canLink ? '&translate_from_def=' + definition.definitionid : ''}`
-              )
+              router.push({
+                path: localePath('/valsi/add'),
+                query: {
+                  word: definition.valsiword ?? definition.word,
+                  source_langid: definition.source_langid,
+                  translate_from_def: canLink ? definition.definitionid : undefined,
+                },
+              })
             "
           >
             <Languages class="h-4 w-4 shrink-0" />
@@ -671,8 +691,9 @@
                     language: getLanguageName(res.langid),
                   })
                 }}</span>
-                <span>·</span>
-                <span>{{ t('components.definitionCard.wordType') }} {{ res.type_name }}</span>
+                <span v-if="res.source_langid === 1">
+                  · {{ t('components.definitionCard.wordType') }} {{ res.type_name }}
+                </span>
               </div>
             </div>
             <Button variant="success" class="ml-2 py-1 px-3 text-sm">
@@ -720,6 +741,8 @@ import {
 import { computed, ref, watch, type PropType } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
+import { useLocalePath } from '@/composables/useLocalePath'
+import { entryPath } from '@/utils/entryPath'
 import { getTypeClass } from '@/utils/wordTypeUtils' // Import shared utility
 
 /** Shape used by this card; API definitions may include more fields. */
@@ -775,6 +798,7 @@ interface DefinitionRecord {
 }
 
 interface LinkSearchDefinition {
+  source_langid?: number
   definitionid: number
   valsiword?: string
   definition?: string
@@ -1040,6 +1064,11 @@ const definitionDiscussionLink = computed(() => {
   return `/comments?valsi_id=${valsiId}&definition_id=${definitionId}`
 })
 
+const localePath = useLocalePath()
+const sourceTag = computed(
+  () => props.languages.find((l) => l.id === props.definition.source_langid)?.tag
+)
+const isLojban = computed(() => (props.definition.source_langid ?? 1) === 1)
 const valsiDefinitionLink = computed(() => {
   if (!props.definition.definitionid) return '#'
 
@@ -1058,7 +1087,7 @@ const valsiDefinitionLink = computed(() => {
   }
 
   return {
-    path: `/valsi/${encodeURIComponent(word)}`,
+    path: localePath(entryPath(valsiWord.value, sourceTag.value)),
     query,
   }
 })
@@ -1105,9 +1134,9 @@ const isPhrase = computed(() => {
 /** Second row: audio, word type, lowest-score (canonical), selma'o, rafsi. */
 const showWordMetaRow = computed(() => {
   const hasAudio = Boolean((props.definition.sound_url || itemSoundUrl.value) && props.showAudio)
-  const hasType = Boolean(props.definition.type_name && props.showWordType)
+  const hasType = Boolean(isLojban.value && props.definition.type_name && props.showWordType)
   const hasCanonical = Boolean(props.definition.canonical_word)
-  const hasSelmaho = !isPhrase.value && Boolean(props.definition.selmaho)
+  const hasSelmaho = isLojban.value && !isPhrase.value && Boolean(props.definition.selmaho)
   const hasRafsi =
     !isPhrase.value &&
     Boolean(props.definition.official_rafsi || props.definition.experimental_rafsi)

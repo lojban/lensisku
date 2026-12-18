@@ -1301,6 +1301,7 @@
     "loadDataError": "无法加载数据"
   },
   "entryPage": {
+    "chooseSource": "选择词条语言",
     "definitions": "释义",
     "noDefinitions": "该词暂无释义。",
     "dictionary": "词典",

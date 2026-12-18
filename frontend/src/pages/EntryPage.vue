@@ -1,6 +1,24 @@
 <template>
   <div>
-    <article v-if="valsi" class="space-y-3" itemscope itemtype="https://schema.org/DefinedTerm">
+    <section v-if="sources.length && !valsi && !isLoading" class="space-y-3">
+      <h1 class="text-2xl font-semibold">{{ resolvedWord }}</h1>
+      <p>{{ t('entryPage.chooseSource') }}</p>
+      <nav class="flex flex-wrap gap-2" :aria-label="t('entryPage.chooseSource')">
+        <RouterLink
+          v-for="source in sources"
+          :key="source.valsiid"
+          :to="sourcePath(source)"
+          class="ui-btn--neutral-slate"
+          >{{ source.name }}</RouterLink
+        >
+      </nav>
+    </section>
+    <article
+      v-else-if="valsi"
+      class="space-y-3"
+      itemscope
+      itemtype="https://schema.org/DefinedTerm"
+    >
       <PageHeader title-as="h1" :title-attrs="{ itemprop: 'name' }">
         <template #icon>
           <EntryIcon class="h-7 w-7 shrink-0 sm:h-8 sm:w-8" aria-hidden="true" />
@@ -15,8 +33,29 @@
           />
         </template>
         <template #meta>
-          <span v-if="sourceLanguage" class="text-sm font-medium">{{ sourceLanguage }}</span>
+          <nav
+            v-if="sources.length > 1"
+            class="flex flex-wrap gap-1"
+            :aria-label="t('entryPage.chooseSource')"
+          >
+            <RouterLink
+              v-for="source in sources"
+              :key="source.valsiid"
+              :to="sourcePath(source)"
+              class="rounded-full px-3 py-1 text-sm font-medium"
+              :class="
+                source.valsiid === valsi.valsiid
+                  ? 'bg-blue-700 text-white'
+                  : 'bg-gray-100 text-blue-700 hover:bg-blue-100'
+              "
+              :aria-current="source.valsiid === valsi.valsiid ? 'page' : undefined"
+            >
+              {{ source.name }}
+            </RouterLink>
+          </nav>
+          <span v-else class="text-sm font-medium">{{ sourceLanguage }}</span>
           <span
+            v-if="valsi.source_langid === 1"
             class="inline-flex shrink-0 items-center rounded-full px-2.5 py-1 text-xs font-medium sm:px-3 sm:text-sm"
             :class="getTypeClass(valsi.type_name)"
           >
@@ -30,10 +69,7 @@
               t('entryPage.canonicalFormLabel')
             }}</span>
             <RouterLink
-              :to="{
-                path: `/valsi/${valsi.canonical_word.replace(/ /g, '_')}`,
-                query: { langid: valsi.source_langid },
-              }"
+              :to="localePath(entryPath(valsi.canonical_word, selectedSource?.tag))"
               class="cursor-pointer text-nav-link transition-colors duration-200 hover:text-blue-800 hover:underline"
             >
               {{ valsi.canonical_word }}
@@ -49,10 +85,7 @@
             <span class="flex min-w-0 flex-wrap items-center gap-x-1">
               <template v-for="(word, index) in valsi.decomposition" :key="word">
                 <RouterLink
-                  :to="{
-                    path: `/valsi/${word.replace(/ /g, '_')}`,
-                    query: { langid: valsi.source_langid },
-                  }"
+                  :to="localePath(entryPath(word, selectedSource?.tag))"
                   class="cursor-pointer text-nav-link transition-colors duration-200 hover:text-blue-800 hover:underline"
                 >
                   {{ word }}
@@ -90,7 +123,12 @@
           <IconButton
             :label="t('entryPage.addDefinition')"
             button-classes="ui-btn--create"
-            @click="router.push(`/valsi/add?word=${encodeURIComponent(valsi.word)}`)"
+            @click="
+              router.push({
+                path: localePath('/valsi/add'),
+                query: { word: valsi.word, source_langid: valsi.source_langid },
+              })
+            "
           />
         </div>
 
@@ -126,7 +164,7 @@
         <div v-for="group in relatedForms" :key="group.valsiid" class="space-y-3">
           <h4 class="text-lg font-semibold">
             <RouterLink
-              :to="`/valsi/${encodeURIComponent(group.word.replace(/ /g, '_'))}`"
+              :to="localePath(entryPath(group.word, selectedSource?.tag))"
               class="text-nav-link hover:underline"
             >
               {{ group.word }}
@@ -211,6 +249,8 @@ import { useRoute, useRouter } from 'vue-router'
 import { getTypeClass } from '@/utils/wordTypeUtils'
 
 import {
+  type EntrySource,
+  getEntrySources,
   getValsiDefinitions,
   getValsiDetails,
   getLanguages,
@@ -226,6 +266,8 @@ import { useAuth } from '@/composables/useAuth'
 import { useCollectionsCache } from '@/composables/useCollectionsCache'
 import { useError } from '@/composables/useError'
 import { useSeoHead } from '@/composables/useSeoHead'
+import { useLocalePath } from '@/composables/useLocalePath'
+import { entryPath } from '@/utils/entryPath'
 import { paramStr, queryStr } from '@/utils/routeQuery'
 
 const route = useRoute()
@@ -258,13 +300,15 @@ const relatedForms = ref([])
 const isLoading = ref(true)
 const { showError, clearError } = useError()
 
-const sourceLanguage = computed(() => {
-  if (!valsi.value || valsi.value.source_langid === 1) return ''
-  const language = languages.value.find((lang) => lang.id === valsi.value.source_langid)
-  return language?.real_name || language?.english_name || language?.tag
-})
-
-const entryTitle = computed(() => valsi.value?.word || t('entryPage.entry'))
+const localePath = useLocalePath()
+const sources = ref<EntrySource[]>([])
+const resolvedWord = ref('')
+const selectedSource = computed(() => sources.value.find((s) => s.valsiid === valsi.value?.valsiid))
+const sourceLanguage = computed(() => selectedSource.value?.name)
+const sourcePath = (source: EntrySource) => localePath(entryPath(resolvedWord.value, source.tag))
+const entryTitle = computed(() =>
+  [resolvedWord.value || t('entryPage.entry'), sourceLanguage.value].filter(Boolean).join(' — ')
+)
 const entryDescription = computed(() => {
   const v = valsi.value
   if (!v) return ''
@@ -273,27 +317,29 @@ const entryDescription = computed(() => {
   return t('entryPage.metaDescription', { word: v.word, type: typeLabel })
 })
 const entryPathWithoutLocale = computed(() => {
-  const word = valsi.value?.canonical_word || valsi.value?.word || paramStr(route.params.id)
-  if (!word) return route.path.replace(/^\/(en|jbo|ru|ja|zh)/, '') || '/valsi'
-  const source = valsi.value?.source_langid
-  const suffix = source && source !== 1 ? '?source_langid=' + source : ''
-  return '/valsi/' + encodeURIComponent(String(word).replace(/ /g, '_')) + suffix
+  return entryPath(
+    resolvedWord.value || paramStr(route.params.id),
+    selectedSource.value?.tag || paramStr(route.params.sourceTag)
+  )
 })
 
 useSeoHead({
   title: entryTitle,
   description: entryDescription,
-  canonical: entryPathWithoutLocale,
+  canonical: () => localePath(entryPathWithoutLocale.value),
   pathWithoutLocale: entryPathWithoutLocale,
 })
 
 let requestId = 0
 const highlightedDefinitionId = computed(() => queryStr(route.query.highlight_definition_id))
+const sourceTag = computed(() => paramStr(route.params.sourceTag))
 const sourceId = computed(() => queryStr(route.query.source_langid))
 
 const fetchDefinitionsDetails = async () => {
   const current = ++requestId
   const params = {
+    word: paramStr(route.params.id),
+    source_tag: sourceTag.value || undefined,
     highlight_definition_id: highlightedDefinitionId.value || undefined,
     source_langid: sourceId.value || undefined,
   }
@@ -301,24 +347,36 @@ const fetchDefinitionsDetails = async () => {
   clearError()
 
   try {
-    const valsiId = paramStr(route.params.id)
+    const { data } = await getEntrySources(params)
+    if (current !== requestId) return
+    resolvedWord.value = data.word
+    sources.value = data.sources
+    const selected = data.sources.find((s) => s.valsiid === data.selected_id)
+    if (!selected) return
+    if (selected.tag !== params.source_tag || params.source_langid) {
+      const query = { ...route.query }
+      delete query.source_langid
+      await router.replace({ path: sourcePath(selected), query, hash: route.hash })
+      return
+    }
     const [valsiRes, defsRes] = await Promise.all([
-      getValsiDetails(valsiId, params),
-      getValsiDefinitions(valsiId, params),
+      getValsiDetails(selected.valsiid),
+      getValsiDefinitions(selected.valsiid),
     ])
 
     if (current !== requestId) return
     const entry = valsiRes.data.valsi
     if (
       !defsRes.data.every((def) => def.valsiid === entry.valsiid) ||
-      (params.source_langid && entry.source_langid !== Number(params.source_langid)) ||
+      entry.source_langid !== selected.source_langid ||
+      entry.word !== data.word ||
       (params.highlight_definition_id &&
         !defsRes.data.some((def) => def.definitionid === Number(params.highlight_definition_id)))
     ) {
       throw new Error()
     }
     valsi.value = entry
-    definitions.value = defsRes.data.map((def) => ({ ...def, source_langid: entry.source_langid }))
+    definitions.value = defsRes.data
     scrollToDefinition(current)
     const related = valsiRes.data.valsi.related_forms || []
     const relatedResults = await Promise.allSettled(
@@ -335,7 +393,13 @@ const fetchDefinitionsDetails = async () => {
     if (current !== requestId) return
     valsi.value = null
     definitions.value = []
-    if (e.response?.status === 404 && !params.highlight_definition_id && !params.source_langid) {
+    sources.value = []
+    if (
+      e.response?.status === 404 &&
+      !params.source_tag &&
+      !params.highlight_definition_id &&
+      !params.source_langid
+    ) {
       router.push({
         path: '/valsi/add',
         query: {
@@ -353,7 +417,9 @@ const fetchDefinitionsDetails = async () => {
   }
 }
 
-watch([() => route.params.id, highlightedDefinitionId, sourceId], () => {
+watch([() => route.params.id, highlightedDefinitionId, sourceId, sourceTag], () => {
+  sources.value = []
+  resolvedWord.value = ''
   valsi.value = null
   definitions.value = []
   relatedForms.value = []

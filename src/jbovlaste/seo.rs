@@ -1,5 +1,4 @@
-use super::{EntryLookup, ValsiDefinitionsQuery};
-use crate::error::AppError;
+use super::{EntrySourcesQuery, ValsiDefinitionsQuery};
 use actix_web::{get, web, HttpResponse, Responder};
 use deadpool_postgres::Pool;
 
@@ -9,58 +8,71 @@ fn is_reserved_valsi_path(word: &str) -> bool {
     word.eq_ignore_ascii_case("add")
 }
 
-fn entry_description(
-    word: &str,
-    type_name: &str,
-    definition: Option<&str>,
+async fn render_entry(
+    pool: &Pool,
     locale: &str,
-) -> String {
-    if let Some(def) = definition.filter(|s| !s.trim().is_empty()) {
-        let preview = seo::plain_preview(def, 120);
-        if !preview.is_empty() {
-            return seo::compact(&format!("{word} ({type_name}): {preview}"), 155);
-        }
+    word: String,
+    tag: Option<String>,
+    query: &ValsiDefinitionsQuery,
+) -> HttpResponse {
+    if !LOCALES.contains(&locale)
+        || word.is_empty()
+        || word.len() > 500
+        || (tag.is_none() && is_reserved_valsi_path(&word))
+    {
+        return HttpResponse::NotFound().finish();
     }
-    seo::compact(
-        &format!("{word} ({type_name}) — {}", seo::site_title(locale)),
-        155,
-    )
+    let request = EntrySourcesQuery {
+        word,
+        source_tag: tag,
+        source_langid: query.source_langid,
+        highlight_definition_id: query.highlight_definition_id,
+    };
+    let entries = match super::service::resolve_entry(pool, &request, true).await {
+        Ok(Some(entries)) => entries,
+        Ok(None) => return HttpResponse::NotFound().finish(),
+        Err(e) => return HttpResponse::from_error(e),
+    };
+    let slug = entries.word.replace(' ', "_");
+    let encoded = urlencoding::encode(&slug);
+    let (path, title, description) = match entries
+        .sources
+        .iter()
+        .find(|s| Some(s.valsiid) == entries.selected_id)
+    {
+        Some(source) => {
+            let tag = urlencoding::encode(&source.tag);
+            let title = format!("{} — {}", entries.word, source.name);
+            let description =
+                seo::plain_preview(source.preview.as_deref().unwrap_or_default(), 155);
+            (
+                format!("/{locale}/valsi/{tag}/{encoded}"),
+                title,
+                description,
+            )
+        }
+        None => (
+            format!("/{locale}/valsi/{encoded}"),
+            entries.word,
+            entries
+                .sources
+                .iter()
+                .map(|s| s.name.as_str())
+                .collect::<Vec<_>>()
+                .join(", "),
+        ),
+    };
+    seo::html_response(locale, &title, &description, &path).await
 }
 
-async fn fetch_valsi_seo(
-    pool: &Pool,
-    entry: &EntryLookup,
-    locale: &str,
-) -> Result<Option<(String, String, i32)>, AppError> {
-    let client = pool.get().await?;
-    let row = client
-        .query_opt(
-            &format!(
-                "SELECT v.word, v.source_langid, vt.descriptor AS type_name,
-                    (SELECT LEFT(d.definition, 800)
-                     FROM definitions d
-                     WHERE d.valsiid = v.valsiid
-                     ORDER BY d.definitionid
-                     LIMIT 1) AS body
-             FROM valsi v
-             JOIN valsitypes vt ON v.typeid = vt.typeid
-             WHERE {}",
-                super::service::ENTRY_FILTER
-            ),
-            &[&entry.id, &entry.word, &entry.source, &entry.highlight],
-        )
-        .await?;
-
-    Ok(row.map(|row| {
-        let word: String = row.get("word");
-        let type_name: String = row.get("type_name");
-        let body: Option<String> = row.get("body");
-        (
-            word.clone(),
-            entry_description(&word, &type_name, body.as_deref(), locale),
-            row.get("source_langid"),
-        )
-    }))
+#[get("/{locale}/valsi/{tag}/{word}")]
+pub async fn tagged_valsi_page(
+    pool: web::Data<Pool>,
+    path: web::Path<(String, String, String)>,
+    query: web::Query<ValsiDefinitionsQuery>,
+) -> impl Responder {
+    let (locale, tag, word) = path.into_inner();
+    render_entry(&pool, &locale, word, Some(tag), &query).await
 }
 
 #[get("/{locale}/valsi/{word}")]
@@ -69,29 +81,8 @@ pub async fn valsi_page(
     path: web::Path<(String, String)>,
     query: web::Query<ValsiDefinitionsQuery>,
 ) -> impl Responder {
-    let (locale, word_raw) = path.into_inner();
-    let word_raw = word_raw.trim_end_matches('/').to_string();
-    if !LOCALES.contains(&locale.as_str())
-        || word_raw.is_empty()
-        || word_raw.len() > 500
-        || is_reserved_valsi_path(&word_raw)
-    {
-        return HttpResponse::NotFound().finish();
-    }
-
-    match fetch_valsi_seo(&pool, &query.lookup(&word_raw), &locale).await {
-        Ok(Some((word, description, source))) => {
-            let slug = word.replace(' ', "_");
-            let encoded = urlencoding::encode(&slug);
-            let mut canonical_path = format!("/{locale}/valsi/{encoded}");
-            if source != 1 {
-                canonical_path.push_str(&format!("?source_langid={source}"));
-            }
-            seo::html_response(&locale, &word, &description, &canonical_path).await
-        }
-        Ok(None) => HttpResponse::NotFound().finish(),
-        Err(_) => HttpResponse::InternalServerError().finish(),
-    }
+    let (locale, word) = path.into_inner();
+    render_entry(&pool, &locale, word, None, &query).await
 }
 
 #[cfg(test)]

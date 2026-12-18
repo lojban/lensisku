@@ -1275,6 +1275,7 @@
     "loadDataError": "Не удалось загрузить данные"
   },
   "entryPage": {
+    "chooseSource": "Выберите язык слова",
     "definitions": "Определения",
     "noDefinitions": "Для этого слова нет определений.",
     "dictionary": "Словарь",

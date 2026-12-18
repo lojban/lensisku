@@ -298,6 +298,13 @@ export const fetchSemanticGraph = (params: Record<string, unknown>, signal?: Abo
   return api.get('/jbovlaste/semantic-graph', { params: finalParams, signal })
 }
 type EntryParams = { source_langid?: string; highlight_definition_id?: string }
+export type EntrySource = { valsiid: number; source_langid: number; tag: string; name: string }
+export const getEntrySources = (params: EntryParams & { word: string; source_tag?: string }) =>
+  api.get<{ word: string; sources: EntrySource[]; selected_id: number | null }>(
+    '/jbovlaste/entry-sources',
+    { params }
+  )
+
 export const getValsiDetails = (id: number | string, params?: EntryParams) =>
   api.get('/jbovlaste/valsi/' + encodeURIComponent(String(id)), { params })
 export const getValsiDefinitions = (id: number | string, params?: EntryParams) =>

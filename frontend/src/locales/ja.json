@@ -1296,6 +1296,7 @@
     "loadDataError": "データを読み込めませんでした"
   },
   "entryPage": {
+    "chooseSource": "見出し語の言語を選択",
     "definitions": "定義",
     "noDefinitions": "この語にはまだ定義がありません。",
     "dictionary": "辞書",

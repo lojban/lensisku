@@ -74,11 +74,13 @@ These are the rules the lensisku backend follows, why, and where they are (or ar
 
 ### Applied
 
-- Dictionary entry URLs use `source_langid` for the headword language and `langid` for
-  translation preference. A highlighted definition identifies its owning entry and must match
-  the spelling and any explicit source. Unscoped spellings default to Lojban. Numeric entry IDs
-  work across languages. Entry details, definitions, audio and SEO share this lookup and exclude
-  wiki pages. A missing scoped entry never opens the Lojban creation form.
+- Dictionary URLs use `/{locale}/valsi/{source_tag}/{word}`. The locale controls the UI,
+  the source tag identifies the headword language, and `langid` remains a translation preference.
+  Recent Changes links carry the source tag. The entry page and SEO share a resolver that
+  excludes wiki pages and requires explicit source, spelling and highlight to agree. Old links
+  select the highlighted entry, numeric ID, Lojban or a sole source. Other ambiguous spellings
+  show a language chooser. Switching sources clears the old highlight. Only Lojban shows word
+  classes. A missing scoped entry never opens the Lojban creation form.
 - Definition edits and history reverts require `edit_definition` and respect the definition's
   owner-only setting. History responses include the requesting user's revert eligibility and
   must stay out of shared caches.

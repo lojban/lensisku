@@ -5,7 +5,7 @@ use chrono::Utc;
 use deadpool_postgres::Pool;
 use serde_json::json;
 
-use super::dto::ClientIdGroup;
+use super::dto::{ClientIdGroup, EntrySources, EntrySourcesQuery};
 use super::{BulkImportRequest, SearchDefinitionsQuery, SemanticGraphQuery, UserVoteResponse};
 use crate::auth::Claims;
 // Removed unused Permission import
@@ -601,6 +601,24 @@ pub async fn search_definitions(
             }
             _ => HttpResponse::InternalServerError().body(format!("Error: {}", e)),
         },
+    }
+}
+
+#[utoipa::path(
+    get, tag = "jbovlaste", path = "/jbovlaste/entry-sources",
+    params(EntrySourcesQuery),
+    responses((status = 200, body = EntrySources, description = "Available source languages and selected entry"),
+              (status = 404, description = "No matching entry"))
+)]
+#[get("/entry-sources")]
+pub async fn entry_sources(
+    pool: web::Data<Pool>,
+    query: web::Query<EntrySourcesQuery>,
+) -> impl Responder {
+    match service::resolve_entry(&pool, &query, false).await {
+        Ok(Some(entries)) => HttpResponse::Ok().json(entries),
+        Ok(None) => HttpResponse::NotFound().finish(),
+        Err(e) => HttpResponse::from_error(e),
     }
 }
 

@@ -3,11 +3,14 @@
 </template>
 
 <script setup lang="ts">
+import { entryPath } from '@/utils/entryPath'
+import { useLocalePath } from '@/composables/useLocalePath'
 import { Marked } from 'marked'
 import { escapeHtmlText, escapeMarkdownAngles, sanitizeHtml } from '@/utils/sanitizeHtml'
 import type { RendererObject, TokenizerAndRendererExtension } from 'marked'
 import { ref, onMounted, watch, nextTick, onBeforeUnmount } from 'vue'
 
+const localePath = useLocalePath()
 const props = defineProps({
   content: {
     type: String,
@@ -27,6 +30,7 @@ const props = defineProps({
     type: Boolean,
     default: true,
   },
+  sourceTag: { type: String, default: '' },
   sourceLangId: { type: Number, default: 1 },
   langId: {
     type: String,
@@ -266,10 +270,10 @@ const renderContent = async () => {
             },
             renderer(token) {
               const url = new URL(
-                '/valsi/' + encodeURIComponent(token.href.replace(/ /g, '_')),
+                localePath(entryPath(token.href, props.sourceTag)),
                 window.location.origin
               )
-              if (props.sourceLangId && props.sourceLangId !== 1) {
+              if (!props.sourceTag && props.sourceLangId && props.sourceLangId !== 1) {
                 url.searchParams.set('source_langid', String(props.sourceLangId))
               }
               if (props.langId) url.searchParams.set('langid', props.langId)
@@ -368,7 +372,7 @@ onMounted(() => {
 })
 
 watch(
-  [() => props.content, () => props.sourceLangId],
+  [() => props.content, () => props.sourceLangId, () => props.sourceTag],
   () => {
     contentKey.value++
     renderQueued = false

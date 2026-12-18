@@ -27,6 +27,7 @@ pub fn configure(cfg: &mut web::ServiceConfig) {
             .service(controller::get_definitions_by_entry)
             .service(controller::get_wiki_by_word)
             .service(controller::get_wiki_by_definition_id)
+            .service(controller::entry_sources)
             .service(controller::get_entry_details)
             .service(controller::search_definitions)
             .service(controller::semantic_search)

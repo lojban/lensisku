@@ -649,10 +649,11 @@ async fn resolve_references(
         validated.push(ValidatedReference {
             definitionid: r.definitionid,
             valsiword: def.valsiword,
+            source_langid: def.source_langid,
             type_name: def.type_name,
             langid: def.langid,
             langrealname: def.langrealname,
-            selmaho: def.selmaho,
+            selmaho: def.selmaho.filter(|_| def.source_langid == Some(1)),
             field,
             exampleid: r.exampleid,
             exact_text: needle.to_string(),
@@ -691,10 +692,12 @@ fn build_printable_markdown(validated: &[ValidatedReference]) -> String {
             urlencoding::encode(&valsi_path),
             did
         );
-        out.push_str(&format!(
-            "## [{} ({})]({})\n\n",
-            first.valsiword, first.type_name, valsi_url
-        ));
+        let label = if first.source_langid == Some(1) {
+            format!("{} ({})", first.valsiword, first.type_name)
+        } else {
+            first.valsiword.clone()
+        };
+        out.push_str(&format!("## [{label}]({valsi_url})\n\n"));
         out.push_str(&format!("- **language:** {}\n", first.langrealname));
         if let Some(s) = first.selmaho.as_ref() {
             out.push_str(&format!("- **selmaho:** {}\n", s));
@@ -731,7 +734,9 @@ fn build_card_payload(validated: &[ValidatedReference]) -> serde_json::Value {
             let mut header = serde_json::Map::new();
             header.insert("definitionid".into(), r.definitionid.into());
             header.insert("valsiword".into(), r.valsiword.clone().into());
-            header.insert("type_name".into(), r.type_name.clone().into());
+            if r.source_langid == Some(1) || r.type_name == "wiki" {
+                header.insert("type_name".into(), r.type_name.clone().into());
+            }
             header.insert("langid".into(), r.langid.into());
             header.insert("langrealname".into(), r.langrealname.clone().into());
             header.insert(
