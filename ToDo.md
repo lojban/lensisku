@@ -72,6 +72,7 @@
     - [x] scrolling to comment doesnt work
     - [x] comment: allow attaching an image
     - [x] comment: support markdown
+    - [x] Review link targets in legacy comments 4279, 4354, and 4502 and convert their HTML to Markdown.
     - [ ] comment: select text to reply
         - [ ] BE: selected quotation as metadata, whole comment text as an array of entities
     - [x] commentform: latex/markdown notice css
@@ -181,6 +182,7 @@
 - [x] if not logged in collections list should say "login to create or share personal collections"
 - [x] collections must have items position changeable
 - [x] FE: SEO: use /valsi/{word} paths
+- [ ] Route /{locale}/valsi/{source_tag}/{word} through the SEO handler in hosting nginx so direct requests get the entry canonical URL before JavaScript runs.
 - [x] cmaxes: normalize input: cmavo cluster to be merged elsewise: separate
 - [x] FE: password reset flow
 - [x] commentcounters for old comments arent created

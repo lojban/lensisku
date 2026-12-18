@@ -34,7 +34,11 @@
               {{ fieldLabel(field) }}
             </h3>
             <div class="text-sm text-gray-800">
-              <LazyMathJax :content="field.exact_text" :enable-markdown="true" />
+              <WikiContent
+                v-if="card.type_name === 'wiki' && field.field === 'definition'"
+                :content="field.exact_text"
+              />
+              <LazyMathJax v-else :content="field.exact_text" :enable-markdown="true" />
             </div>
           </div>
         </div>
@@ -47,10 +51,13 @@
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 import { useI18n } from 'vue-i18n'
+import { useLocalePath } from '@/composables/useLocalePath'
 import { getTypeClass } from '@/utils/wordTypeUtils'
 import LazyMathJax from './LazyMathJax.vue'
+import WikiContent from './WikiContent.vue'
 
-const { t, tm } = useI18n()
+const { tm } = useI18n()
+const localePath = useLocalePath()
 
 const props = defineProps({
   card: {
@@ -65,11 +72,13 @@ interface CardField {
   exact_text: string
 }
 
-const valsiLink = computed(() =>
-  props.card.definitionid
-    ? `/valsi/${encodeURIComponent(props.card.valsiword.replace(/ /g, '_'))}?highlight_definition_id=${props.card.definitionid}`
-    : '#'
-)
+const valsiLink = computed(() => {
+  if (!props.card.definitionid || !props.card.valsiword) return '#'
+  const word = encodeURIComponent(props.card.valsiword.replace(/ /g, '_'))
+  return props.card.type_name === 'wiki'
+    ? localePath(`/wiki/${word}`)
+    : `/valsi/${word}?highlight_definition_id=${props.card.definitionid}`
+})
 
 const fieldLabel = (field: CardField) => {
   const base = field.field.charAt(0).toUpperCase() + field.field.slice(1)

@@ -91,6 +91,9 @@ These are the rules the lensisku backend follows, why, and where they are (or ar
   must stay out of shared caches.
 - Comment Markdown retains bare `<br>` tags during sanitization so empty paragraphs from
   the editor survive posting. The comment renderer recognizes those tags as line breaks.
+- Assistant citations use the sanitized Wiki renderer for Wiki bodies. The shared Markdown
+  renderer adds extra vertical spacing from whitespace tokens after parsing, which preserves
+  blank lines inside code blocks and protected math without inserting HTML into the source.
 - Layering, typed errors (flashcards, export), runtime-blocking fixes, set-based SQL listed above,
   SEO/locale caching, lint deny-list, guarded DB tests, quality gates in CI.
 - Collection import loops (`import_json`, `import_collection_from_json`, `import_full`) are batched

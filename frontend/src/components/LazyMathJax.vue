@@ -231,16 +231,6 @@ const renderContent = async () => {
   if (props.enableMarkdown) {
     finalContent = normalizeLinkAnchors(finalContent)
 
-    if (props.preserveMultipleEmptyLines) {
-      // Some Markdown surfaces use extra blank lines as intentional spacing.
-      // Wiki content follows standard Markdown whitespace behavior instead.
-      finalContent = finalContent.replace(/\n{3,}/g, (match) => {
-        return '\n\n' + '<br>'.repeat(match.length - 2) + '\n\n'
-      })
-    } else {
-      finalContent = finalContent.replace(/\n{3,}/g, '\n\n')
-    }
-
     const { text: mdInput, parts: mathParts } = props.enableMath
       ? protectMathForMarkdown(finalContent)
       : { text: finalContent, parts: [] }
@@ -286,25 +276,32 @@ const renderContent = async () => {
       : []
     if (props.allowBreakTags) extensions.push(markdownBreakTag)
 
-    const renderer = {
-      link(href, title, text) {
-        if (href?.href?.startsWith('/valsi/')) {
-          const word = href.href.split('/valsi/')[1]
+    const renderer: RendererObject = {
+      space({ raw }) {
+        // Marked keeps whitespace inside code blocks in the code token.
+        const extraLines = raw.split('\n').length - 3
+        return props.preserveMultipleEmptyLines && extraLines > 0
+          ? `<p>${'<br>'.repeat(extraLines)}</p>\n`
+          : ''
+      },
+      link({ href, title, text }) {
+        if (href.startsWith('/valsi/')) {
+          const word = href.slice('/valsi/'.length)
           const url = new URL(`/valsi/${word.replace(/ /g, '_')}`, window.location.origin)
           if (props.langId) url.searchParams.set('langid', props.langId)
           if (props.username) url.searchParams.set('username', props.username)
           return `<a
                         href="${url.toString()}"
                         class="text-blue-600 hover:text-blue-800 hover:underline inline">
-                        ${text ?? href.text}
+                        ${text}
                     </a>`
         }
-        return `<a href="${href.href}" title="${href.title || ''}" class="text-blue-600 hover:text-blue-800 hover:underline">${href.text}</a>`
+        return `<a href="${href}" title="${title || ''}" class="text-blue-600 hover:text-blue-800 hover:underline">${text}</a>`
       },
     }
 
     const mdParser = new Marked()
-    mdParser.use({ extensions, renderer: renderer as RendererObject })
+    mdParser.use({ extensions, renderer })
     finalContent = await renderMarkdownInHtmlTableCells(finalContent, mdParser)
     const parsed = mdParser.parse(finalContent)
     finalContent = typeof parsed === 'string' ? parsed : await parsed
