@@ -714,7 +714,7 @@ async fn generate_xml(
             LEFT JOIN valsitypes t ON v.typeid = t.typeid
             LEFT JOIN convenientdefinitions c ON c.definitionid = d.definitionid
             WHERE ci.collection_id = $1
-            ORDER BY ci.position";
+            ORDER BY lower(COALESCE(v.word, ci.free_content_front)) NULLS LAST, ci.position, ci.item_id";
 
         let rows = transaction.query(query, &[&id]).await?;
 
@@ -766,7 +766,7 @@ async fn generate_xml(
             LEFT JOIN valsitypes t ON v.typeid = t.typeid
             LEFT JOIN convenientdefinitions c ON c.definitionid = d.definitionid -- For rafsi/selmaho if needed
             WHERE ci.collection_id = $1
-            ORDER BY ci.position";
+            ORDER BY lower(COALESCE(v.word, ci.free_content_front)) NULLS LAST, ci.position, ci.item_id";
 
         let rows = transaction.query(query, &[&id]).await?;
 
@@ -1131,7 +1131,7 @@ async fn generate_collection_latex(
         LEFT JOIN valsitypes t ON v.typeid = t.typeid
         LEFT JOIN convenientdefinitions c ON c.definitionid = d.definitionid
         WHERE ci.collection_id = $1
-        ORDER BY ci.position";
+        ORDER BY lower(COALESCE(v.word, ci.free_content_front)) NULLS LAST, ci.position, ci.item_id";
 
     let rows = transaction.query(query, &[&collection_id]).await?;
 
@@ -1493,7 +1493,7 @@ async fn generate_tsv(
             LEFT JOIN valsitypes t ON v.typeid = t.typeid
             LEFT JOIN convenientdefinitions c ON c.definitionid = d.definitionid
             WHERE ci.collection_id = $1
-            ORDER BY ci.position";
+            ORDER BY lower(COALESCE(v.word, ci.free_content_front)) NULLS LAST, ci.position, ci.item_id";
 
         let rows = transaction.query(query, &[&id]).await?;
 
@@ -1533,7 +1533,7 @@ async fn generate_tsv(
             LEFT JOIN valsitypes t ON v.typeid = t.typeid
             LEFT JOIN convenientdefinitions c ON c.definitionid = d.definitionid
             WHERE ci.collection_id = $1
-            ORDER BY ci.position";
+            ORDER BY lower(COALESCE(v.word, ci.free_content_front)) NULLS LAST, ci.position, ci.item_id";
 
         let rows = transaction.query(query, &[&id]).await?;
         let tsv = generate_collection_tsv(rows)?;

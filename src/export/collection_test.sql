@@ -10,6 +10,12 @@ CREATE TEMP TABLE collection_items AS SELECT 22 collection_id, 1 item_id, 3 defi
 CREATE TEMP TABLE definitions AS SELECT 3 definitionid, 2 valsiid, 'first'::text definition,
   'bacru'::text cached_valsiword, 1 cached_typeid, NULL::text notes, NULL::text jargon;
 CREATE TEMP TABLE valsi AS SELECT 2 valsiid, 1 typeid, 'bacru'::text word;
+-- Course order intentionally differs from case-insensitive headword order.
+INSERT INTO valsi VALUES (4, 2, 'Zvati'), (5, 3, 'abcu');
+INSERT INTO definitions (definitionid, valsiid, definition, cached_valsiword, cached_typeid)
+VALUES (6, 4, 'last alphabetically', 'Zvati', 2), (7, 5, 'first alphabetically', 'abcu', 3);
+INSERT INTO collection_items (collection_id, item_id, definition_id, position)
+VALUES (22, 2, 6, 2), (22, 3, 7, 3);
 CREATE TEMP TABLE valsitypes(typeid int, descriptor text);
 CREATE TEMP TABLE convenientdefinitions(definitionid int, rafsi text, experimental_rafsi text, selmaho text);
 CREATE TEMP TABLE users AS SELECT 1 userid, 'example'::text username;
