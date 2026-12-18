@@ -16,6 +16,10 @@ data URL) and, for dialogues, a `dialogue` object. The dialogue script in `free_
 source of truth for the lines, per-line glosses and every question (`? fill:`, `? bank:`, `? choice:`). The
 parsed `dialogue.structure` in the file is informational and ignored on import.
 
+Full JSON backups keep the course order because levels reference item positions.
+PDF, LaTeX, XML and TSV collection downloads sort by case-insensitive headword.
+Custom cards use their front text. Equal headwords retain their collection order.
+
 It never contains user progress: no scores, due dates, review history or per-question ratings.
 
 ## Frontend asset retention metadata

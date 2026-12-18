@@ -5425,23 +5425,19 @@ pub async fn search_items_in_collections_for_export(
         None,
     );
 
-    let order_by = if let Some(ref embedding) = filters.semantic_embedding {
-        if search_pattern.is_some() {
+    // Explicit semantic searches retain relevance ranking. Ordinary exports
+    // use the displayed headword, falling back to the front of a custom card.
+    const HEADWORD_ORDER: &str =
+        "lower(COALESCE(d.cached_valsiword, ci.free_content_front)) NULLS LAST, ci.position, ci.item_id";
+    let order_by =
+        if let (Some(embedding), Some(_)) = (&filters.semantic_embedding, &search_pattern) {
             let idx = list_param_idx;
             list_params.push(Box::new(embedding.clone()));
             list_param_idx += 1;
-            format!(
-                "(CASE WHEN d.embedding IS NULL THEN 1 ELSE 0 END) ASC, \
-                 d.embedding <=> ${idx}::vector ASC NULLS LAST, \
-                 c.updated_at DESC, ci.position ASC, ci.added_at DESC",
-                idx = idx
-            )
+            format!("d.embedding <=> ${idx}::vector ASC NULLS LAST, {HEADWORD_ORDER}")
         } else {
-            "c.updated_at DESC, ci.position ASC, ci.added_at DESC".to_string()
-        }
-    } else {
-        "c.updated_at DESC, ci.position ASC, ci.added_at DESC".to_string()
-    };
+            HEADWORD_ORDER.to_owned()
+        };
 
     let query = format!(
         "{cte}

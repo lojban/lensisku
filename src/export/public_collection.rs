@@ -82,7 +82,7 @@ pub async fn download(
     let _guard = timeout(Duration::from_secs(60), lock.lock())
         .await
         .map_err(|_| ExportError::Busy)?;
-    let key = format!("collection-export:v1:{id}");
+    let key = format!("collection-export:v2:{id}");
     let version = match revision(pool, id).await {
         Err(ExportError::AccessDenied) => {
             let _ = cached(cache, &key, "", format, None).await;
@@ -161,7 +161,7 @@ mod tests {
                 .uri(&format!("/export/collections/22/{fmt}"))
                 .to_request()
         };
-        let key = "collection-export:v1:22";
+        let key = "collection-export:v2:22";
         for fmt in ["json", "latex", "tsv", "xml"] {
             let response = test::call_service(&app, request(fmt)).await;
             assert_eq!(response.status(), 200, "{fmt}");
@@ -171,6 +171,26 @@ mod tests {
                 let json: serde_json::Value = serde_json::from_slice(&body).unwrap();
                 assert_eq!(json["items"][0]["definition"], "first");
                 assert!(json["format_version"].is_number());
+                // Full backups use course order for level and item references.
+                assert_eq!(json["items"][1]["word"], "Zvati");
+                assert_eq!(json["items"][2]["word"], "abcu");
+            } else {
+                // PDF is rendered from this same LaTeX source.
+                let text = if fmt == "tsv" {
+                    use std::io::Read;
+                    let mut archive = zip::ZipArchive::new(std::io::Cursor::new(&body)).unwrap();
+                    let mut text = String::new();
+                    archive
+                        .by_name("collection-items.tsv")
+                        .unwrap()
+                        .read_to_string(&mut text)
+                        .unwrap();
+                    text
+                } else {
+                    String::from_utf8(body.to_vec()).unwrap()
+                };
+                let offsets = ["abcu", "bacru", "Zvati"].map(|word| text.find(word).unwrap());
+                assert!(offsets.is_sorted(), "{fmt} headwords must be alphabetical");
             }
         }
         // Optional where the same XeLaTeX packages/fonts as production are installed.
