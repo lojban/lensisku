@@ -38,12 +38,8 @@ function writeSession(tokens: GuestSessionTokens): void {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(tokens))
 }
 
-export function getGuestAccessToken(): string | null {
+function getGuestAccessToken(): string | null {
   return readSession()?.access_token ?? null
-}
-
-export function getGuestRefreshToken(): string | null {
-  return readSession()?.refresh_token ?? null
 }
 
 export function clearGuestSession(): void {

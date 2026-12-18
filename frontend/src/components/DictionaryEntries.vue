@@ -246,8 +246,7 @@ watch(
 )
 
 watch(
-  () =>
-    [auth.state.isLoggedIn, props.collectionMatches, props.definitions] as const,
+  () => [auth.state.isLoggedIn, props.collectionMatches, props.definitions] as const,
   () => {
     if (!auth.state.isLoggedIn) return
     for (const def of props.collectionMatches) {

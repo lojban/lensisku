@@ -4,7 +4,11 @@
       {{ decomposition.join(' + ') }}
     </summary>
     <div class="fold-panel-body">
-      <div v-for="(group, index) in groupsWithDefinitions" :key="group.word + index" class="space-y-2">
+      <div
+        v-for="(group, index) in groupsWithDefinitions"
+        :key="group.word + index"
+        class="space-y-2"
+      >
         <DefinitionCardSimple
           v-for="def in group.definitions"
           :key="def.definitionid"

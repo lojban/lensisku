@@ -390,7 +390,7 @@ import {
   ToolbarSelectDropdownItem,
 } from '@packages/ui'
 
-export interface CollectionActionsMenuModel {
+interface CollectionActionsMenuModel {
   name: string
   description?: string | null
   is_public: boolean

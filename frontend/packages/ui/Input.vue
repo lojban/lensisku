@@ -69,12 +69,7 @@ const resolvedId = computed(() => props.id ?? generatedId)
 
 const hostClass = computed(() => {
   const extra = Array.isArray(props.inputClass) ? props.inputClass.join(' ') : props.inputClass
-  return [
-    'w-full',
-    props.searchIcon ? 'pl-10' : '',
-    showClear.value ? 'pr-10' : '',
-    extra,
-  ]
+  return ['w-full', props.searchIcon ? 'pl-10' : '', showClear.value ? 'pr-10' : '', extra]
     .filter(Boolean)
     .join(' ')
 })

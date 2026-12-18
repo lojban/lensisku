@@ -4,7 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 export type ListMode = 'learn' | 'edit'
 
 /** `?mode=edit` → edit; anything else (missing, invalid, `add_flashcard`, …) → learn. */
-export function parseListMode(raw: unknown): ListMode {
+function parseListMode(raw: unknown): ListMode {
   const v = Array.isArray(raw) ? raw[0] : raw
   return v === 'edit' ? 'edit' : 'learn'
 }

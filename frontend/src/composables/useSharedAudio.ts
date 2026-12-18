@@ -196,17 +196,3 @@ export async function stopSharedAudio(ownerId: string): Promise<void> {
   activeOwnerId = null
   activeOnChange = null
 }
-
-export function isSharedAudioActive(ownerId: string): boolean {
-  return activeOwnerId === ownerId && !!audioEl && !audioEl.paused && !audioEl.ended
-}
-
-export function useSharedAudio() {
-  return {
-    play: playSharedAudio,
-    pause: pauseSharedAudio,
-    stop: stopSharedAudio,
-    register: registerSharedAudioOwner,
-    isActive: isSharedAudioActive,
-  }
-}

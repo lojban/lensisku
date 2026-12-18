@@ -44,11 +44,7 @@
 
             <div v-if="$slots.extra || extraComponent" class="toast__extra">
               <slot name="extra">
-                <component
-                  :is="extraComponent"
-                  v-if="extraComponent"
-                  v-bind="extraProps || {}"
-                />
+                <component :is="extraComponent" v-if="extraComponent" v-bind="extraProps || {}" />
               </slot>
             </div>
           </div>

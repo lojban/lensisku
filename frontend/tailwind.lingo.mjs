@@ -567,8 +567,7 @@ export function buildLingoThemeLayer() {
       '@apply flex justify-start': {},
     },
     '.lingo-study-footer-meta__prompt': {
-      '@apply min-w-0 truncate text-center text-xs font-medium text-slate-500 sm:text-xs':
-        {},
+      '@apply min-w-0 truncate text-center text-xs font-medium text-slate-500 sm:text-xs': {},
     },
     /**
      * Duo-style clickable hint tokens on the stimulus line.

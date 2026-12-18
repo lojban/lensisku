@@ -1,5 +1,5 @@
 /** Cached copy of users.metadata.notifications_enabled. Missing means on. */
-export const NOTIFICATIONS_ENABLED_KEY = 'lensisku.notificationsEnabled'
+const NOTIFICATIONS_ENABLED_KEY = 'lensisku.notificationsEnabled'
 
 export function notificationsEnabledLocal(): boolean {
   if (typeof localStorage === 'undefined') return true

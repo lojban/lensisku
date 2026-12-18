@@ -145,20 +145,12 @@ import AlertComponent from '@/components/AlertComponent.vue'
 import LoadingSpinner from '@/components/LoadingSpinner.vue'
 import ModalComponent from '@/components/ModalComponent.vue'
 import { Button, Checkbox, IconButton, Input, Textarea } from '@packages/ui'
-import {
-  useCollectionsCache,
-  type CachedCollection,
-} from '@/composables/useCollectionsCache'
+import { useCollectionsCache, type CachedCollection } from '@/composables/useCollectionsCache'
 import { useSuccessToast } from '@/composables/useSuccessToast'
 
 const { t } = useI18n()
 const { showSuccess } = useSuccessToast()
-const {
-  collections,
-  hasLoaded,
-  refresh,
-  setCollections,
-} = useCollectionsCache()
+const { collections, hasLoaded, refresh, setCollections } = useCollectionsCache()
 
 /**
  * Caller provides a loader that returns every definition ID matching the current

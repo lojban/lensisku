@@ -2,7 +2,7 @@ import { computed, ref } from 'vue'
 
 import { getCollectionItemLevels, getLevels, type ItemLevelEntry } from '@/api'
 
-export interface CourseLevelPrerequisite {
+interface CourseLevelPrerequisite {
   level_id: number
   name: string
   is_completed?: boolean

@@ -3,10 +3,9 @@
  * Produced by the JSON "full collection" export and accepted by `POST /collections/import/full`.
  * Version 1 files (no `format_version`) are still accepted; all v2 fields are optional.
  */
-export const COLLECTION_EXPORT_FORMAT = 'lensisku.collection'
-export const COLLECTION_EXPORT_FORMAT_VERSION = 2
+const COLLECTION_EXPORT_FORMAT = 'lensisku.collection'
 
-export interface DialogueLineSoundExport {
+interface DialogueLineSoundExport {
   line_index: number
   text_hash: string
   voice: string
@@ -15,14 +14,14 @@ export interface DialogueLineSoundExport {
 }
 
 /** Dialogue extras; the script itself (lines, `~` glosses, every scored `?` question) is `free_content_front`. */
-export interface DialogueExport {
+interface DialogueExport {
   voices?: Record<string, string> | null
   line_sounds?: DialogueLineSoundExport[]
   /** Parsed, read-only view of the script; ignored on import. */
   structure?: unknown
 }
 
-export interface CollectionExportItem {
+interface CollectionExportItem {
   item_id?: number
   position?: number
   collection_note?: string | null
@@ -51,7 +50,7 @@ export interface CollectionExportItem {
   [key: string]: unknown
 }
 
-export interface LevelExport {
+interface LevelExport {
   name: string
   description?: string | null
   min_cards: number

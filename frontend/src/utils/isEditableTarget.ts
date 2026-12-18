@@ -4,7 +4,7 @@
  * Milkdown / ProseMirror comment editor. Global shortcut handlers (Space / Enter / digits /
  * "/") must bail out on these so the keys reach the editor.
  */
-export function isEditableTarget(target: EventTarget | Element | null | undefined): boolean {
+function isEditableTarget(target: EventTarget | Element | null | undefined): boolean {
   const el = target instanceof Element ? target : null
   if (!el) return false
   const tag = el.tagName

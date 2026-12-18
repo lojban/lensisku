@@ -68,7 +68,7 @@ async function resumeCtx(ctx: AudioContext) {
  * Fetch + decode all lesson SFX (safe to call multiple times).
  * Starts network work immediately; AudioContext may stay suspended until a gesture.
  */
-export function preloadLingoStudySfx(): Promise<void> {
+function preloadLingoStudySfx(): Promise<void> {
   if (preloadPromise) return preloadPromise
   preloadPromise = (async () => {
     // Warm HTMLAudio cache in parallel (fallback path).
@@ -132,7 +132,7 @@ function play(kind: SfxKind) {
 }
 
 /** Resume AudioContext on a user gesture so the next rating SFX can start synchronously. */
-export async function unlockLingoStudySfx(): Promise<void> {
+async function unlockLingoStudySfx(): Promise<void> {
   await preloadLingoStudySfx()
   const ctx = getAudioContext()
   if (ctx) await resumeCtx(ctx)
@@ -152,14 +152,14 @@ export function useLingoStudySfx() {
 }
 
 /** Question-row sprites — only the `*1` poses. */
-export const LINGO_STUDY_QUESTION_CHARACTERS = [
+const LINGO_STUDY_QUESTION_CHARACTERS = [
   '/lingo/lin1.webp',
   '/lingo/lif1.webp',
   '/lingo/bla1.webp',
 ] as const
 
 /** Reply-row sprites — the three poses used before the full set was copied. */
-export const LINGO_STUDY_ANSWER_CHARACTERS = [
+const LINGO_STUDY_ANSWER_CHARACTERS = [
   '/lingo/bla5.webp',
   '/lingo/lif7.webp',
   '/lingo/lin5.webp',
@@ -177,11 +177,8 @@ export const LINGO_STUDY_PROUD_CHARACTERS = [
   '/lingo/lin7.webp',
 ] as const
 
-/** @deprecated Prefer question/answer pools; kept for any single-sprite callers. */
-export const LINGO_STUDY_CHARACTERS = LINGO_STUDY_ANSWER_CHARACTERS
-
 /** All unique study mascot URLs (idle + pose-1 reveal + proud). */
-export const LINGO_STUDY_SPRITE_URLS = [
+const LINGO_STUDY_SPRITE_URLS = [
   ...new Set([
     ...LINGO_STUDY_QUESTION_CHARACTERS,
     ...LINGO_STUDY_ANSWER_CHARACTERS,
@@ -206,7 +203,7 @@ function loadImage(url: string): Promise<void> {
 }
 
 /** Warm the HTTP + browser image cache for every study mascot (fire-and-forget OK). */
-export function preloadLingoStudySprites(): Promise<void> {
+function preloadLingoStudySprites(): Promise<void> {
   if (spritePreloadPromise) return spritePreloadPromise
   spritePreloadPromise = Promise.all(LINGO_STUDY_SPRITE_URLS.map(loadImage)).then(() => undefined)
   return spritePreloadPromise
@@ -214,10 +211,6 @@ export function preloadLingoStudySprites(): Promise<void> {
 
 function pickFrom(pool: readonly string[]): string {
   return pool[Math.floor(Math.random() * pool.length)]!
-}
-
-export function pickRandomLingoCharacter(): string {
-  return pickFrom(LINGO_STUDY_ANSWER_CHARACTERS)
 }
 
 /** Random mascot for the mid-lesson encouragement beat. */

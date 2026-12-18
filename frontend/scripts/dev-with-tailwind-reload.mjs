@@ -103,7 +103,7 @@ async function start() {
       cwd: frontendRoot,
       stdio: 'inherit',
       env: process.env,
-    },
+    }
   )
   child.on('exit', (code, signal) => {
     child = null
