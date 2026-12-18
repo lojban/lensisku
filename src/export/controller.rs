@@ -204,3 +204,48 @@ pub async fn export_search(
         Err(e) => HttpResponse::InternalServerError().body(e.to_string()),
     }
 }
+
+#[utoipa::path(
+    get,
+    path = "/export/collections/{id}/{format}",
+    tag = "export",
+    params(("id" = i32, Path, description = "Public collection ID"),
+        ("format" = String, Path, description = "pdf, json (full backup), latex, xml or tsv (zip)")),
+    responses((status = 200, description = "Collection download"),
+        (status = 400, description = "Invalid or empty export"),
+        (status = 404, description = "No public collection"),
+        (status = 503, description = "Retry later"))
+)]
+#[get("/collections/{id}/{format}")]
+pub async fn download_public_collection(
+    pool: web::Data<Pool>,
+    cache: web::Data<crate::middleware::cache::RedisCache>,
+    path: web::Path<(i32, String)>,
+) -> impl Responder {
+    let (id, name) = path.into_inner();
+    let Ok(format) = ExportFormat::from_query(Some(&name)) else {
+        return HttpResponse::BadRequest().finish();
+    };
+    if id <= 0 {
+        return HttpResponse::BadRequest().finish();
+    }
+    match super::public_collection::download(&pool, &cache, id, format).await {
+        Ok(bytes) => HttpResponse::Ok()
+            .insert_header((header::CACHE_CONTROL, "no-store"))
+            .content_type(format.content_type())
+            .insert_header((
+                header::CONTENT_DISPOSITION,
+                format!(
+                    "attachment; filename=\"collection-{id}.{}\"",
+                    format.file_extension()
+                ),
+            ))
+            .body(bytes),
+        Err(service::ExportError::AccessDenied | service::ExportError::NotFound(_)) => {
+            HttpResponse::NotFound().finish()
+        }
+        Err(service::ExportError::BadRequest(_)) => HttpResponse::BadRequest().finish(),
+        Err(service::ExportError::Busy) => HttpResponse::ServiceUnavailable().finish(),
+        Err(_) => HttpResponse::InternalServerError().finish(),
+    }
+}

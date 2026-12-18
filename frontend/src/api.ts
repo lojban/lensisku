@@ -489,6 +489,9 @@ export const exportDictionary = (language: string, params: string) =>
     timeout: 300000,
   })
 
+export const downloadPublicCollection = (id: number | string, format: string) =>
+  api.get<Blob>(`/export/collections/${id}/${format}`, { responseType: 'blob', timeout: 300000 })
+
 export const exportSearchResults = (params: Record<string, unknown>) =>
   api.get('/export/search', {
     params,

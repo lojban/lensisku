@@ -52,7 +52,6 @@
           <template #title> {{ collection.name }} </template>
           <template #meta-actions>
             <CollectionActionsMenu
-              v-if="auth.state.isLoggedIn"
               :collection-id="props.collectionId"
               :collection="collection"
               :is-owner="isOwner"

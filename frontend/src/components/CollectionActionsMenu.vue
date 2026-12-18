@@ -1,10 +1,12 @@
 <template>
   <ToolbarSelectDropdown
-    v-if="auth.state.isLoggedIn"
+    v-if="auth.state.isLoggedIn || collection?.is_public"
     trigger-icon="ellipsis"
     trigger-class="dropdown-action-trigger"
   >
-    <template #label>{{ t('collectionDetail.actions') }}</template>
+    <template #label>{{
+      downloading ? t('searchExport.generating') : t('collectionDetail.actions')
+    }}</template>
     <ToolbarSelectDropdownItem
       v-if="isOwner"
       class="text-gray-700 hover:bg-gray-100"
@@ -29,8 +31,21 @@
       <FileText class="h-4 w-4 shrink-0" aria-hidden="true" />
       {{ t('collectionDetail.bulkEditCustomText') }}
     </ToolbarSelectDropdownItem>
+    <template v-if="collection?.is_public">
+      <ToolbarSelectDropdownItem
+        v-for="(extension, format) in downloadFormats"
+        :key="format"
+        :disabled="downloading"
+        class="text-blue-600 hover:bg-blue-50"
+        @click="downloadCollection(format, extension)"
+      >
+        <FileExportIcon class="h-4 w-4 shrink-0" aria-hidden="true" />
+        {{ t('cachedExports.download') }}
+        {{ t(`dictionaryExport.formats.${format}.label`) }}
+      </ToolbarSelectDropdownItem>
+    </template>
     <ToolbarSelectDropdownItem
-      v-if="canExportFilteredItems"
+      v-if="auth.state.isLoggedIn && canExportFilteredItems"
       class="text-blue-600 hover:bg-blue-50"
       @click="goToCollectionExport"
     >
@@ -46,6 +61,7 @@
       {{ t('collectionDetail.importFullButton') }}
     </ToolbarSelectDropdownItem>
     <ToolbarSelectDropdownItem
+      v-if="auth.state.isLoggedIn"
       class="text-indigo-600 hover:bg-indigo-50"
       @click="handleCloneCollection"
     >
@@ -335,6 +351,7 @@ import { useI18n } from 'vue-i18n'
 
 import {
   cloneCollection,
+  downloadPublicCollection,
   deleteCollection,
   getCollection,
   getCollectionImage,
@@ -676,6 +693,28 @@ function onAddItem() {
     path: `/collections/${props.collectionId}`,
     query: { addItem: '1' },
   })
+}
+
+const downloadFormats = { pdf: 'pdf', json: 'json', latex: 'tex', xml: 'xml', tsv: 'zip' }
+const downloading = ref(false)
+
+async function downloadCollection(format: string, extension: string) {
+  if (downloading.value) return
+  const id = props.collectionId
+  downloading.value = true
+  clearError()
+  try {
+    const { data } = await downloadPublicCollection(id, format)
+    const link = document.createElement('a')
+    link.href = URL.createObjectURL(data)
+    link.download = `collection-${id}.${extension}`
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+  } catch {
+    showError(t('searchExport.failed'))
+  } finally {
+    downloading.value = false
+  }
 }
 
 function goToCollectionExport() {

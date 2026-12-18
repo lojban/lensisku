@@ -28,7 +28,7 @@
         <template #title>
           {{ t('components.flashcardCollectionView.title', { collectionName: collection?.name }) }}
         </template>
-        <template v-if="isOwner" #meta-actions>
+        <template #meta-actions>
           <CollectionActionsMenu
             :collection-id="props.collectionId"
             :collection="collection"
@@ -38,77 +38,68 @@
           />
         </template>
         <template #toolbar>
-          <div class="space-y-4 md:space-y-0">
-            <div class="flex w-full flex-wrap items-center justify-center gap-2">
-              <div class="btn-group-forced flex flex-wrap items-center md:gap-y-2" role="group">
-                <IconButton
-                  tag="router-link"
-                  :to="`/collections/${props.collectionId}`"
-                  :label="t('components.flashcardCollectionView.collectionButton')"
-                  button-classes="ui-btn--neutral-muted ui-btn--group-item md:flex-none"
-                >
-                  <template #icon> <List class="w-4 h-4 shrink-0" aria-hidden="true" /> </template>
-                </IconButton>
-                <IconButton
-                  v-if="(collection?.item_count ?? 0) > 0"
-                  tag="router-link"
-                  :to="`/collections/${props.collectionId}/tiktoknu`"
-                  :label="t('components.flashcardCollectionView.viewAsTiktoknu')"
-                  button-classes="ui-btn--accent-purple ui-btn--group-item"
-                >
-                  <template #icon>
-                    <GalleryVerticalIcon class="w-4 h-4 shrink-0" aria-hidden="true" />
-                  </template>
-                </IconButton>
-              </div>
-
-              <div
-                v-if="isOwner && collection && collection.item_count > existingFlashcardIds.size"
-                class="btn-group-forced flex flex-wrap items-center md:gap-y-2"
-                role="group"
-              >
-                <IconButton
-                  tag="router-link"
-                  :to="`/collections/${collection.collection_id}?mode=add_flashcard`"
-                  :label="t('components.flashcardCollectionView.addFlashcardButton')"
-                  button-classes="ui-btn--create ui-btn--group-item md:flex-none"
-                >
-                  <template #icon>
-                    <PlusCircle class="w-4 h-4 shrink-0" aria-hidden="true" />
-                  </template>
-                </IconButton>
-                <IconButton
-                  :label="
-                    isImporting
-                      ? t('components.flashcardCollectionView.importing')
-                      : t('components.flashcardCollectionView.importAllButton')
-                  "
-                  button-classes="ui-btn--delete ui-btn--group-item md:flex-none"
-                  :disabled="isImporting"
-                  @click="handleImport"
-                >
-                  <template #icon>
-                    <ImportIcon class="w-4 h-4 shrink-0" aria-hidden="true" />
-                  </template>
-                </IconButton>
-              </div>
-              <template v-if="!auth.state.isLoggedIn">
-                <div class="mt-2 gap-4 flex flex-wrap">
-                  <IconButton
-                    tag="router-link"
-                    :to="`/collections/${props.collectionId}/lingo/levels`"
-                    :label="t('anonymousProgress.studyLevels')"
-                    button-classes="ui-btn--create ui-btn--group-item md:flex-none"
-                  >
-                    <template #icon>
-                      <Repeat1 class="w-4 h-4 shrink-0" aria-hidden="true" />
-                    </template>
-                  </IconButton>
-                </div>
+          <div class="flex flex-wrap items-center justify-center gap-2">
+            <IconButton
+              tag="router-link"
+              :to="`/collections/${props.collectionId}`"
+              :label="t('components.flashcardCollectionView.collectionButton')"
+              button-classes="ui-btn--neutral-muted min-h-10 flex-auto sm:flex-none"
+            >
+              <template #icon> <List class="w-4 h-4 shrink-0" aria-hidden="true" /> </template>
+            </IconButton>
+            <IconButton
+              v-if="(collection?.item_count ?? 0) > 0"
+              tag="router-link"
+              :to="`/collections/${props.collectionId}/tiktoknu`"
+              :label="t('components.flashcardCollectionView.viewAsTiktoknu')"
+              button-classes="ui-btn--accent-purple min-h-10 flex-auto sm:flex-none"
+            >
+              <template #icon>
+                <GalleryVerticalIcon class="w-4 h-4 shrink-0" aria-hidden="true" />
               </template>
+            </IconButton>
+            <div
+              v-if="isOwner && collection && collection.item_count > existingFlashcardIds.size"
+              class="btn-group-forced flex flex-wrap items-center md:gap-y-2"
+              role="group"
+            >
+              <IconButton
+                tag="router-link"
+                :to="`/collections/${collection.collection_id}?mode=add_flashcard`"
+                :label="t('components.flashcardCollectionView.addFlashcardButton')"
+                button-classes="ui-btn--create ui-btn--group-item md:flex-none"
+              >
+                <template #icon>
+                  <PlusCircle class="w-4 h-4 shrink-0" aria-hidden="true" />
+                </template>
+              </IconButton>
+              <IconButton
+                :label="
+                  isImporting
+                    ? t('components.flashcardCollectionView.importing')
+                    : t('components.flashcardCollectionView.importAllButton')
+                "
+                button-classes="ui-btn--delete ui-btn--group-item md:flex-none"
+                :disabled="isImporting"
+                @click="handleImport"
+              >
+                <template #icon>
+                  <ImportIcon class="w-4 h-4 shrink-0" aria-hidden="true" />
+                </template>
+              </IconButton>
             </div>
+            <IconButton
+              v-if="isAnonView"
+              tag="router-link"
+              :to="`/collections/${props.collectionId}/lingo/levels`"
+              :label="t('anonymousProgress.studyLevels')"
+              button-classes="ui-btn--create min-h-10 w-full sm:w-auto"
+            >
+              <template #icon>
+                <Repeat1 class="w-4 h-4 shrink-0" aria-hidden="true" />
+              </template>
+            </IconButton>
           </div>
-
           <div
             v-if="auth.state.isLoggedIn && collection"
             class="flex flex-row justify-center items-center gap-2 mt-4"

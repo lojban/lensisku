@@ -4,8 +4,7 @@ use chrono::DateTime;
 use chrono::Utc;
 use deadpool_postgres::Pool;
 use deadpool_postgres::Transaction;
-use log::info;
-use log::{debug, error};
+use log::{error, info};
 use std::io::{Cursor, Write};
 use tempfile::tempdir;
 use tokio::process::Command;
@@ -170,108 +169,43 @@ fn materialize_pdf_images(
 }
 
 async fn generate_pdf(
-    latex_content: &str,
-    images: &[PdfExportImage],
+    latex_content: String,
+    images: Vec<PdfExportImage>,
 ) -> Result<Vec<u8>, ExportError> {
-    // Create a temporary directory for working files
-    let dir = tempdir()?;
-    let dir_path = dir.path();
+    let dir = tokio::task::spawn_blocking(move || -> Result<_, ExportError> {
+        let dir = tempdir()?;
+        let source = materialize_pdf_images(&latex_content, &images, dir.path())?;
+        std::fs::write(dir.path().join("output.tex"), source)?;
+        Ok(dir)
+    })
+    .await
+    .map_err(boxed)??;
 
-    // Create temporary file for LaTeX content
-    let file_path = dir_path.join("output.tex");
-    let latex_content = materialize_pdf_images(latex_content, images, dir_path)?;
-    tokio::fs::write(&file_path, latex_content).await?;
-
-    debug!("Created temporary directory at: {:?}", dir_path);
-    debug!("LaTeX file written to: {:?}", file_path);
-
-    // Set HOME to temp dir to avoid permission issues
+    // Collection content is untrusted. Restrict TeX file access and never capture
+    // potentially unbounded diagnostics containing the source text.
     let mut command = Command::new("xelatex");
     command
-        .current_dir(dir_path)
-        .env("HOME", dir_path)
-        .arg("-interaction=nonstopmode")
-        .arg("-halt-on-error")
-        .arg("-no-shell-escape")
-        .kill_on_drop(true)
-        .arg(
-            file_path
-                .file_name()
-                .ok_or_else(|| format!("Missing filename in temporary file path: {:?}", file_path))?
-                .to_str()
-                .ok_or_else(|| format!("Invalid UTF-8 in temporary file path: {:?}", file_path))?,
-        );
-
-    // Run xelatex and capture output with a hard timeout so a hung TeX
-    // process cannot freeze the async runtime / startup.
-    debug!("Executing command: {:?}", command);
-    let output = match timeout(Duration::from_secs(300), command.output()).await {
-        Ok(Ok(out)) => out,
-        Ok(Err(e)) => {
-            error!("xelatex failed to run: {}", e);
-            return Err(boxed(e));
-        }
-        Err(_) => {
-            error!("xelatex timed out after 300s");
-            return Err("xelatex timed out after 300s".into());
-        }
-    };
-
-    // Log outputs
-    let stdout = String::from_utf8_lossy(&output.stdout);
-    let stderr = String::from_utf8_lossy(&output.stderr);
-
-    debug!("xelatex stdout:\n{}", stdout);
-    if !stderr.is_empty() {
-        error!("xelatex stderr:\n{}", stderr);
+        .current_dir(dir.path())
+        .env("HOME", dir.path())
+        .env("openin_any", "p")
+        .env("openout_any", "p")
+        .args([
+            "-interaction=nonstopmode",
+            "-halt-on-error",
+            "-no-shell-escape",
+            "output.tex",
+        ])
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .kill_on_drop(true);
+    let status = timeout(Duration::from_secs(300), command.status())
+        .await
+        .map_err(boxed)??;
+    if !status.success() {
+        return Err(format!("xelatex failed with status {status}").into());
     }
-
-    if !output.status.success() {
-        // List directory contents for debugging
-        if let Ok(mut entries) = tokio::fs::read_dir(dir_path).await {
-            debug!("Directory contents after xelatex run:");
-            while let Ok(Some(entry)) = entries.next_entry().await {
-                debug!("  {:?}", entry.path());
-            }
-        }
-
-        // Check if xelatex is installed
-        let which_output = Command::new("which")
-            .arg("xelatex")
-            .output()
-            .await
-            .map(|out| String::from_utf8_lossy(&out.stdout).into_owned())
-            .unwrap_or_else(|_| "not found".to_string());
-        error!("xelatex path: {}", which_output);
-
-        let error_msg = format!(
-            "xelatex failed with status {}.\nCommand: {:?}\nWorking directory: {:?}\nStdout:\n{}\nStderr:\n{}",
-            output.status,
-            command,
-            dir_path,
-            stdout,
-            stderr
-        );
-        error!("{}", error_msg);
-        return Err(error_msg.into());
-    }
-
-    // Read the generated PDF
-    let pdf_path = dir_path.join("output.pdf");
-    debug!("Attempting to read PDF from: {:?}", pdf_path);
-
-    match tokio::fs::read(&pdf_path).await {
-        Ok(content) => {
-            debug!("Successfully read PDF of size {} bytes", content.len());
-            Ok(content)
-        }
-        Err(e) => {
-            let error_msg = format!("Failed to read generated PDF: {}", e);
-            error!("{}", error_msg);
-            error!("PDF path: {:?}", pdf_path);
-            Err(boxed(e))
-        }
-    }
+    Ok(tokio::fs::read(dir.path().join("output.pdf")).await?)
 }
 
 use super::latex::{
@@ -342,6 +276,8 @@ pub async fn resolve_source_language(
 /// HTTP statuses by variant instead of by comparing error strings.
 #[derive(Debug, thiserror::Error)]
 pub enum ExportError {
+    #[error("Export busy")]
+    Busy,
     #[error("Invalid language tag")]
     InvalidLanguage,
     #[error("Access denied")]
@@ -625,7 +561,7 @@ async fn generate_export(
             };
             let images = load_pdf_images(&transaction, &latex, &allowed_item_ids).await?;
             transaction.commit().await?;
-            generate_pdf(&latex, &images).await?
+            generate_pdf(latex, images).await?
         }
         ExportFormat::LaTeX => {
             let latex = generate_latex(
@@ -2692,7 +2628,7 @@ async fn finalize_search_export(
                 collection_items.iter().map(|item| item.item_id).collect();
             let images = load_pdf_images(&transaction, &latex, &allowed_item_ids).await?;
             transaction.commit().await.map_err(boxed)?;
-            generate_pdf(&latex, &images).await?
+            generate_pdf(latex, images).await?
         }
         ExportFormat::LaTeX => {
             generate_search_export_latex(&collection_items, &definitions, &lang).into_bytes()
@@ -2767,20 +2703,19 @@ async fn export_full_collection_json(
         .as_deref()
         .map(|s| crate::collections::dto::parse_positive_id_list(s, 50))
         .unwrap_or_default();
-    if collection_ids.len() != 1 {
+    let [collection_id] = collection_ids.as_slice() else {
         return Err(ExportError::BadRequest(
             "Full collection export requires exactly one collection id.".to_string(),
         ));
-    }
+    };
 
-    let export =
-        crate::collections::service::export_collection_full(pool, collection_ids[0], user_id)
-            .await
-            .map_err(|e| match e {
-                crate::error::AppError::Auth(_) => ExportError::AccessDenied,
-                crate::error::AppError::NotFound(_) => ExportError::NotFound(e.to_string()),
-                other => ExportError::from(other.to_string()),
-            })?;
+    let export = crate::collections::service::export_collection_full(pool, *collection_id, user_id)
+        .await
+        .map_err(|e| match e {
+            crate::error::AppError::Auth(_) => ExportError::AccessDenied,
+            crate::error::AppError::NotFound(_) => ExportError::NotFound(e.to_string()),
+            other => ExportError::from(other.to_string()),
+        })?;
 
     let filename = collection_export_filename(&export.collection.name);
     let content = to_vec_pretty(&export).map_err(boxed)?;

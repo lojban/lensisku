@@ -37,10 +37,8 @@
     margin="section"
     stack-gap="comfortable"
   >
-    <template #leading>
-      <!-- Always slot leading so skeleton ↔ loaded chrome keep the same two-column geometry. -->
+    <template v-if="coverImageUrl" #leading>
       <CollectionCoverLightbox
-        v-if="coverImageUrl"
         class="shrink-0 self-stretch"
         :image-url="coverImageUrl"
         :alt="coverImageAlt"
@@ -56,11 +54,6 @@
           />
         </div>
       </CollectionCoverLightbox>
-      <div
-        v-else
-        class="collection-header-logo-placeholder self-stretch min-h-[4.5rem]"
-        aria-hidden="true"
-      />
     </template>
     <template #eyebrow> <slot name="hint" /> </template>
     <template #title> <slot name="title" /> </template>
