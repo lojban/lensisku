@@ -82,7 +82,7 @@ pub async fn download(
     let _guard = timeout(Duration::from_secs(60), lock.lock())
         .await
         .map_err(|_| ExportError::Busy)?;
-    let key = format!("collection-export:v2:{id}");
+    let key = format!("collection-export:v3:{id}");
     let version = match revision(pool, id).await {
         Err(ExportError::AccessDenied) => {
             let _ = cached(cache, &key, "", format, None).await;
@@ -161,7 +161,7 @@ mod tests {
                 .uri(&format!("/export/collections/22/{fmt}"))
                 .to_request()
         };
-        let key = "collection-export:v2:22";
+        let key = "collection-export:v3:22";
         for fmt in ["json", "latex", "tsv", "xml"] {
             let response = test::call_service(&app, request(fmt)).await;
             assert_eq!(response.status(), 200, "{fmt}");

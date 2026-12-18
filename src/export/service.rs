@@ -114,9 +114,10 @@ async fn load_pdf_images(
 
 fn pdf_image_latex(filename: &str) -> String {
     // A non-floating box reserves the image's full height in the current column.
-    // Bound both dimensions and retain aspect ratio, including for portrait images.
+    // Fill the column unless the picture would be taller than an entire page.
+    // The entry macro lets text and pictures break apart when they cannot fit together.
     format!(
-        "\n\\par\\smallskip\\noindent\\begin{{minipage}}{{\\linewidth}}\n\\centering\n\\includegraphics[width=\\linewidth,height=0.35\\textheight,keepaspectratio]{{{filename}}}\n\\end{{minipage}}\\par\\smallskip\n"
+        "\n\\par\\smallskip\\noindent\\begin{{minipage}}{{\\linewidth}}\n\\centering\n\\includegraphics[width=\\linewidth,height=\\textheight,keepaspectratio]{{{filename}}}\n\\end{{minipage}}\\par\\smallskip\n"
     )
 }
 
@@ -2818,6 +2819,40 @@ mod tests {
         let latex = generate_search_export_latex(&[item], &[], "en");
         assert_eq!(pdf_image_ids(&latex, "definitionimages"), vec![42]);
         assert_eq!(pdf_image_ids(&latex, "collectionimages"), vec![17]);
+    }
+
+    #[test]
+    fn pdf_pictures_use_the_whole_column_in_every_language() {
+        let directory = tempdir().unwrap();
+        let mut png = Cursor::new(Vec::new());
+        image::DynamicImage::new_rgb8(100, 100)
+            .write_to(&mut png, image::ImageFormat::Png)
+            .unwrap();
+        let images =
+            [r"\definitionimages{42}", r"\collectionimages{17}"].map(|marker| PdfExportImage {
+                marker: marker.into(),
+                data: png.get_ref().clone(),
+            });
+        let item = CollectionExportItem {
+            item_id: 17,
+            definition_id: Some(42),
+            word: Some("pixra".into()),
+            definition_notes: Some("caption".into()),
+            ..Default::default()
+        };
+        for lang in ["en", "art-picture"] {
+            let latex = format_collection_export_item(&item, lang);
+            let output = materialize_pdf_images(&latex, &images, directory.path()).unwrap();
+            assert!(output.contains("caption"));
+            assert_eq!(
+                output
+                    .matches(
+                        r"\includegraphics[width=\linewidth,height=\textheight,keepaspectratio]"
+                    )
+                    .count(),
+                2
+            );
+        }
     }
 
     #[test]

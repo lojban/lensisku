@@ -54,6 +54,9 @@ These are the rules the lensisku backend follows, why, and where they are (or ar
   for the collection, linked definitions, media and course structure. Edits invalidate all
   formats on the next read, even for direct SQL changes. Redis holds binary files up to
   32 MiB for one hour. Recheck the version after rendering before serving or caching.
+- Dictionary and collection PDFs use the same picture layout for every language. Definition
+  and item attachments fill the column, preserving aspect ratio. Only pictures that would
+  exceed the printable page height shrink to fit. Long entries can break between pictures.
 - Public dictionary downloads serve the last successful export during refresh. Edits advance
   a revision. Background and on-demand generation replace the whole artifact after success,
   and a generation for an older revision cannot overwrite a newer artifact.
