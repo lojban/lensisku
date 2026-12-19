@@ -92,13 +92,16 @@ pub async fn download_cached_export(
     tag = "export",
     params(
         ("lang" = String, Path, description = "Language tag"),
-        ("format" = Option<String>, Query, description = "Export format (pdf, latex, xml, json)"),
+        ("format" = Option<String>, Query, description = "Export format (pdf, latex, xml, json, tsv)"),
+        ("background" = Option<bool>, Query, description = "Poll for full dictionary exports on a cache miss"),
         ("positive_scores_only" = Option<bool>, Query, description = "When true (default), export one best positive-scored definition per word. When false, export every definition including zero/negative scores."),
         ("collection_id" = Option<i32>, Query, description = "Export only definitions from specific collection"),
         ("source_lang" = Option<String>, Query, description = "Language tag of the source/word language (defaults to Lojban)")
     ),
     responses(
         (status = 200, description = "Dictionary exported successfully"),
+        (status = 202, description = "Retry the same request after Retry-After seconds"),
+        (status = 503, description = "Background dictionary export failed"),
         (status = 400, description = "Invalid parameters"),
         (status = 500, description = "Internal server error")
     ),
@@ -129,7 +132,12 @@ pub async fn export_dictionary(
     match service::export_with_access_check(&pool, &lang, format, &query, claims.map(|c| c.sub))
         .await
     {
-        Ok((content, content_type, filename)) => HttpResponse::Ok()
+        Ok(None) => HttpResponse::Accepted()
+            .insert_header((header::CACHE_CONTROL, "no-store"))
+            .insert_header((header::RETRY_AFTER, "5"))
+            .finish(),
+        Err(service::ExportError::Busy) => HttpResponse::ServiceUnavailable().finish(),
+        Ok(Some((content, content_type, filename))) => HttpResponse::Ok()
             .insert_header((header::CACHE_CONTROL, "no-store"))
             .content_type(content_type)
             .append_header((

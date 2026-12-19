@@ -12,6 +12,7 @@ use tokio::time::{timeout, Duration};
 use xml::writer::{EventWriter, XmlEvent};
 use zip::write::{SimpleFileOptions, ZipWriter};
 
+use super::dictionary_jobs::{Admission, Key, JOBS};
 use super::json::{to_string_pretty, to_vec_pretty};
 use super::models::CachedExport;
 use super::models::CollectionExportItem;
@@ -336,13 +337,15 @@ fn boxed(e: impl std::error::Error + Send + Sync + 'static) -> ExportError {
     ExportError::Other(Box::new(e))
 }
 
+pub type Artifact = (Vec<u8>, String, String);
+
 pub async fn export_with_access_check(
     pool: &Pool,
     lang: &str,
     format: ExportFormat,
     options: &ExportOptions,
     user_id: Option<i32>,
-) -> Result<(Vec<u8>, String, String), ExportError> {
+) -> Result<Option<Artifact>, ExportError> {
     let mut client = pool.get().await.map_err(boxed)?;
     let mut transaction = client.transaction().await.map_err(boxed)?;
 
@@ -358,6 +361,55 @@ pub async fn export_with_access_check(
         resolve_source_language(&mut transaction, options.source_lang.as_deref()).await?;
 
     transaction.commit().await.map_err(boxed)?;
+    drop(client);
+    if options.background && options.collection_id.is_none() {
+        let positive_only = options.positive_scores_only.unwrap_or(true);
+        let (_, cached) = dictionary_cache(
+            pool,
+            lang,
+            &source_language_tag,
+            format,
+            positive_only,
+            true,
+        )
+        .await?;
+        if cached.is_some() {
+            return Ok(cached);
+        }
+        let key = Key {
+            source: source_language_tag.clone(),
+            target: lang.to_owned(),
+            format,
+            positive_only,
+        };
+        let render = match JOBS.admit(key) {
+            Admission::Pending => return Ok(None),
+            Admission::Failed => return Err(ExportError::Busy),
+            Admission::Start(render) => render,
+        };
+        let pool = pool.clone();
+        let lang = lang.to_owned();
+        let options = options.clone();
+        actix_web::rt::spawn(async move {
+            // Recheck the cache in case another worker published during admission.
+            match export_dictionary(
+                &pool,
+                &lang,
+                format,
+                &options,
+                None,
+                source_langid,
+                &source_language_tag,
+                true,
+            )
+            .await
+            {
+                Ok(_) => render.complete(),
+                Err(_) => error!("Background dictionary {format} generation failed"),
+            }
+        });
+        return Ok(None);
+    }
     export_dictionary(
         pool,
         lang,
@@ -369,6 +421,46 @@ pub async fn export_with_access_check(
         true,
     )
     .await
+    .map(Some)
+}
+
+async fn dictionary_cache(
+    pool: &Pool,
+    lang: &str,
+    source_language_tag: &str,
+    format: ExportFormat,
+    positive_scores_only: bool,
+    use_dictionary_cache: bool,
+) -> Result<(i64, Option<Artifact>), ExportError> {
+    let format_str = format.to_string();
+    let client = pool.get().await?;
+    // Read the revision before generation. Any concurrent edit then leaves the newly
+    // published file marked for refresh, even when this is the first export for the pair.
+    let row = client
+        .query_one(
+            "SELECT current.revision, cached.content, cached.content_type, cached.filename
+             FROM (SELECT dictionary_export_revision($1, $2) AS revision) current
+             LEFT JOIN cached_dictionary_exports cached
+               ON $5
+              AND cached.language_tag = $1
+              AND cached.source_language_tag = $2
+              AND cached.format = $3
+              AND cached.positive_scores_only = $4
+              AND cached.source_revision = current.revision
+              AND cached.created_at > NOW() - INTERVAL '4 days'",
+            &[
+                &lang,
+                &source_language_tag,
+                &format_str,
+                &positive_scores_only,
+                &use_dictionary_cache,
+            ],
+        )
+        .await?;
+    let artifact = row
+        .try_get::<_, Option<Vec<u8>>>("content")?
+        .map(|content| (content, row.get("content_type"), row.get("filename")));
+    Ok((row.try_get("revision")?, artifact))
 }
 
 /// Interactive exports can reuse a current-generation artifact for up to four days.
@@ -400,37 +492,19 @@ pub async fn export_dictionary(
         .await;
     }
 
-    let format_str = format.to_string();
-    let client = pool.get().await?;
-    // Read the revision before generation. Any concurrent edit then leaves the newly
-    // published file marked for refresh, even when this is the first export for the pair.
-    let row = client
-        .query_one(
-            "SELECT current.revision, cached.content, cached.content_type, cached.filename
-             FROM (SELECT dictionary_export_revision($1, $2) AS revision) current
-             LEFT JOIN cached_dictionary_exports cached
-               ON $5
-              AND cached.language_tag = $1
-              AND cached.source_language_tag = $2
-              AND cached.format = $3
-              AND cached.positive_scores_only = $4
-              AND cached.source_revision = current.revision
-              AND cached.created_at > NOW() - INTERVAL '4 days'",
-            &[
-                &lang,
-                &source_language_tag,
-                &format_str,
-                &positive_scores_only,
-                &use_dictionary_cache,
-            ],
-        )
-        .await?;
-    if let Some(content) = row.get::<_, Option<Vec<u8>>>("content") {
-        return Ok((content, row.get("content_type"), row.get("filename")));
+    let (revision, cached) = dictionary_cache(
+        pool,
+        lang,
+        source_language_tag,
+        format,
+        positive_scores_only,
+        use_dictionary_cache,
+    )
+    .await?;
+    if let Some(artifact) = cached {
+        return Ok(artifact);
     }
-    let revision: i64 = row.get("revision");
-    drop(client);
-
+    let format_str = format.to_string();
     let result = generate_export(
         pool,
         lang,
@@ -476,6 +550,9 @@ pub async fn export_dictionary(
     }
     .await;
     if let Err(error) = publication {
+        if options.background {
+            return Err(error);
+        }
         error!("Failed to cache {} export for {}: {}", format, lang, error);
     }
 
@@ -562,6 +639,7 @@ async fn generate_export(
             };
             let images = load_pdf_images(&transaction, &latex, &allowed_item_ids).await?;
             transaction.commit().await?;
+            drop(client);
             generate_pdf(latex, images).await?
         }
         ExportFormat::LaTeX => {
@@ -1961,6 +2039,7 @@ pub async fn export_all_dictionaries(pool: &Pool) -> Result<(), ExportError> {
     drop(client);
 
     let canonical_options = ExportOptions {
+        background: false,
         format: None,
         positive_scores_only: Some(true),
         collection_id: None,
@@ -3198,12 +3277,14 @@ mod positive_scores_integration {
         }
 
         let true_opts = ExportOptions {
+            background: false,
             format: Some("json".into()),
             positive_scores_only: Some(true),
             source_lang: Some("jbo".into()),
             collection_id: None,
         };
         let false_opts = ExportOptions {
+            background: false,
             format: Some("json".into()),
             positive_scores_only: Some(false),
             source_lang: Some("jbo".into()),

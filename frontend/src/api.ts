@@ -483,8 +483,9 @@ export const cloneCollection = (collectionId: number | string) =>
 export const mergeCollection = (data: Record<string, unknown>) =>
   api.post(`/collections/merge`, data)
 
-export const exportDictionary = (language: string, params: string) =>
+export const exportDictionary = (language: string, params: string, signal?: AbortSignal) =>
   api.get(`/export/dictionary/${language}?${params}`, {
+    signal,
     responseType: 'blob',
     timeout: 300000,
   })

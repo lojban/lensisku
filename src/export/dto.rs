@@ -2,8 +2,11 @@ use serde::{Deserialize, Serialize};
 
 use super::models::{CollectionExportItem, DictionaryEntry};
 
-#[derive(Debug, Default, Deserialize)]
+#[derive(Clone, Debug, Default, Deserialize)]
 pub struct ExportOptions {
+    /// Opt in to polling for a full dictionary export.
+    #[serde(default)]
+    pub background: bool,
     pub format: Option<String>,
     pub positive_scores_only: Option<bool>,
     pub collection_id: Option<i32>,

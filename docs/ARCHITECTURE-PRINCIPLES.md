@@ -57,6 +57,12 @@ These are the rules the lensisku backend follows, why, and where they are (or ar
 - Dictionary and collection PDFs use the same picture layout for every language. Definition
   and item attachments fill the column, preserving aspect ratio. Only pictures that would
   exceed the printable page height shrink to fit. Long entries can break between pictures.
+- The dictionary page requests every format with `background=true`. On a cache miss the authenticated
+  endpoint returns 202 and Retry-After. The page repeats the same request until the file is
+  available, generation fails, or 15 minutes elapse. Each process runs at most two interactive
+  background exports, shared by source, target, format and score filter. A poll retries admission when
+  both slots are busy. Only published files survive a restart. Collection exports and clients
+  that omit the flag keep synchronous downloads.
 - Public dictionary downloads serve the last successful export during refresh. Edits advance
   a revision. Background and on-demand generation replace the whole artifact after success,
   and a generation for an older revision cannot overwrite a newer artifact.

@@ -1,4 +1,5 @@
 pub mod controller;
+mod dictionary_jobs;
 pub mod dto;
 mod json;
 mod latex;
