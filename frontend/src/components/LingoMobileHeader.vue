@@ -9,7 +9,9 @@
             class="z-20 cursor-pointer rounded-md p-3 text-gray-600 transition-colors duration-200 hover:bg-gray-100"
             :aria-label="t('toggleMenu')"
             :aria-expanded="showSidebar"
-            @click.stop="showSidebar = !showSidebar"
+            aria-controls="lingo-navigation"
+            aria-haspopup="dialog"
+            @click.stop="openSidebar"
           >
             <Menu v-if="!showSidebar" class="h-6 w-6" />
             <X v-else class="h-6 w-6" />
@@ -43,35 +45,35 @@
       </div>
     </div>
     <Teleport to="body">
-      <Transition name="lingo-drawer">
-        <div
-          v-if="showSidebar"
-          class="lingo-drawer-backdrop"
-          aria-hidden
-          @click="showSidebar = false"
-        />
-      </Transition>
-      <Transition name="lingo-drawer-panel">
-        <div v-if="showSidebar" class="lingo-drawer-panel" role="dialog" aria-modal="true">
+      <dialog
+        id="lingo-navigation"
+        ref="drawer"
+        class="m-0 h-dvh max-h-none w-screen max-w-none bg-transparent p-0 backdrop:bg-black/50"
+        :aria-label="t('toggleMenu')"
+        @click.self="drawer?.close()"
+        @close="showSidebar = false"
+      >
+        <div v-if="showSidebar" class="lingo-drawer-panel">
           <div class="lingo-drawer-toolbar">
             <button
               type="button"
               class="lingo-icon-btn lingo-icon-btn--muted"
               :aria-label="t('modal.close')"
-              @click="showSidebar = false"
+              autofocus
+              @click="drawer?.close()"
             >
               <X class="h-5 w-5" />
             </button>
           </div>
-          <LingoSidebar @navigate="showSidebar = false" />
+          <LingoSidebar @navigate="drawer?.close()" />
         </div>
-      </Transition>
+      </dialog>
     </Teleport>
   </header>
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, ref, onBeforeUnmount, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { LogOut, Menu, X } from '@lucide/vue'
 import { Button } from '@packages/ui'
@@ -87,6 +89,17 @@ const router = useRouter()
 const auth = useAuth()
 
 const showSidebar = ref(false)
+const drawer = ref<HTMLDialogElement>()
+async function openSidebar() {
+  showSidebar.value = true
+  await nextTick()
+  drawer.value?.showModal()
+}
+function closeOnDesktop() {
+  if (window.innerWidth >= 1024) drawer.value?.close()
+}
+onMounted(() => window.addEventListener('resize', closeOnDesktop))
+onBeforeUnmount(() => window.removeEventListener('resize', closeOnDesktop))
 
 const homePath = computed(() => {
   const localeMatch = route.path.match(localeCaptureGroupRegex)
@@ -94,7 +107,7 @@ const homePath = computed(() => {
 })
 
 async function handleLogoClick() {
-  showSidebar.value = false
+  drawer.value?.close()
   await router.push({ path: homePath.value, query: {} })
   await nextTick()
   document.querySelector('.feed-page__body')?.scrollTo({ top: 0, behavior: 'instant' })
@@ -102,26 +115,28 @@ async function handleLogoClick() {
 
 function handleLogout() {
   auth.logout()
-  showSidebar.value = false
+  drawer.value?.close()
   router.push('/login')
 }
 </script>
 
 <style scoped>
-.lingo-drawer-enter-active,
-.lingo-drawer-leave-active {
-  transition: opacity 0.2s ease;
+.lingo-drawer-panel {
+  animation: slide-in 0.2s ease;
 }
-.lingo-drawer-enter-from,
-.lingo-drawer-leave-to {
-  opacity: 0;
+@keyframes slide-in {
+  from {
+    transform: translateX(-100%);
+  }
 }
-.lingo-drawer-panel-enter-active,
-.lingo-drawer-panel-leave-active {
-  transition: transform 0.2s ease;
+@media (prefers-reduced-motion: reduce) {
+  .lingo-drawer-panel {
+    animation: none;
+  }
 }
-.lingo-drawer-panel-enter-from,
-.lingo-drawer-panel-leave-to {
-  transform: translateX(-100%);
+.lingo-mobile-header :focus-visible,
+#lingo-navigation :deep(:focus-visible) {
+  outline: 2px solid #1d4ed8;
+  outline-offset: -2px;
 }
 </style>

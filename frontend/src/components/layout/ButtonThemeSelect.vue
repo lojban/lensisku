@@ -4,7 +4,7 @@
     :class="inline ? 'nav-select-inline w-max max-w-full shrink-0' : undefined"
   >
     <Select
-      searchable
+      :searchable="inline"
       :class="inline ? 'w-max max-w-full' : 'w-full min-w-0'"
       :search-placeholder="t('filters.searchOptions')"
       :empty-filter-label="t('filters.noMatches')"

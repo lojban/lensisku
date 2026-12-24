@@ -32,13 +32,24 @@
         <div class="flex items-center justify-between h-14 sm:h-12">
           <!-- Logo + Toggle Menu Button -->
           <div class="flex items-center">
-            <button
-              class="z-20 cursor-pointer rounded-md p-3 text-gray-600 transition-colors duration-200 hover:bg-gray-100 sm:hidden"
-              :aria-label="$t('toggleMenu')"
-              @click.stop="isMenuOpen = !isMenuOpen"
-            >
-              <Menu v-if="!isMenuOpen" class="h-6 w-6" /> <X v-else class="h-6 w-6" />
-            </button>
+            <div ref="mobileNavRef" class="sm:hidden">
+              <button
+                type="button"
+                aria-controls="mobile-navigation"
+                :aria-expanded="isMenuOpen"
+                class="z-20 cursor-pointer rounded-md p-3 text-gray-600 transition-colors duration-200 hover:bg-gray-100 sm:hidden"
+                :aria-label="$t('toggleMenu')"
+                @click.stop="isMenuOpen = !isMenuOpen"
+              >
+                <Menu v-if="!isMenuOpen" class="h-6 w-6" /> <X v-else class="h-6 w-6" />
+              </button>
+              <AppMobileNavMenu
+                id="mobile-navigation"
+                :show="isMenuOpen"
+                @close="isMenuOpen = false"
+                @logout="handleLogout"
+              />
+            </div>
             <!-- Logo - Always visible -->
             <a
               :href="homePath"
@@ -81,22 +92,30 @@
               /></span>
               {{ $t('activityFeed.title') }}
             </NavLink>
-            <div ref="moreNavRef" class="group relative">
+            <div
+              ref="moreNavRef"
+              class="relative"
+              @pointerenter="previewMore"
+              @pointerleave="previewingMore = false"
+              @focusin="keepMoreOpen"
+            >
               <Button
                 variant="topbar"
                 type="button"
-                :aria-expanded="isMoreNavOpen"
-                aria-haspopup="true"
-                @click.stop="isMoreNavOpen = !isMoreNavOpen"
+                :aria-expanded="moreVisible"
+                aria-controls="more-navigation"
+                :aria-label="$t('nav.more')"
+                @click.stop="toggleMore"
               >
                 <span class="hidden lg:inline"> {{ $t('nav.more') }} </span>
                 <ChevronDown class="h-5 w-5" :stroke-width="2.5" :absolute-stroke-width="true" />
               </Button>
               <div
-                class="nav-dropdown-panel left-0 right-auto top-auto w-max max-w-96 pt-0"
-                :class="isMoreNavOpen ? 'flex' : 'hidden group-hover:flex'"
+                id="more-navigation"
+                class="nav-dropdown-panel right-0 top-auto w-max max-w-96 pt-0 lg:left-0 lg:right-auto"
+                :class="moreVisible ? 'flex' : 'hidden'"
               >
-                <div class="nav-dropdown-sheet">
+                <div class="nav-dropdown-sheet max-h-[calc(100dvh-4rem)] overflow-y-auto">
                   <div class="nav-menu-stack grid grid-cols-1 gap-2 px-2">
                     <NavLink to="/create" class="mobile-nav-row" @click="closeNavMenus">
                       <FilePlus class="h-5 w-5" /> {{ $t('creation.create') }}
@@ -202,7 +221,6 @@
             </template>
           </div>
         </div>
-        <AppMobileNavMenu :show="isMenuOpen" @close="isMenuOpen = false" @logout="handleLogout" />
       </div>
     </header>
     <AppFixedBanners
@@ -483,7 +501,26 @@ const { error, clearError } = provideError()
 const { successToast, clearSuccess } = provideSuccessToast()
 const isMenuOpen = ref(false)
 const isMoreNavOpen = ref(false)
-const moreNavRef = ref(null)
+const mobileNavRef = ref<HTMLElement | null>(null)
+const moreNavRef = ref<HTMLElement | null>(null)
+const previewingMore = ref(false)
+const moreVisible = computed(() => isMoreNavOpen.value || previewingMore.value)
+
+function previewMore(event: PointerEvent) {
+  if (event.pointerType === 'mouse') previewingMore.value = true
+}
+
+function keepMoreOpen(event: FocusEvent) {
+  // Moving into a hover preview by Tab should keep it open when the pointer leaves.
+  if (previewingMore.value && event.target !== moreNavRef.value?.firstElementChild) {
+    isMoreNavOpen.value = true
+  }
+}
+
+function toggleMore() {
+  previewingMore.value = false
+  isMoreNavOpen.value = !isMoreNavOpen.value
+}
 const showPyro = ref(false)
 const discordChatUrl = 'https://discord.gg/4KhzRzpmVr'
 const showTestDataWarning = import.meta.env.VITE_SHOW_TEST_DATA_WARNING === 'true'
@@ -582,6 +619,7 @@ const syncFromRoute = () => {
 }
 
 const closeNavMenus = () => {
+  previewingMore.value = false
   isMenuOpen.value = false
   isMoreNavOpen.value = false
 }
@@ -733,21 +771,32 @@ onMounted(async () => {
   booting.value = false
 })
 
-// Handle click outside mobile menu to close it
-const handleClickOutside = (event: MouseEvent) => {
-  const header = document.querySelector('header')
-  if (isMenuOpen.value && header && !header.contains(event.target as Node)) {
-    isMenuOpen.value = false
-  }
-  if (isMoreNavOpen.value && moreNavRef.value && !moreNavRef.value.contains(event.target as Node)) {
+function closeOutsideNavigation(event: Event) {
+  if (!(event.target instanceof Node)) return
+  if (!mobileNavRef.value?.contains(event.target)) isMenuOpen.value = false
+  if (!moreNavRef.value?.contains(event.target)) {
     isMoreNavOpen.value = false
+    previewingMore.value = false
+  }
+}
+
+function dismissNavigation(event: KeyboardEvent) {
+  if (event.key !== 'Escape' || event.defaultPrevented) return
+  const menu = isMenuOpen.value ? mobileNavRef.value : moreVisible.value ? moreNavRef.value : null
+  if (!menu) return
+  closeNavMenus()
+  // A hover-only preview must not steal focus from another control.
+  if (menu.contains(document.activeElement)) {
+    event.preventDefault()
+    menu.querySelector('button')?.focus()
   }
 }
 
 const handleResize = () => {
-  if (window.innerWidth >= 640) {
-    isMenuOpen.value = false
+  if (window.innerWidth >= 640) isMenuOpen.value = false
+  else {
     isMoreNavOpen.value = false
+    previewingMore.value = false
   }
 }
 
@@ -758,7 +807,9 @@ onMounted(() => {
   initButtonTheme()
   handleResize()
   window.addEventListener('resize', handleResize)
-  document.addEventListener('click', handleClickOutside)
+  document.addEventListener('click', closeOutsideNavigation)
+  document.addEventListener('focusin', closeOutsideNavigation)
+  document.addEventListener('keydown', dismissNavigation)
 })
 
 onBeforeUnmount(() => {
@@ -767,11 +818,18 @@ onBeforeUnmount(() => {
   removeNavError()
   endNavigation()
   window.removeEventListener('resize', handleResize)
-  document.removeEventListener('click', handleClickOutside)
+  document.removeEventListener('click', closeOutsideNavigation)
+  document.removeEventListener('focusin', closeOutsideNavigation)
+  document.removeEventListener('keydown', dismissNavigation)
 })
 </script>
 
 <style lang="postcss">
+.app-header-bar :is(button, a, select, summary, input):focus-visible {
+  outline: 2px solid #1d4ed8;
+  outline-offset: 2px;
+}
+
 .route-layout-overlay {
   position: fixed;
   inset: 0;

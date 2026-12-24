@@ -2011,6 +2011,8 @@ watch(fillinResult, (newValue) => {
 })
 
 const handleKeydown = (event) => {
+  // Let navigation links and controls handle their own Enter and Space keys.
+  if (event.defaultPrevented || event.target?.closest?.('header, nav, dialog')) return
   if (isTypingInEditable(event)) return
   // Dialogue cards drive their own buttons; keep native Space/Enter on them.
   if (isDialogueMode.value && !showEncouragement.value && !showNoListening.value) return

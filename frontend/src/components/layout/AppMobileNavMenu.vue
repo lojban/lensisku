@@ -1,7 +1,7 @@
 <template>
   <div
     v-show="show"
-    class="fixed sm:hidden top-14 left-0 right-0 bg-white shadow-md py-2 space-y-2 z-50"
+    class="fixed sm:hidden top-14 max-h-[calc(100dvh-3.5rem)] overflow-y-auto left-0 right-0 bg-white shadow-md py-2 space-y-2 z-50"
   >
     <div class="nav-menu-grid">
       <NavLink

@@ -1320,6 +1320,8 @@ watch(fillinResult, (newValue) => {
 })
 
 const handleKeydown = (event) => {
+  // Let navigation links and controls handle their own Enter and Space keys.
+  if (event.defaultPrevented || event.target?.closest?.('header, nav, dialog')) return
   // Ignore keys typed into inputs, textareas and rich editors (comment modal, etc.)
   if (isTypingInEditable(event)) {
     return

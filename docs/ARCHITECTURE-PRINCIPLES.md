@@ -88,6 +88,9 @@ These are the rules the lensisku backend follows, why, and where they are (or ar
 
 ### Applied
 
+- Header navigation uses disclosure buttons with native Tab order. Escape returns focus to
+  the toggle, and leaving a disclosure closes it. The mobile course drawer is a modal dialog,
+  so focus stays inside until it closes. Study shortcuts defer to navigation controls.
 - Dictionary search uses the full page with its advanced filters and inline results. The header link
   and opt-in shortcut focus the same field. By default all browser shortcuts remain available.
   Search preferences live in the navigation menu and are available to guests.
