@@ -1986,6 +1986,26 @@
     "stay": "ここに留まる",
     "leave": "ページを離れる"
   },
+  "listing": {
+    "messages": "メール",
+    "threads": "スレッド",
+    "comments": "投稿",
+    "newest": "新しい順",
+    "oldest": "古い順",
+    "title": "タイトル昇順",
+    "reverse": "タイトル降順",
+    "dates": "期間",
+    "from": "開始日",
+    "until": "終了日",
+    "search": "タイトルと本文を検索",
+    "threadHint": "件名でまとめ、条件に一致する最新のメールの日付を表示します。スレッドを開くと会話全体を読めます。",
+    "matches": "一致するメール：{count} 件",
+    "range": "全 {total} 件中 {first}–{last} 件",
+    "pages": "ページ番号",
+    "go": "移動",
+    "first": "最初のページ",
+    "last": "最後のページ"
+  },
   "activityFeed": {
     "title": "アクティビティ",
     "sources": "ソース",

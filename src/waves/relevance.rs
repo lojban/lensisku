@@ -42,7 +42,7 @@ pub(super) async fn search(
     let embedding = if embeddings_disabled() {
         None
     } else {
-        match get_embedding(query.search.as_deref().unwrap_or("").trim()).await {
+        match get_embedding(query.search.trim()).await {
             Ok(vector) => Some(Vector::from(vector)),
             Err(e) => {
                 log::warn!("Discussion query embedding unavailable; using lexical search: {e}");
@@ -59,7 +59,7 @@ async fn search_with_embedding(
     current_user_id: Option<i32>,
     embedding: Option<Vector>,
 ) -> Result<WavesSearchResponse, SearchError> {
-    let term = query.search.as_deref().unwrap_or("").trim();
+    let term = query.search.trim();
     let source = query.source.as_deref().unwrap_or("all");
     let (page, per_page, offset) =
         crate::pagination::page_window(query.page, query.per_page, 20, 100);
@@ -99,9 +99,6 @@ async fn search_with_embedding(
         .await?;
     let total: i64 = row.get("total");
     let hits: Vec<RankedHit> = serde_json::from_value(row.get("hits"))?;
-    tx.commit().await?;
-    // Return the connection before batch hydration (also works with a small pool).
-    drop(client);
 
     let comment_ids: Vec<i32> = hits
         .iter()
@@ -111,9 +108,8 @@ async fn search_with_embedding(
     let mut comments: HashMap<_, _> = if comment_ids.is_empty() {
         HashMap::new()
     } else {
-        search_comment_hits(pool, &comment_ids, current_user_id)
-            .await
-            .map_err(|e| std::io::Error::other(e.to_string()))?
+        search_comment_hits(&tx, &comment_ids, current_user_id)
+            .await?
             .into_iter()
             .map(|c| (c.comment_id, c))
             .collect()
@@ -123,11 +119,10 @@ async fn search_with_embedding(
         .filter(|h| h.kind == "mail")
         .map(|h| h.source_id)
         .collect();
-    let client = pool.get().await?;
     let mut messages: HashMap<i32, crate::mailarchive::Message> = if mail_ids.is_empty() {
         HashMap::new()
     } else {
-        client.query("SELECT m.*, (SELECT count(*) FROM message_spam_votes s WHERE s.message_id = m.id) AS spam_vote_count
+        tx.query("SELECT m.*, (SELECT count(*) FROM message_spam_votes s WHERE s.message_id = m.id) AS spam_vote_count
                       FROM messages m WHERE m.id = ANY($1)", &[&mail_ids]).await?
             .into_iter().map(|row| { let message = crate::mailarchive::Message::from(row); (message.id, message) }).collect()
     };
@@ -139,24 +134,23 @@ async fn search_with_embedding(
     let mut wiki_previews: HashMap<i32, (i32, String)> = if wiki_ids.is_empty() {
         HashMap::new()
     } else {
-        client
-            .query(
-                "SELECT page_id, namespace, markdown FROM wiki_articles WHERE page_id = ANY($1)",
-                &[&wiki_ids],
-            )
-            .await?
-            .iter()
-            .map(|r| {
-                let markdown: String = r.get("markdown");
+        tx.query(
+            "SELECT page_id, namespace, markdown FROM wiki_articles WHERE page_id = ANY($1)",
+            &[&wiki_ids],
+        )
+        .await?
+        .iter()
+        .map(|r| {
+            let markdown: String = r.get("markdown");
+            (
+                r.get("page_id"),
                 (
-                    r.get("page_id"),
-                    (
-                        r.get("namespace"),
-                        crate::wiki::markdown::rewrite_wiki_links_for_lensisku(&markdown),
-                    ),
-                )
-            })
-            .collect()
+                    r.get("namespace"),
+                    crate::wiki::markdown::rewrite_wiki_links_for_lensisku(&markdown),
+                ),
+            )
+        })
+        .collect()
     };
     let native_wiki_ids: Vec<i32> = hits
         .iter()
@@ -166,16 +160,17 @@ async fn search_with_embedding(
     let mut native_wiki_previews: HashMap<i32, String> = if native_wiki_ids.is_empty() {
         HashMap::new()
     } else {
-        client
-            .query(
-                "SELECT definitionid, definition FROM definitions WHERE definitionid = ANY($1)",
-                &[&native_wiki_ids],
-            )
-            .await?
-            .iter()
-            .map(|r| (r.get("definitionid"), r.get("definition")))
-            .collect()
+        tx.query(
+            "SELECT definitionid, definition FROM definitions WHERE definitionid = ANY($1)",
+            &[&native_wiki_ids],
+        )
+        .await?
+        .iter()
+        .map(|r| (r.get("definitionid"), r.get("definition")))
+        .collect()
     };
+    tx.commit().await?;
+    drop(client);
     let mut items = Vec::with_capacity(hits.len());
     for hit in hits {
         let relevance = Some(WaveRelevance {

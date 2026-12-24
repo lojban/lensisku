@@ -755,6 +755,9 @@ const removeNavError = router.onError(endNavigation)
 
 onMounted(async () => {
   await router.isReady()
+  // The default Activity listing marks the latest event after its first successful load.
+  if (seoRouteName.value !== 'Activity' || Object.keys(route.query).length)
+    void refreshActivityBadge()
   if (auth.state.isLoading) {
     await new Promise<void>((resolve) => {
       const stop = watch(
@@ -801,7 +804,6 @@ const handleResize = () => {
 }
 
 onMounted(() => {
-  void refreshActivityBadge()
   const { setupInstallPrompt } = useNotifications()
   setupInstallPrompt()
   initButtonTheme()

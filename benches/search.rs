@@ -1,4 +1,4 @@
-//! Criterion benches for pure search helpers (dictionary / wiki / mail prep).
+//! Criterion benches for pure search helpers (dictionary prep).
 //!
 //! Run: `cargo bench --bench search`
 //! Filtered: `cargo bench --bench search -- escape_like`
@@ -11,8 +11,8 @@ mod search_helpers;
 
 use search_helpers::{
     escape_like, like_contains_pattern, lojbanize_search_term, looks_like_possible_lujvo_query,
-    mail_word_like_patterns, pipe_list_contains, space_list_contains, valsi_regex_pattern,
-    wiki_relevance_score, word_boundary_pattern, CollectionSearchPattern, DictionarySearchPatterns,
+    pipe_list_contains, space_list_contains, valsi_regex_pattern, word_boundary_pattern,
+    CollectionSearchPattern, DictionarySearchPatterns,
 };
 
 fn bench_escape_like(c: &mut Criterion) {
@@ -84,46 +84,11 @@ fn bench_token_membership(c: &mut Criterion) {
     });
 }
 
-fn bench_wiki_relevance(c: &mut Criterion) {
-    let titles: Vec<String> = (0..500)
-        .map(|i| format!("Lojban page title number {i} with extra words"))
-        .collect();
-    c.bench_function("wiki_relevance_500", |b| {
-        b.iter(|| {
-            let term = black_box("lojban");
-            let mut scores = 0i32;
-            for t in &titles {
-                scores += wiki_relevance_score(term, &t.to_lowercase());
-            }
-            scores
-        })
-    });
-}
-
-fn bench_mail_word_patterns(c: &mut Criterion) {
-    let queries = [
-        "lojban",
-        "lojban grammar",
-        "the quick brown fox jumps over the lazy dog",
-    ];
-    let mut group = c.benchmark_group("mail_word_patterns");
-    for q in queries {
-        group.bench_with_input(
-            BenchmarkId::new("words", q.split_whitespace().count()),
-            q,
-            |b, q| b.iter(|| mail_word_like_patterns(black_box(q))),
-        );
-    }
-    group.finish();
-}
-
 criterion_group!(
     benches,
     bench_escape_like,
     bench_dictionary_patterns,
     bench_lojbanize_and_gates,
     bench_token_membership,
-    bench_wiki_relevance,
-    bench_mail_word_patterns,
 );
 criterion_main!(benches);

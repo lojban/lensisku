@@ -40,12 +40,12 @@ pub enum WaveSearchHit {
 
 #[derive(Debug, Deserialize, ToSchema)]
 pub struct WavesSearchQuery {
-    pub search: Option<String>,
+    pub search: String,
     #[schema(default = 1)]
     pub page: Option<i64>,
     #[schema(default = 20)]
     pub per_page: Option<i64>,
-    /// Defaults to relevance for searches, time when browsing.
+    /// Defaults to relevance.
     #[schema(default = "relevance")]
     pub sort_by: Option<String>,
     #[schema(default = "desc")]
@@ -131,6 +131,69 @@ pub struct WavesThreadsQuery {
 #[derive(Debug, Serialize, ToSchema)]
 pub struct WavesThreadsResponse {
     pub items: Vec<WaveThreadSummary>,
+    pub total: i64,
+    pub page: i64,
+    pub per_page: i64,
+}
+
+#[derive(Clone, Copy, Debug, Default, Deserialize, ToSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum ListingSource {
+    #[default]
+    All,
+    Comments,
+    Jbotcan,
+    Freeforums,
+    Wiki,
+    Mail,
+    Definitions,
+}
+
+#[derive(Clone, Copy, Debug, Default, Deserialize, ToSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum ListingSort {
+    #[default]
+    Newest,
+    Oldest,
+    Title,
+    Reverse,
+}
+
+#[derive(Debug, Default, Deserialize, utoipa::IntoParams)]
+#[into_params(parameter_in = Query)]
+#[serde(default)]
+pub struct ListingQuery {
+    pub source: ListingSource,
+    pub sort: ListingSort,
+    pub search: Option<String>,
+    pub from: Option<chrono::DateTime<chrono::Utc>>,
+    pub before: Option<chrono::DateTime<chrono::Utc>>,
+    /// Group matching mail by normalized subject. Ignored for other sources.
+    pub threads: bool,
+    pub page: Option<i64>,
+    pub per_page: Option<i64>,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct ListingItem {
+    pub kind: String,
+    pub source: String,
+    pub id: i32,
+    pub title: String,
+    pub excerpt: String,
+    pub at_time: Option<chrono::DateTime<chrono::Utc>>,
+    pub subject: Option<String>,
+    pub match_count: i64,
+    pub thread_id: Option<i32>,
+    pub parent_id: Option<i32>,
+    pub langid: Option<i32>,
+    pub tag: Option<String>,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct ListingResponse {
+    pub version: u8,
+    pub items: Vec<ListingItem>,
     pub total: i64,
     pub page: i64,
     pub per_page: i64,

@@ -2052,6 +2052,26 @@
     "stay": "Stay here",
     "leave": "Leave page"
   },
+  "listing": {
+    "messages": "Messages",
+    "threads": "Threads",
+    "comments": "Discussion posts",
+    "newest": "Newest first",
+    "oldest": "Oldest first",
+    "title": "Title A–Z",
+    "reverse": "Title Z–A",
+    "dates": "Dates",
+    "from": "From",
+    "until": "Through",
+    "search": "Search titles and text",
+    "threadHint": "Threads are grouped by subject and dated by the latest matching message. Open a thread to read the full conversation.",
+    "matches": "Matching messages: {count}",
+    "range": "{first}–{last} of {total}",
+    "pages": "Page number",
+    "go": "Go",
+    "first": "First page",
+    "last": "Last page"
+  },
   "activityFeed": {
     "title": "Activity",
     "sources": "Sources",

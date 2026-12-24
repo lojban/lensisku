@@ -23,13 +23,21 @@ export function useActivityUnread() {
     }
     hasNewActivity.value = false
   }
-  async function refresh() {
+  async function update(displayed: boolean) {
     try {
       const response = await getRecentChanges({ view: 'feed', limit: 1 })
-      observe(response.data.changes[0]?.event_id)
+      const latest = response.data.changes[0]?.event_id
+      if (displayed) markDisplayed(latest)
+      else observe(latest)
     } catch {
       /* A badge failure must not disrupt navigation. */
     }
   }
-  return { hasNewActivity, observe, markDisplayed, refresh }
+  return {
+    hasNewActivity,
+    observe,
+    markDisplayed,
+    refresh: () => update(false),
+    markLatest: () => update(true),
+  }
 }

@@ -1991,6 +1991,26 @@
     "stay": "留在此页",
     "leave": "离开页面"
   },
+  "listing": {
+    "messages": "邮件",
+    "threads": "主题串",
+    "comments": "讨论帖",
+    "newest": "最新优先",
+    "oldest": "最早优先",
+    "title": "标题升序",
+    "reverse": "标题降序",
+    "dates": "日期",
+    "from": "开始日期",
+    "until": "结束日期",
+    "search": "搜索标题和正文",
+    "threadHint": "邮件按主题分组，日期为最近一封匹配邮件的日期。打开主题串即可阅读完整对话。",
+    "matches": "匹配邮件数：{count}",
+    "range": "第 {first}–{last} 条，共 {total} 条",
+    "pages": "页码",
+    "go": "前往",
+    "first": "首页",
+    "last": "末页"
+  },
   "activityFeed": {
     "title": "动态",
     "sources": "来源",

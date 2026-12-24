@@ -212,6 +212,18 @@ $$;
 
 
 --
+-- Name: readable_comment_threads(integer); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.readable_comment_threads(viewer_id integer)
+RETURNS TABLE(threadid integer) LANGUAGE sql STABLE AS $$
+    SELECT t.threadid FROM threads t
+    LEFT JOIN collections c ON c.collection_id = t.collection_id
+    WHERE t.collection_id IS NULL OR c.is_public OR c.user_id = viewer_id;
+$$;
+
+
+--
 -- Name: can_read_comment_thread(integer, integer); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -219,11 +231,7 @@ CREATE FUNCTION public.can_read_comment_thread(thread_id integer, viewer_id inte
     LANGUAGE sql STABLE
     AS $$
     SELECT EXISTS (
-        SELECT 1 FROM threads t WHERE t.threadid = thread_id
-        AND (t.collection_id IS NULL OR EXISTS (
-            SELECT 1 FROM collections c WHERE c.collection_id = t.collection_id
-            AND (c.is_public OR c.user_id = viewer_id)
-        ))
+        SELECT 1 FROM readable_comment_threads(viewer_id) t WHERE t.threadid = thread_id
     );
 $$;
 
@@ -7356,6 +7364,14 @@ CREATE INDEX wave_search_pending ON public.wave_search_documents USING btree (do
 --
 
 CREATE INDEX wave_search_simple ON public.wave_search_documents USING gin (search_simple);
+
+
+--
+-- Name: wave_activity_source; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX wave_activity_source ON public.wave_search_documents
+    (source, edited_at DESC NULLS LAST, kind, source_id DESC);
 
 
 --

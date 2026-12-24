@@ -1,8 +1,9 @@
 # Discussion search
 
 `GET /waves/search?search=...` searches site comments, jbotcan/freeforums imports,
-mail messages, mirrored wiki pages and native wiki pages (valsi type 16). Empty
-searches still browse by activity. Searches default to `sort_by=relevance`; users
+mail messages, mirrored wiki pages and native wiki pages (valsi type 16). The search
+term is required. Missing, empty or whitespace-only terms return HTTP 400. Home
+and collection searches both use this route. Searches default to `sort_by=relevance`; users
 can explicitly select time, reactions or replies. Private messages are excluded. Imported wiki pages that also have a native
 history definition return the mirrored representation once; native-only pages
 remain searchable. Redundant history representations are not embedded.
@@ -12,6 +13,20 @@ maintain source text on imports, edits, renames, redirect changes and deletions.
 Collection filters join the current thread attachment; source filters apply to
 both lexical and vector retrieval. Ordinary dictionary definitions continue to
 use their existing search implementation.
+
+## Browsing without a search term
+
+Home Discussions uses `GET /waves/threads` for public comment threads, mail
+grouped by nonempty cleaned subject, and canonical wiki articles. A thread’s
+first comment determines its source. Collections only request discussion hits
+when the user enters a term. Use `GET /waves/listing` for Activity’s individual
+messages, posts, articles and definitions.
+
+Thread pages default to newest first. `sort_by=replies` uses thread size and
+`sort_by=reactions` uses the last comment’s reaction count. Activity time,
+kind and ID or cleaned subject break ties. `page` starts at 1 and `per_page`
+defaults to 20 with a maximum of 100. The limit applies to a single page.
+An out-of-range page returns an empty list and the full matching total.
 
 ## Ranking and passages
 

@@ -2012,6 +2012,26 @@
     "stay": "stali",
     "leave": "cliva"
   },
+  "listing": {
+    "messages": "notci",
+    "threads": "casnu girzu",
+    "comments": "casnu notci",
+    "newest": "cnino purci",
+    "oldest": "purci purci",
+    "title": "lo cmene .a bu bi'o zy",
+    "reverse": "lo cmene zy bi'o .a bu",
+    "dates": "detri",
+    "from": "co'a",
+    "until": "co'u",
+    "search": "sisku fi lo cmene .e lo se ciska",
+    "threadHint": "lo notci cu girzu lo ka se srana ma kau .i lo detri cu detri lo ro moi be lo se sisku .i ko kalri lo girzu te zu'e lo nu tcidu ro notci",
+    "matches": "se sisku notci {count}",
+    "range": "{first}–{last} fi'u {total}",
+    "pages": "papri namcu",
+    "go": "klama",
+    "first": "pamoi papri",
+    "last": "romoi papri"
+  },
   "activityFeed": {
     "title": "nu zukte",
     "sources": "krasi",

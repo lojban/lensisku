@@ -787,6 +787,9 @@ export const getTrendingComments = (params?: Record<string, unknown>) =>
 
 export const getTopComments = () => api.get('/comments/top')
 
+export const listActivity = (params: Record<string, unknown>, signal: AbortSignal) =>
+  api.get('/waves/listing', { params, signal })
+
 export const searchWaves = (params?: Record<string, unknown>, signal?: AbortSignal) =>
   api.get('/waves/search', { params, signal })
 export const list_wave_threads = (params?: Record<string, unknown>, signal?: AbortSignal) =>

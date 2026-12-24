@@ -1,4 +1,4 @@
-//! Pure helpers shared by dictionary / wiki / mail search paths.
+//! Pure helpers shared by dictionary and collection search paths.
 //! Kept dependency-light so Criterion benches can `#[path]`-include this file.
 
 /// Escape `%`, `_`, and `\` for PostgreSQL `ILIKE … ESCAPE '\'` patterns.
@@ -106,18 +106,6 @@ pub fn looks_like_possible_lujvo_query(search_term: &str) -> bool {
         .all(|c| matches!(c, 'a'..='z' | 'A'..='Z' | '\'' | '.' | ','))
 }
 
-/// Wiki merge-sort relevance: exact title > title contains > body-only.
-#[inline]
-pub fn wiki_relevance_score(term_lower: &str, title_lower: &str) -> i32 {
-    if title_lower == term_lower {
-        3
-    } else if title_lower.contains(term_lower) {
-        2
-    } else {
-        1
-    }
-}
-
 /// Pipe-delimited token membership without allocating a Vec (glosswords).
 #[inline]
 #[allow(dead_code)] // exercised in unit tests + Criterion benches
@@ -136,15 +124,6 @@ pub fn space_list_contains(haystack: &str, needle: &str) -> bool {
         return false;
     }
     haystack.split_whitespace().any(|part| part == needle)
-}
-
-/// Build per-word ILIKE patterns for multi-word mail/corpus search.
-pub fn mail_word_like_patterns(query: &str) -> Vec<String> {
-    query
-        .split_whitespace()
-        .filter(|w| !w.is_empty())
-        .map(|w| like_contains_pattern(&escape_like(w)))
-        .collect()
 }
 
 #[cfg(test)]
@@ -209,12 +188,5 @@ mod tests {
         assert!(!pipe_list_contains("cat|dog|bird", "do"));
         assert!(space_list_contains("bro bya byu", "bya"));
         assert!(!space_list_contains("bro bya byu", "by"));
-    }
-
-    #[test]
-    fn wiki_relevance() {
-        assert_eq!(wiki_relevance_score("lojban", "lojban"), 3);
-        assert_eq!(wiki_relevance_score("loj", "lojban"), 2);
-        assert_eq!(wiki_relevance_score("xyz", "lojban"), 1);
     }
 }

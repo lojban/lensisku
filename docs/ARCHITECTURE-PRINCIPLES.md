@@ -88,6 +88,19 @@ These are the rules the lensisku backend follows, why, and where they are (or ar
 
 ### Applied
 
+- Home Discussions pages public thread keys from all sources together in PostgreSQL.
+  Count and page share one snapshot. Load previews only for the selected keys.
+  Home and collection text searches use the ranked search endpoint with a nonblank term.
+
+- Activity Browse lists current entities, newest first. News keeps the personalized changes feed.
+  The listing query uses the canonical discussion index, comment visibility policy, and current
+  dictionary definitions. It filters before optional mail grouping, counts the same rows it pages,
+  and breaks sort ties by kind and ID. Numbered pages reflect the current database snapshot for
+  each request. Live edits can move rows between requests. Search filters titles and bodies
+  literally. Bulk visibility joins readable_comment_threads, the same policy used for individual
+  comments. Date sorting keeps titles out of the materialized list and retrieves them with the
+  page excerpts. The page URL carries source, search, dates, mail grouping, sort and page.
+
 - Header navigation uses disclosure buttons with native Tab order. Escape returns focus to
   the toggle, and leaving a disclosure closes it. The mobile course drawer is a modal dialog,
   so focus stays inside until it closes. Study shortcuts defer to navigation controls.

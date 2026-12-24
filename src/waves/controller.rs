@@ -1,6 +1,5 @@
-use actix_web::{get, web, HttpResponse, Responder};
+use actix_web::{get, web, HttpResponse};
 use deadpool_postgres::Pool;
-use serde_json::json;
 
 use crate::auth::Claims;
 
@@ -12,7 +11,8 @@ use super::service;
     path = "/waves/search",
     tag = "waves",
     params(
-        ("search" = Option<String>, Query, description = "Search term"),
+        ("search" = String, Query, description = "Required nonblank search term"),
+        ("collection_id" = Option<i32>, Query, description = "Restrict results to comments in a collection"),
         ("page" = Option<i64>, Query, description = "Page number"),
         ("per_page" = Option<i64>, Query, description = "Items per page"),
         ("sort_by" = Option<String>, Query, description = "relevance (default for searches), time, reactions, replies"),
@@ -20,6 +20,7 @@ use super::service;
         ("source" = Option<String>, Query, description = "Filter: all, jbotcan, freeforums, comments, mail, wiki")
     ),
     responses(
+        (status = 400, description = "Missing or blank search term"),
         (status = 200, description = "Hybrid search results (comments, mail, wiki)", body = crate::waves::dto::WavesSearchResponse),
         (status = 500, description = "Internal server error")
     ),
@@ -31,15 +32,12 @@ pub async fn search_waves(
     pool: web::Data<Pool>,
     query: web::Query<WavesSearchQuery>,
     claims: Option<Claims>,
-) -> impl Responder {
-    let current_user_id = claims.map(|c| c.sub);
-    match service::search_waves(&pool, query.into_inner(), current_user_id).await {
-        Ok(response) => HttpResponse::Ok().json(response),
-        Err(e) => HttpResponse::InternalServerError().json(json!({
-            "error": "Failed to search waves",
-            "details": e.detail()
-        })),
+) -> crate::error::AppResult<HttpResponse> {
+    if query.search.trim().is_empty() {
+        return Ok(HttpResponse::BadRequest().finish());
     }
+    let results = super::relevance::search(&pool, &query, claims.map(|c| c.sub)).await?;
+    Ok(HttpResponse::Ok().json(results))
 }
 
 #[utoipa::path(
@@ -54,22 +52,42 @@ pub async fn search_waves(
         ("source" = Option<String>, Query, description = "Filter: all, jbotcan, freeforums, comments, mail, wiki")
     ),
     responses(
-        (status = 200, description = "Combined thread list (comments + mail)", body = crate::waves::dto::WavesThreadsResponse),
+        (status = 200, description = "Combined thread list (comments, mail and wiki)", body = crate::waves::dto::WavesThreadsResponse),
         (status = 500, description = "Internal server error")
     ),
     summary = "List waves threads",
-    description = "Unified list of recent threads from discussion comments and mail archive (replaces the former GET /comments/threads). Use query `source` to filter: all, jbotcan, freeforums, comments, mail, wiki."
+    description = "Unified list of recent threads from discussion comments, mail archive and wiki (replaces the former GET /comments/threads). Use query `source` to filter: all, jbotcan, freeforums, comments, mail, wiki."
 )]
 #[get("/threads")]
 pub async fn list_wave_threads(
     pool: web::Data<Pool>,
     query: web::Query<WavesThreadsQuery>,
-) -> impl Responder {
-    match service::list_wave_threads(&pool, query.into_inner()).await {
-        Ok(response) => HttpResponse::Ok().json(response),
-        Err(e) => HttpResponse::InternalServerError().json(json!({
-            "error": "Failed to list wave threads",
-            "details": e.detail()
-        })),
+) -> crate::error::AppResult<HttpResponse> {
+    let results = service::list_wave_threads(&pool, query.into_inner()).await?;
+    Ok(HttpResponse::Ok().json(results))
+}
+
+#[utoipa::path(
+    get, path = "/waves/listing", tag = "waves",
+    params(crate::waves::dto::ListingQuery),
+    responses((status = 200, description = "Paged activity entities", body = crate::waves::dto::ListingResponse)),
+    summary = "Browse posts, articles, definitions and archived mail"
+)]
+#[get("/listing")]
+pub async fn activity_listing(
+    pool: web::Data<Pool>,
+    query: web::Query<super::dto::ListingQuery>,
+    claims: Option<Claims>,
+) -> crate::error::AppResult<HttpResponse> {
+    if query
+        .search
+        .as_ref()
+        .is_some_and(|s| s.chars().count() > 256)
+    {
+        return Ok(HttpResponse::BadRequest().finish());
     }
+    let result = super::listing::list(&pool, query.into_inner(), claims.map(|c| c.sub)).await?;
+    Ok(HttpResponse::Ok()
+        .insert_header(("Cache-Control", "private, no-store"))
+        .json(result))
 }

@@ -19,7 +19,7 @@ use super::{
         PaginatedCommentsResponse, ReactionResponse, ThreadParams, TrendingHashtag,
     },
     errors::ReactionError,
-    models::{CommentOpinion, FreeThread, SearchCommentsParams, TrendingTimespan},
+    models::{CommentOpinion, TrendingTimespan},
 };
 
 fn sanitize_comment_body(markdown: &str) -> String {
@@ -1780,60 +1780,12 @@ pub async fn toggle_reaction(
     }
 }
 
-/// Full-text search over the **comments** table only. Unified discussion + mail search is
-/// [`crate::waves::service::search_waves`] (`GET /waves/search`); this function is a building block
-/// for that endpoint and is not exposed as its own HTTP route.
-pub(crate) async fn search_comments(
-    pool: &Pool,
-    search_params: SearchCommentsParams,
-    current_user_id: Option<i32>,
-) -> Result<PaginatedCommentsResponse, AppError> {
-    search_comments_inner(pool, search_params, current_user_id, None).await
-}
-
 /// Hydrate globally ranked comment candidates without applying another text filter.
 pub(crate) async fn search_comment_hits(
-    pool: &Pool,
+    transaction: &tokio_postgres::Transaction<'_>,
     ids: &[i32],
     current_user_id: Option<i32>,
 ) -> Result<Vec<Comment>, AppError> {
-    let params = SearchCommentsParams {
-        page: 1,
-        per_page: ids.len() as i64,
-        search_term: String::new(),
-        sort_by: "time".into(),
-        sort_order: "desc".into(),
-        username: None,
-        valsi_id: None,
-        definition_id: None,
-        definition_link_id: None,
-        target_user_id: None,
-        collection_id: None,
-        wave_source: None,
-    };
-    Ok(
-        search_comments_inner(pool, params, current_user_id, Some(ids))
-            .await?
-            .comments,
-    )
-}
-
-async fn search_comments_inner(
-    pool: &Pool,
-    search_params: SearchCommentsParams,
-    current_user_id: Option<i32>,
-    ids: Option<&[i32]>,
-) -> Result<PaginatedCommentsResponse, AppError> {
-    let mut client = pool.get().await?;
-    let transaction = client.transaction().await?;
-
-    let (page, per_page, offset) = bounded_page(search_params.page, search_params.per_page);
-    let search_pattern = format!(
-        "%{}%",
-        crate::search_helpers::escape_like(&search_params.search_term)
-    );
-
-    // Build the base query with proper joins
     let base_query = "
         SELECT
             c.commentid,
@@ -1852,7 +1804,6 @@ async fn search_comments_inner(
             t.definition_link_id,
             t.collection_id,
             u.username,
-            t.target_user_id,
             v.word as valsi_word,
             d.definition as definition
         FROM comments c
@@ -1862,131 +1813,14 @@ async fn search_comments_inner(
         LEFT JOIN definitions d ON t.definitionid = d.definitionid
         LEFT JOIN comment_activity_counters cc ON c.commentid = cc.comment_id
         LEFT JOIN comment_bookmarks cb ON c.commentid = cb.comment_id AND cb.user_id = $1
-        WHERE ";
-    let predicate = if ids.is_some() {
-        "c.commentid = ANY($2)"
-    } else {
-        "(c.subject ILIKE $2 OR c.plain_content ILIKE $2 OR u.username ILIKE $2)"
-    };
-    let base_query = format!("{base_query}{predicate} AND can_read_comment_thread(c.threadid, $1)");
-
-    let mut conditions = Vec::new();
-    let mut query_params: Vec<&(dyn tokio_postgres::types::ToSql + Sync)> = vec![&current_user_id];
-    let candidate_ids = ids.unwrap_or_default().to_vec();
-    if ids.is_some() {
-        query_params.push(&candidate_ids);
-    } else {
-        query_params.push(&search_pattern);
-    }
-
-    let mut param_count = 3;
-
-    // Add optional filters
-    if let Some(username) = &search_params.username {
-        conditions.push(format!("u.username = ${}", param_count));
-        query_params.push(username);
-        param_count += 1;
-    }
-
-    let valsi_id_value: i32;
-    if let Some(valsi_id) = search_params.valsi_id {
-        valsi_id_value = valsi_id;
-        conditions.push(format!("t.valsiid = ${}", param_count));
-        query_params.push(&valsi_id_value);
-        param_count += 1;
-    }
-
-    let definition_id_value: i32;
-    if let Some(definition_id) = search_params.definition_id {
-        definition_id_value = definition_id;
-        conditions.push(format!("t.definitionid = ${}", param_count));
-        query_params.push(&definition_id_value);
-        param_count += 1;
-    }
-
-    let target_user_id_value: i32;
-    if let Some(target_user_id) = search_params.target_user_id {
-        target_user_id_value = target_user_id;
-        conditions.push(format!("t.target_user_id = ${}", param_count));
-        query_params.push(&target_user_id_value);
-        param_count += 1;
-    }
-
-    let definition_link_id_value: i32;
-    if let Some(definition_link_id) = search_params.definition_link_id {
-        definition_link_id_value = definition_link_id;
-        conditions.push(format!("t.definition_link_id = ${}", param_count));
-        query_params.push(&definition_link_id_value);
-        param_count += 1;
-    }
-
-    let collection_id_value: i32;
-    if let Some(collection_id) = search_params.collection_id {
-        collection_id_value = collection_id;
-        conditions.push(format!("t.collection_id = ${}", param_count));
-        query_params.push(&collection_id_value);
-        param_count += 1;
-    }
-
-    if let Some(wave_source) = &search_params.wave_source {
-        match wave_source.as_str() {
-            "jbotcan" => conditions.push("c.import_source = 'jbotcan'".to_string()),
-            "freeforums" => conditions.push("c.import_source = 'freeforums'".to_string()),
-            "comments" => conditions.push(
-                "(c.import_source IS NULL OR c.import_source NOT IN ('jbotcan', 'freeforums'))"
-                    .to_string(),
-            ),
-            _ => {}
-        }
-    }
-
-    // Construct the WHERE clause
-    let where_clause = if !conditions.is_empty() {
-        format!("{} AND {}", base_query, conditions.join(" AND "))
-    } else {
-        base_query.clone()
-    };
-
-    // Add sorting
-    let sort_field = match search_params.sort_by.as_str() {
-        "reactions" => "cc.total_reactions",
-        "replies" => "cc.total_replies",
-        _ => "c.time",
-    };
-    let sort_order = if search_params.sort_order == "asc" {
-        "ASC"
-    } else {
-        "DESC"
-    };
-
-    // Construct final queries
-    let count_query = format!("SELECT COUNT(*) FROM ({}) as subquery", where_clause);
-
-    let final_query = format!(
-        "{} ORDER BY {} {} LIMIT ${} OFFSET ${}",
-        where_clause,
-        sort_field,
-        sort_order,
-        param_count,
-        param_count + 1
-    );
-
-    // Add pagination parameters
-    query_params.push(&per_page);
-    query_params.push(&offset);
-
-    // Get total count
-    let total: i64 = transaction
-        .query_one(&count_query, &query_params[..query_params.len() - 2])
-        .await?
-        .get(0);
-
-    // Get paginated results
-    let comments = transaction.query(&final_query, &query_params).await?;
+        WHERE c.commentid = ANY($2) AND can_read_comment_thread(c.threadid, $1)";
+    let comments = transaction
+        .query(base_query, &[&current_user_id, &ids])
+        .await?;
 
     // Get comment IDs and fetch reactions
     let comment_ids: Vec<i32> = comments.iter().map(|row| row.get("commentid")).collect();
-    let reactions_map = fetch_reactions(&transaction, &comment_ids, current_user_id).await?;
+    let reactions_map = fetch_reactions(transaction, &comment_ids, current_user_id).await?;
 
     let mapped_comments = comments
         .iter()
@@ -2022,14 +1856,7 @@ async fn search_comments_inner(
         })
         .collect();
 
-    transaction.commit().await?;
-
-    Ok(PaginatedCommentsResponse {
-        comments: mapped_comments,
-        total,
-        page,
-        per_page,
-    })
+    Ok(mapped_comments)
 }
 
 pub async fn get_my_reactions(
@@ -2276,184 +2103,6 @@ async fn get_or_create_thread_id(
             .await?
             .get("threadid"))
     }
-}
-
-/// Paginated **comment** threads (site + imports). Merged with mail threads in
-/// [`crate::waves::service::list_wave_threads`] (`GET /waves/threads`). Not exposed as
-/// `GET /comments/threads` anymore.
-pub(crate) async fn list_threads(
-    pool: &Pool,
-    page: i64,
-    per_page: i64,
-    sort_by: &str,
-    sort_order: &str,
-    wave_source: Option<&str>,
-) -> Result<PaginatedCommentsResponse, AppError> {
-    let mut client = pool.get().await?;
-    let transaction = client.transaction().await?;
-    let (page, per_page, offset) = bounded_page(page, per_page);
-
-    let source_filter = match wave_source {
-        Some("jbotcan") => {
-            " AND (SELECT c.import_source FROM comments c WHERE c.threadid = t.threadid ORDER BY c.time ASC, c.commentid ASC LIMIT 1) = 'jbotcan'"
-        }
-        Some("freeforums") => {
-            " AND (SELECT c.import_source FROM comments c WHERE c.threadid = t.threadid ORDER BY c.time ASC, c.commentid ASC LIMIT 1) = 'freeforums'"
-        }
-        Some("comments") => {
-            " AND COALESCE((SELECT c.import_source FROM comments c WHERE c.threadid = t.threadid ORDER BY c.time ASC, c.commentid ASC LIMIT 1), '') NOT IN ('jbotcan', 'freeforums')"
-        }
-        _ => "",
-    };
-
-    // Get total count
-    let total: i64 = transaction
-        .query_one(
-            &format!(
-                "SELECT COUNT(t.threadid)
-             FROM threads t
-             WHERE t.total_comments > 0 AND can_read_comment_thread(t.threadid, NULL)
-             {source_filter}"
-            ),
-            &[],
-        )
-        .await?
-        .get(0);
-
-    // Validate sort parameters
-    let sort_column = match sort_by {
-        "comments" | "replies" => "t.total_comments",
-        "subject" => "t.last_comment_subject",
-        "reactions" => "COALESCE(cc.total_reactions, 0)",
-        _ => "t.last_comment_time", // default to time
-    };
-    let sort_dir = if sort_order.eq_ignore_ascii_case("asc") {
-        "ASC"
-    } else {
-        "DESC"
-    };
-
-    // Get paginated results using new thread stats columns
-    let threads = transaction
-        .query(
-            &format!(
-                "SELECT
-                    t.threadid,
-                    t.valsiid,
-                    t.definitionid,
-                    t.definition_link_id,
-                    t.collection_id,
-                    col.name as collection_name,
-                    t.target_user_id,
-                    v.word as valsi_word,
-                    d.definition,
-                    t.first_comment_content::text as first_comment_content,
-                    u.username,
-                    u.realname,
-                    t.total_comments,
-                    t.creator_user_id as userid,
-                    t.last_comment_id,
-                    t.last_comment_user_id,
-                    t.last_comment_time,
-                    ul.username as last_comment_username,
-                    coalesce(t.last_comment_subject, '') as last_comment_subject,
-                    t.last_comment_content::text as last_comment_content,
-                    coalesce(t.first_comment_subject, '') as first_comment_subject,
-                    lc.parentid as last_parent_id,
-                    lc.commentnum as last_comment_num,
-                    COALESCE(cc.total_reactions, 0)::bigint as last_comment_reactions
-                FROM threads t
-                JOIN users u ON t.creator_user_id = u.userid
-                JOIN users ul ON t.last_comment_user_id = ul.userid
-                LEFT JOIN valsi v ON t.valsiid = v.valsiid
-                LEFT JOIN definitions d ON t.definitionid = d.definitionid
-                LEFT JOIN collections col ON t.collection_id = col.collection_id
-                LEFT JOIN comment_activity_counters cc ON cc.comment_id = t.last_comment_id
-                LEFT JOIN comments lc ON lc.commentid = t.last_comment_id
-                WHERE t.total_comments > 0 AND can_read_comment_thread(t.threadid, NULL)
-                {source_filter}
-                ORDER BY {} {}
-                LIMIT $1 OFFSET $2",
-                sort_column, sort_dir
-            ),
-            &[&per_page, &offset],
-        )
-        .await?;
-
-    let mapped_threads: Vec<FreeThread> = threads
-        .iter()
-        .map(|row| FreeThread {
-            thread_id: row.get("threadid"),
-            valsiid: row.get("valsiid"),
-            definitionid: row.get("definitionid"),
-            target_user_id: row.get("target_user_id"),
-            definition_link_id: row.get("definition_link_id"),
-            collection_id: row.get("collection_id"),
-            collection_name: row.get("collection_name"),
-            valsi_word: row.get("valsi_word"),
-            definition: row.get("definition"),
-            last_comment_id: row.get("last_comment_id"),
-            last_comment_time: row.get("last_comment_time"),
-            last_comment_subject: row.get("last_comment_subject"),
-            last_comment_content: serde_json::from_str(
-                &row.get::<_, String>("last_comment_content"),
-            )
-            .unwrap_or_default(),
-            last_comment_username: row.get("last_comment_username"),
-            first_comment_subject: row.get("first_comment_subject"),
-            first_comment_content: serde_json::from_str(
-                &row.get::<_, String>("first_comment_content"),
-            )
-            .unwrap_or_default(),
-            total_comments: row.get::<_, i32>("total_comments") as i64,
-            username: row.get("username"),
-            realname: row.get("realname"),
-            is_bookmarked: None,
-            total_reactions: row.get::<_, i64>("last_comment_reactions"),
-            reactions: Vec::new(),
-            user_id: row.get("userid"),
-            comment_num: row.get::<_, i32>("last_comment_num"),
-            parent_id: row.get("last_parent_id"),
-        })
-        .collect();
-
-    transaction.commit().await?;
-
-    Ok(PaginatedCommentsResponse {
-        comments: mapped_threads
-            .into_iter()
-            .map(|ft| Comment {
-                comment_id: ft.last_comment_id,
-                thread_id: ft.thread_id,
-                parent_id: ft.parent_id,
-                user_id: ft.user_id,
-                comment_num: ft.comment_num,
-                time: ft.last_comment_time,
-                subject: ft.last_comment_subject.clone(),
-                content: ft.last_comment_content,
-                last_comment_username: ft.last_comment_username,
-                username: Some(ft.username),
-                realname: ft.realname,
-                total_reactions: ft.total_reactions,
-                total_replies: ft.total_comments,
-                is_bookmarked: ft.is_bookmarked,
-                valsi_id: ft.valsiid,
-                definition_id: ft.definitionid,
-                definition_link_id: ft.definition_link_id,
-                collection_id: ft.collection_id,
-                collection_name: ft.collection_name,
-                reactions: vec![],
-                parent_content: None,
-                valsi_word: ft.valsi_word,
-                definition: ft.definition,
-                first_comment_subject: Some(ft.first_comment_subject),
-                first_comment_content: Some(ft.first_comment_content),
-            })
-            .collect(),
-        total,
-        page,
-        per_page,
-    })
 }
 
 pub async fn list_comments(

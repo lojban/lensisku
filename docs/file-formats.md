@@ -48,3 +48,11 @@ The local browser preference `lensisku.searchShortcut` contains JSON with `versi
 Missing, invalid or unsupported versions leave shortcuts disabled. OpenSearch 1.1 discovery
 uses `/opensearch.xml`. The browser chooses the keyword and the settings menu also provides
 a site search URL for the active interface locale.
+
+## Activity listing
+
+`GET /waves/listing` returns JSON version 1 with `items`, `total`, `page`, and `per_page`.
+A row is identified by `kind` and `id`. Only mail with `threads=true` groups by cleaned subject.
+The newest matching message represents the group and `match_count` counts matching messages.
+Messages without a subject stay separate. Dates use inclusive `from` and exclusive `before`
+timestamps. The client rejects unknown versions.

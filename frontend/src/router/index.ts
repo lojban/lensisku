@@ -73,7 +73,7 @@ const baseRoutes: Array<RouteRecordRaw> = [
     component: () => import('../pages/ThreadView.vue'),
     meta: { fullHeight: true },
     props: (route) => ({
-      subject: decodeURIComponent(route.params.subject as string),
+      subject: route.params.subject as string,
       searchTerm: route.query.highlight?.toString() || '',
     }),
   },

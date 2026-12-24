@@ -177,6 +177,23 @@ Application code and **`Button.vue`** / **`IconButton.vue`** should use **semant
 4. **Flat theme**: major empty-state CTAs may still use **`ui-btn--*`**; do not mix random `bg-blue-600` full-width buttons unless using an existing pattern (e.g. `.btn-panel-primary` for specific panels).
 5. **Icon-only**: must have **`aria-label`** (or visible text). `IconButton` derives `aria-label` from `ariaLabel` or `label`.
 
+#### Choosing a button size
+
+Use `variant` for the action and `size` for its place in the layout. The shared `Button` in `@packages/ui` provides both sizes in Flat and Aqua.
+
+| Size           | Height at the default font size | Use                                                                 |
+| -------------- | ------------------------------- | ------------------------------------------------------------------- |
+| `md` (default) | 24 px                           | Compact toolbar controls, filters and list actions                  |
+| `lg`           | 40 px                           | The main submit action beside a 40 px field or at the end of a form |
+
+For a listing search, pair the input with a visible **Search** label on a large read button. Keep the field and button together as the row narrows. Let secondary controls such as Dates and Reset wrap below them. Keep the submit button immediately after the input in the tab order so both Enter in the field and keyboard activation of the button submit the same form.
+
+```vue
+<Button type="submit" variant="read" size="lg">
+  {{ t('activityFeed.search') }}
+</Button>
+```
+
 ### 6.4 When Aqua vs Flat “wins”
 
 - Users choose **Aqua** for nostalgia / gloss; **Flat** for calmer, flatter UI.
