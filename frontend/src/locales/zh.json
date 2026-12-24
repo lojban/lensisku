@@ -184,6 +184,14 @@
     "haveAccount": "已有账号？",
     "logInLink": "登录"
   },
+  "quickSearch": {
+    "title": "搜索词典",
+    "shortcut": "搜索快捷键",
+    "off": "已禁用",
+    "custom": "自定义",
+    "warning": "此快捷键可能覆盖浏览器命令。",
+    "browser": "要从地址栏搜索，请将此网址添加到浏览器的站内搜索设置，并设置关键字（如 lj）。"
+  },
   "searchForm": {
     "selectSearchMode": "选择搜索模式",
     "modes": {

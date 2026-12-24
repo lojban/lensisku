@@ -648,7 +648,7 @@ const localeRoutes = supportedLocales.flatMap((locale) =>
 ) as Array<RouteRecordRaw>
 
 export const setupRouterGuards = (router: Router, isClient: boolean) => {
-  router.beforeEach(async (to: RouteLocationNormalized, from: RouteLocationNormalized) => {
+  router.beforeEach(async (to: RouteLocationNormalized) => {
     const wikiTitle = typeof to.params.title === 'string' ? to.params.title : undefined
     if (
       typeof to.name === 'string' &&
@@ -666,18 +666,6 @@ export const setupRouterGuards = (router: Router, isClient: boolean) => {
 
     const baseToName = typeof to.name === 'string' ? to.name.split('-')[0] : undefined
 
-    if (to.query.redirect_loop) {
-      if (baseToName === 'Login') {
-        // Already in a redirect loop trying to reach Login.
-        // Navigate to Login but clear the flag to break the loop.
-        const newQuery = { ...to.query }
-        delete newQuery.redirect_loop
-        return { name: to.name, params: to.params, query: newQuery, replace: true }
-      }
-      // For other routes with redirect_loop, go to root.
-      return '/'
-    }
-
     if (isClient) {
       const authRoutes = ['Login', 'Signup', 'ResetPassword', 'ConfirmEmail']
       const isNotFoundRoute = baseToName === 'NotFound'
@@ -692,8 +680,6 @@ export const setupRouterGuards = (router: Router, isClient: boolean) => {
         !isNotFoundRoute && // Do not redirect from NotFound page
         routeRequiresAuth // Only redirect if route requires auth
       ) {
-        sessionStorage.setItem('redirectPath', to.fullPath)
-
         // Extract locale from the 'to' route's path
         const pathSegments = to.path.split('/')
         let targetLocale: SupportedLocale = defaultLocale // Default if extraction fails or not a locale path
@@ -708,7 +694,7 @@ export const setupRouterGuards = (router: Router, isClient: boolean) => {
 
         return {
           name: `Login-${targetLocale}`,
-          query: { redirect_loop: from.name ? '1' : undefined },
+          state: { loginTarget: to.fullPath },
         }
       }
     }

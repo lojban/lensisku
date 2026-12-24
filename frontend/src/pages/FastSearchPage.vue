@@ -151,7 +151,6 @@
 </template>
 
 <script setup lang="ts">
-import { isTypingInEditable } from '@/utils/isEditableTarget'
 import LoadingSpinner from '@/components/LoadingSpinner.vue'
 import { ref, onMounted, watch, computed } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
@@ -488,15 +487,7 @@ const syncFromRoute = () => {
   Object.assign(filters.value, applyCombinedFiltersFromQuery(filters.value, query))
 }
 
-const handleKeyDown = (event: KeyboardEvent) => {
-  if (event.key === '/' && !isTypingInEditable(event)) {
-    event.preventDefault()
-    searchFormRef.value?.$refs.searchInput?.focus()
-  }
-}
-
 onMounted(async () => {
-  window.addEventListener('keydown', handleKeyDown)
   try {
     const languagesResponse = await getLanguages()
     const initialLangs = getInitialLanguages(route, languagesResponse.data)

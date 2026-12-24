@@ -115,12 +115,30 @@ const { t } = useI18n()
 
 useSeoHead({ title: t('loginPage.title'), robots: 'noindex, nofollow' })
 
+function finishLogin() {
+  sessionStorage.removeItem('redirectPath')
+  // Reuse the existing entry so Back does not land on the same page twice.
+  if (router.options.history.state.back === returnPath) return router.back()
+  return router.replace(returnPath)
+}
+
+// Vue Router records the previous in-app URL on this history entry.
+// A protected destination takes precedence over the page that linked to it.
+let returnPath = '/'
 onBeforeMount(async () => {
-  const isAuthenticated = await auth.checkAuthStatus()
-  if (isAuthenticated) {
-    sessionStorage.removeItem('redirectPath')
-    await router.push('/')
+  const { loginTarget, back } = router.options.history.state
+  const target = loginTarget ?? back
+  if (
+    typeof target === 'string' &&
+    target.startsWith('/') &&
+    !target.startsWith('//') &&
+    !isAuthRedirect(target)
+  ) {
+    returnPath = target
   }
+  // Social login leaves the app, so the callback needs a copy.
+  sessionStorage.setItem('redirectPath', returnPath)
+  if (await auth.checkAuthStatus()) await finishLogin()
 })
 
 const performLogin = async () => {
@@ -133,10 +151,7 @@ const performLogin = async () => {
     })
     if (response.data.access_token) {
       auth.login(response.data.access_token, response.data.refresh_token, username.value)
-      const redirectPath = sessionStorage.getItem('redirectPath')
-      sessionStorage.removeItem('redirectPath')
-      const target = redirectPath && !isAuthRedirect(redirectPath) ? redirectPath : '/'
-      router.push(target)
+      await finishLogin()
     }
   } catch (err) {
     if (err.response?.status === 429) {

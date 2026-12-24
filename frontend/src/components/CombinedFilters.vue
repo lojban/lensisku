@@ -120,6 +120,8 @@
             class="ui-btn--group-item"
             :class="{ 'filters-expand-attention': shouldPulseExpandChevron }"
             :title="expanded ? t('filters.collapse') : t('filters.expand')"
+            :aria-label="expanded ? t('filters.collapse') : t('filters.expand')"
+            :aria-expanded="expanded"
             @click="toggleExpanded"
           >
             <template #icon>

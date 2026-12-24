@@ -183,6 +183,14 @@
     "haveAccount": "xu do pu'i se jaspu",
     "logInLink": "di'a ca'a se jaspu"
   },
+  "quickSearch": {
+    "title": "sisku le valsi",
+    "shortcut": "le sisku batke",
+    "off": "na pilno",
+    "custom": "se cuxna",
+    "warning": "lo batke kaʼe galfi lo nu lo kibykliju cu gasnu",
+    "browser": "ko jmina le judri le sisku liste be le kibykliju giʼe cuxna lo plibu se muʼi lo nu sisku sepiʼo le judri tanxe .i muʼa zoi gy. lj .gy."
+  },
   "searchForm": {
     "selectSearchMode": "cuxna lo sisku tadji",
     "modes": {

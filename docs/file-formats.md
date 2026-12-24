@@ -40,3 +40,11 @@ before served files change. Metadata is replaced atomically before any asset del
    (Open: there is no literal version 1 sample test yet; the round-trip tests in
    `src/collections/import_tests.rs` cover version 2.)
 4. Update this page in the same commit.
+
+## Dictionary keyboard shortcut
+
+The local browser preference `lensisku.searchShortcut` contains JSON with `version` 1, a `mode`
+(`off`, `s`, `/`, `primary` or `custom`) and a lowercase ASCII `letter` for the custom shortcut.
+Missing, invalid or unsupported versions leave shortcuts disabled. OpenSearch 1.1 discovery
+uses `/opensearch.xml`. The browser chooses the keyword and the settings menu also provides
+a site search URL for the active interface locale.

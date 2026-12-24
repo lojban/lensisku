@@ -89,6 +89,7 @@
     <div class="nav-menu-grid">
       <LocaleSelect />
       <ButtonThemeSelect />
+      <SearchShortcutSettings />
     </div>
   </div>
 </template>
@@ -108,6 +109,7 @@ import {
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import NavLink from '@/components/NavLink.vue'
+import SearchShortcutSettings from '@/components/layout/SearchShortcutSettings.vue'
 import ButtonThemeSelect from '@/components/layout/ButtonThemeSelect.vue'
 import LocaleSelect from '@/components/layout/LocaleSelect.vue'
 import { useAuth } from '@/composables/useAuth'

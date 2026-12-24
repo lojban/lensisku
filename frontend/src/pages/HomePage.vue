@@ -388,7 +388,6 @@
 </template>
 
 <script setup lang="ts">
-import { isTypingInEditable } from '@/utils/isEditableTarget'
 import { jwtDecode } from 'jwt-decode'
 import { MessageSquare, X } from '@lucide/vue'
 import { ref, onMounted, watch, computed, onBeforeUnmount, nextTick } from 'vue'
@@ -615,7 +614,6 @@ const decodedToken = computed((): JwtUserPayload | null => {
 })
 
 onBeforeUnmount(() => {
-  window.removeEventListener('keydown', handleKeyDown)
   window.removeEventListener('lensisku:clear-search', handleLogoClear)
 })
 
@@ -1541,14 +1539,6 @@ const syncFromRoute = () => {
   }
 }
 
-const handleKeyDown = (event: KeyboardEvent) => {
-  // Check if / was pressed and no input/textarea is focused
-  if (event.key === '/' && !isTypingInEditable(event)) {
-    event.preventDefault()
-    searchFormRef.value?.$refs.searchInput?.focus()
-  }
-}
-
 onMounted(async () => {
   // A bare/partial home URL is rendered (SSG + hydration) from the URL alone, then the saved
   // preferences are merged in here: stored keys fill gaps, URL keys win. router.replace keeps the
@@ -1560,7 +1550,6 @@ onMounted(async () => {
     if (restored) void router.replace({ query: commitHomeQuery(restored) })
     else commitHomeQuery(route.query)
   }
-  window.addEventListener('keydown', handleKeyDown)
   window.addEventListener('lensisku:clear-search', handleLogoClear)
   try {
     const languagesResponse = await getLanguages()

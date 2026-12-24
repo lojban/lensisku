@@ -184,6 +184,14 @@
     "haveAccount": "すでにアカウントをお持ちですか？",
     "logInLink": "ログイン"
   },
+  "quickSearch": {
+    "title": "辞書を検索",
+    "shortcut": "検索ショートカット",
+    "off": "無効",
+    "custom": "カスタム",
+    "warning": "ブラウザーの操作と競合する場合があります。",
+    "browser": "アドレスバーから検索するには、ブラウザーのサイト内検索にこの URL を追加し、lj などのキーワードを設定してください。"
+  },
   "searchForm": {
     "selectSearchMode": "検索モードを選択",
     "modes": {

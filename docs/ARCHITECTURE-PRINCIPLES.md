@@ -88,6 +88,13 @@ These are the rules the lensisku backend follows, why, and where they are (or ar
 
 ### Applied
 
+- Dictionary search uses the full page with its advanced filters and inline results. The header link
+  and opt-in shortcut focus the same field. By default all browser shortcuts remain available.
+  Search preferences live in the navigation menu and are available to guests.
+- Opening login preserves the current history
+  entry. On success, return to that entry or replace login with the requested protected
+  route, keeping its query and fragment. Direct login falls back to home.
+
 - Dictionary URLs use `/{locale}/valsi/{source_tag}/{word}`. The locale controls the UI,
   the source tag identifies the headword language, and `langid` remains a translation preference.
   Recent Changes links carry the source tag. The entry page and SEO share a resolver that

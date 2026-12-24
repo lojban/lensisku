@@ -184,6 +184,14 @@
     "haveAccount": "Already have an account?",
     "logInLink": "Log in"
   },
+  "quickSearch": {
+    "title": "Search dictionary",
+    "shortcut": "Search shortcut",
+    "off": "Disabled",
+    "custom": "Custom",
+    "warning": "This shortcut may override a browser command.",
+    "browser": "For address bar search, add this URL to your browser’s site search and choose a keyword such as lj."
+  },
   "searchForm": {
     "selectSearchMode": "Select search mode",
     "modes": {
