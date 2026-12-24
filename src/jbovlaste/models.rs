@@ -317,23 +317,6 @@ pub struct ValsiType {
     pub descriptor: String,
 }
 
-#[cfg(test)]
-mod tests {
-    use super::ordered_rafsi;
-
-    #[test]
-    fn rafsi_display_order_is_cvc_ccv_cvv_apostrophe_then_long() {
-        let sorted = ordered_rafsi(Some("bai bap bapl ba'u bla".into()));
-        assert_eq!(sorted.as_deref(), Some("bap bla bai ba'u bapl"));
-
-        let condi = ordered_rafsi(Some("cno coi con cond".into()));
-        assert_eq!(condi.as_deref(), Some("con cno coi cond"));
-
-        let already = ordered_rafsi(Some("dav dza".into()));
-        assert_eq!(already.as_deref(), Some("dav dza"));
-    }
-}
-
 impl From<tokio_postgres::Row> for ValsiType {
     fn from(row: tokio_postgres::Row) -> Self {
         ValsiType {
@@ -353,4 +336,21 @@ pub struct DeleteDefinitionResult {
     pub definition_deleted: bool,
     pub valsi_deleted: bool,
     pub has_remaining_definitions: bool,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ordered_rafsi;
+
+    #[test]
+    fn rafsi_display_order_is_cvc_ccv_cvv_apostrophe_then_long() {
+        let sorted = ordered_rafsi(Some("bai bap bapl ba'u bla".into()));
+        assert_eq!(sorted.as_deref(), Some("bap bla bai ba'u bapl"));
+
+        let condi = ordered_rafsi(Some("cno coi con cond".into()));
+        assert_eq!(condi.as_deref(), Some("con cno coi cond"));
+
+        let already = ordered_rafsi(Some("dav dza".into()));
+        assert_eq!(already.as_deref(), Some("dav dza"));
+    }
 }
