@@ -66,6 +66,9 @@ mod tests {
                     "/raw",
                     web::get().to(|| async {
                         HttpResponse::InternalServerError()
+                            .insert_header(("Cache-Control", "public"))
+                            .insert_header(("ETag", r#""stale""#))
+                            .insert_header(("Content-Encoding", "gzip"))
                             .json(serde_json::json!({ "error": format!("Error: {LEAK}") }))
                     }),
                 )
@@ -97,6 +100,8 @@ mod tests {
         let status = response.status();
         if status.is_server_error() {
             assert_eq!(response.headers().get("cache-control").unwrap(), "no-store");
+            assert!(!response.headers().contains_key("content-encoding"));
+            assert!(!response.headers().contains_key("etag"));
         }
         let body = test::read_body(response).await;
         let json = serde_json::from_slice(&body).unwrap_or(serde_json::Value::Null);

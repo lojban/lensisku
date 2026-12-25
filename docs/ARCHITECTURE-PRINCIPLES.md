@@ -31,7 +31,7 @@ These are the rules the lensisku backend follows, why, and where they are (or ar
 - Access logs record status, size and duration. Shared error handlers record incident IDs
   with status or error category, and panic hooks report source locations. Keep request URLs,
   panic payloads and raw upstream bodies out of those logs. Generic 5xx responses use no-store.
-  Actix defaults to nosniff, same-origin framing and strict-origin-when-cross-origin referrers.
+  The hosting proxy sets nosniff, same-origin framing and strict-origin-when-cross-origin referrers.
 - Logging goes through the `log` crate; no `println!`/`eprintln!` outside tests.
 
 ## 3. Performance
