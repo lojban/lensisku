@@ -23,6 +23,7 @@
           <Button
             type="button"
             variant="ui-btn--empty"
+            class="shrink-0"
             :disabled="isResetDisabled"
             :title="t('semanticGraph.reset')"
             @click="onResetClick"

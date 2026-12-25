@@ -107,10 +107,13 @@
           </div>
         </div>
         <!-- Main Discussion Area -->
-        <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+        <div
+          v-if="!isLoading"
+          class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden"
+        >
           <!-- Discussion Header -->
           <div
-            class="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-gray-50/50"
+            class="px-3 py-3 sm:px-6 sm:py-4 border-b border-gray-100 flex flex-col gap-2 sm:flex-row sm:items-center justify-between bg-gray-50/50"
           >
             <div class="flex items-center space-x-2">
               <MessageCircle class="h-5 w-5 text-blue-500" />
@@ -125,7 +128,7 @@
               </span>
             </div>
 
-            <div class="flex items-center gap-3">
+            <div class="flex items-center justify-between gap-2 sm:gap-3">
               <label class="group inline-flex cursor-pointer items-center gap-2">
                 <Checkbox class="peer sr-only" :checked="flatStyle" @change="toggleFlatStyle" />
                 <div class="toggle-switch-peer-track" role="presentation" />
@@ -142,7 +145,7 @@
                 @click="handleNewTopLevelComment"
               >
                 <WaveCreateIcon class="wave-icon h-4 w-4 shrink-0" />
-                <span>{{ t('commentList.newWave') }}</span>
+                <span class="hidden sm:inline">{{ t('commentList.newWave') }}</span>
               </Button>
             </div>
           </div>
@@ -157,7 +160,7 @@
             />
           </div>
           <!-- Comments list -->
-          <div class="p-6 min-h-[400px]">
+          <div class="p-3 sm:p-6 min-h-[400px]">
             <div v-if="isLoadingComments" class="flex justify-center items-center py-20">
               <LoadingSpinner variant="inline" />
             </div>
