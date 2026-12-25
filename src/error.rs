@@ -101,15 +101,8 @@ impl actix_web::ResponseError for AppError {
     fn error_response(&self) -> actix_web::HttpResponse {
         let status = self.status_code();
         if status.is_server_error() {
-            // Internal detail (SQL, upstream bodies) goes to the log, never to the client.
             let error_id = new_error_id();
-            match self {
-                AppError::ExternalServiceWithRaw { raw_response, .. }
-                | AppError::ExternalServiceRetryable { raw_response, .. } => {
-                    log::error!("[{error_id}] {self}; raw response: {raw_response}")
-                }
-                _ => log::error!("[{error_id}] {self}"),
-            }
+            log::error!("[{error_id}] {}", self.code());
             return internal_error_response(status, &error_id);
         }
         let err_str = self.to_string();
@@ -212,12 +205,14 @@ pub fn internal_error_response(
     status: actix_web::http::StatusCode,
     error_id: &str,
 ) -> actix_web::HttpResponse {
-    let mut response = actix_web::HttpResponse::build(status).json(serde_json::json!({
-        "error": INTERNAL_ERROR_MESSAGE,
-        "message": INTERNAL_ERROR_MESSAGE,
-        "code": "internal_error",
-        "error_id": error_id,
-    }));
+    let mut response = actix_web::HttpResponse::build(status)
+        .insert_header(("Cache-Control", "no-store"))
+        .json(serde_json::json!({
+            "error": INTERNAL_ERROR_MESSAGE,
+            "message": INTERNAL_ERROR_MESSAGE,
+            "code": "internal_error",
+            "error_id": error_id,
+        }));
     response.extensions_mut().insert(SanitizedServerError);
     response
 }
@@ -349,7 +344,7 @@ impl From<std::num::ParseIntError> for AppError {
 impl From<TokioPostgresError> for AppError {
     fn from(err: TokioPostgresError) -> Self {
         if let Some(client_error) = err.code().and_then(client_error_for_sql_state) {
-            log::info!("database rejected input: {err:?}");
+            log::info!("database rejected input: {}", client_error.code());
             return client_error;
         }
         if err.code() == Some(&tokio_postgres::error::SqlState::NO_DATA_FOUND) {

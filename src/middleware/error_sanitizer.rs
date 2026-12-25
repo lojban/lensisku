@@ -1,10 +1,10 @@
 //! Replaces the body of every 5xx response that is not already sanitized with the generic
-//! `{error, message, code: "internal_error", error_id}` body, and logs the original body
+//! `{error, message, code: "internal_error", error_id}` body, and logs only status and method
 //! under that id. Handlers that still format internal errors (SQL text, file paths, upstream
 //! bodies) into a 500 therefore never leak them to clients.
 
 use actix_web::{
-    body::{to_bytes_limited, BoxBody, MessageBody},
+    body::{BoxBody, MessageBody},
     dev::{ServiceRequest, ServiceResponse},
     http::header,
     middleware::Next,
@@ -13,15 +13,11 @@ use actix_web::{
 
 use crate::error::{internal_error_response, new_error_id, SanitizedServerError};
 
-/// Longest original body read into the log line.
-const MAX_LOGGED_BODY_BYTES: usize = 16 * 1024;
-
 pub async fn hide_server_error_details(
     req: ServiceRequest,
     next: Next<impl MessageBody + 'static>,
 ) -> Result<ServiceResponse<BoxBody>, Error> {
     let method = req.method().clone();
-    let path = req.path().to_string();
     // Errors returned as `Err` (rather than as a response) come from inner middleware such as
     // the panic catcher, whose bodies are already generic; the server renders them later.
     // (The request must not be cloned before routing, so there is no request to build from.)
@@ -41,14 +37,11 @@ pub async fn hide_server_error_details(
     let mut headers = original.headers().clone();
     headers.remove(header::CONTENT_TYPE);
     headers.remove(header::CONTENT_LENGTH);
-    let detail = match to_bytes_limited(original.into_body(), MAX_LOGGED_BODY_BYTES).await {
-        Ok(Ok(bytes)) => String::from_utf8_lossy(&bytes).into_owned(),
-        Ok(Err(_)) => "<unreadable body>".to_string(),
-        Err(_) => format!("<body over {MAX_LOGGED_BODY_BYTES} bytes>"),
-    };
-
+    headers.remove(header::CONTENT_ENCODING);
+    headers.remove(header::ETAG);
+    headers.remove(header::CACHE_CONTROL);
     let error_id = new_error_id();
-    log::error!("[{error_id}] {method} {path} -> {status}: {detail}");
+    log::error!("[{error_id}] {method} -> {status}");
     let mut sanitized = internal_error_response(status, &error_id);
     for (name, value) in headers.iter() {
         sanitized.headers_mut().append(name.clone(), value.clone());
@@ -102,6 +95,9 @@ mod tests {
         let response =
             test::call_service(&app, test::TestRequest::get().uri(path).to_request()).await;
         let status = response.status();
+        if status.is_server_error() {
+            assert_eq!(response.headers().get("cache-control").unwrap(), "no-store");
+        }
         let body = test::read_body(response).await;
         let json = serde_json::from_slice(&body).unwrap_or(serde_json::Value::Null);
         (status, json)
