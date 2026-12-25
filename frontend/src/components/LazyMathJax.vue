@@ -17,6 +17,7 @@ const props = defineProps({
     type: String,
     required: true,
   },
+  eager: Boolean,
   enableMarkdown: {
     type: Boolean,
     default: false,
@@ -191,6 +192,7 @@ async function renderMarkdownInHtmlTableCells(markdown, parser) {
 const renderContent = async () => {
   if (!contentRef.value || !props.content) return
 
+  const target = contentRef.value
   let finalContent = props.content
 
   if (props.enableMarkdown) {
@@ -294,7 +296,8 @@ const renderContent = async () => {
     finalContent = finalContent.replace(/\n/g, '<br>')
   }
 
-  contentRef.value.innerHTML = sanitizeHtml(finalContent)
+  if (target !== contentRef.value) return
+  target.innerHTML = sanitizeHtml(finalContent)
   emit('rendered')
 
   if (props.enableMarkdown) {
@@ -315,6 +318,16 @@ const renderContent = async () => {
   }
 }
 
+function queueContent() {
+  if (!contentRef.value || renderQueued) return
+  if (props.eager) {
+    renderQueued = true
+    void renderContent()
+  } else {
+    observer?.observe(contentRef.value)
+  }
+}
+
 onMounted(() => {
   observer = new IntersectionObserver(
     (entries) => {
@@ -328,24 +341,15 @@ onMounted(() => {
     { rootMargin: '50px', threshold: 0 }
   )
 
-  if (contentRef.value) {
-    observer.observe(contentRef.value)
-  }
+  queueContent()
 })
 
-watch(
-  [() => props.content, () => props.sourceLangId, () => props.sourceTag],
-  () => {
-    contentKey.value++
-    renderQueued = false
-    nextTick(() => {
-      if (contentRef.value && observer) {
-        observer.observe(contentRef.value)
-      }
-    })
-  },
-  { immediate: true }
-)
+watch([() => props.content, () => props.sourceLangId, () => props.sourceTag], () => {
+  contentKey.value++
+  renderQueued = false
+  observer?.disconnect()
+  nextTick(queueContent)
+})
 
 onBeforeUnmount(() => {
   if (observer) {

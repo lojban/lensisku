@@ -1,7 +1,7 @@
 <template>
   <div class="feed-page">
     <FeedPageBody>
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 py-2 sm:py-8">
         <!-- Header with definitions being discussed -->
         <div class="mb-8">
           <div v-if="linkDetails" class="space-y-6">
@@ -81,7 +81,12 @@
             </div>
           </div>
           <!-- Loading: mirror title + two definition cards -->
-          <div v-else-if="isLoading" class="space-y-6" aria-busy="true" aria-hidden="true">
+          <div
+            v-else-if="isLoading"
+            class="min-h-screen space-y-6"
+            aria-busy="true"
+            aria-hidden="true"
+          >
             <div class="skeleton-bone skeleton-pulse h-9 w-1/3 max-w-xs" />
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
               <div v-for="n in 2" :key="n" class="flex flex-col">

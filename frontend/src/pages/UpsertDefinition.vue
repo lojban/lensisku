@@ -49,7 +49,13 @@
     <p v-if="!canCreate" class="text-sm text-amber-800 mb-4" role="status">
       {{ t('creation.permissionRequired') }}
     </p>
-    <form id="upsert-definition-form" class="space-y-4 sm:space-y-6" @submit.prevent="submitValsi">
+    <PageSkeleton v-if="isEditMode && isLoading" layout="list" :rows="4" />
+    <form
+      v-else
+      id="upsert-definition-form"
+      class="space-y-4 sm:space-y-6"
+      @submit.prevent="submitValsi"
+    >
       <!-- Word Input and Analysis -->
       <div>
         <label for="word" class="block text-sm font-medium text-blue-700"
@@ -471,6 +477,7 @@ import { useLocalePath } from '@/composables/useLocalePath'
 import { useCreationAccess } from '@/composables/useCreationAccess'
 import { useUnsavedChanges } from '@/composables/useUnsavedChanges'
 import { ref, computed, onMounted, watch } from 'vue'
+import PageSkeleton from '@/components/skeletons/PageSkeleton.vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 

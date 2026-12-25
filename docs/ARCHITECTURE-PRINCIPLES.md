@@ -112,6 +112,9 @@ These are the rules the lensisku backend follows, why, and where they are (or ar
   Wiki canonical URLs include the locale. Discussion links retain numeric subject IDs, excluding
   navigation state and fragments. The mobile header and menu share a 3rem height offset below
   1024px. Reserve space for counts and delayed content so the footer stays clear during loading.
+- Render the first three dictionary card bodies and notes at mount. Later cards wait for
+  viewport proximity. If a render finishes after the target node changes, discard its result.
+  The route host contains child margins so a full-width header cannot move the loading frame.
 - Header navigation uses disclosure buttons with native Tab order. Escape returns focus to
   the toggle, and leaving a disclosure closes it. The mobile course drawer is a modal dialog,
   so focus stays inside until it closes. Study shortcuts defer to navigation controls.

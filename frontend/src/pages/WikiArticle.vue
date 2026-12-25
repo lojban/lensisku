@@ -1,11 +1,14 @@
 <template>
-  <div class="wiki-article">
-    <div class="wiki-article-toolbar">
+  <div class="wiki-article" :class="{ 'min-h-screen': loading }">
+    <div class="wiki-article-toolbar max-md:!gap-1">
       <Button variant="back" type="button" @click="router.back()">
         <ArrowLeft class="h-5 w-5" />
       </Button>
       <SourceTypeBadge type="wiki" />
-      <div v-if="article?.is_native || article?.definition_id" class="wiki-article-actions ml-auto">
+      <div
+        v-if="article?.is_native || article?.definition_id"
+        class="wiki-article-actions ml-auto max-md:!gap-1 max-md:[&>button]:!px-2"
+      >
         <Button
           v-if="article.is_native && article.can_edit"
           variant="edit"
@@ -80,7 +83,7 @@
 
       <div v-else-if="article" class="wiki-article-card">
         <header class="wiki-article-header">
-          <h1 class="wiki-article-title">
+          <h1 class="wiki-article-title [overflow-wrap:anywhere]">
             {{ article.title }}
           </h1>
           <p v-if="article.last_edited" class="wiki-article-meta">
