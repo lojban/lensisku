@@ -1,7 +1,13 @@
 <template>
   <div class="wiki-article" :class="{ 'min-h-screen': loading }">
     <div class="wiki-article-toolbar max-md:!gap-1">
-      <Button variant="back" type="button" @click="router.back()">
+      <Button
+        variant="back"
+        class="shrink-0 !px-2"
+        :aria-label="t('wiki.back')"
+        type="button"
+        @click="router.back()"
+      >
         <ArrowLeft class="h-5 w-5" />
       </Button>
       <SourceTypeBadge type="wiki" />
@@ -54,6 +60,7 @@
         <SubscriptionControls
           v-if="article.is_native && article.valsiid"
           :key="article.valsiid"
+          compact
           :valsi-id="article.valsiid"
           :auth="auth"
         />

@@ -185,7 +185,7 @@
         v-if="busy && !hasLoadedOnce"
         aria-hidden="true"
         variant="inline"
-        class="min-h-48"
+        class="min-h-[65svh]"
       />
       <ol
         v-else-if="rows.length"
@@ -195,7 +195,7 @@
         :inert="busy"
       >
         <li
-          v-for="row in rows"
+          v-for="(row, index) in rows"
           :key="row.kind + ':' + row.id"
           class="activity-row group relative flex items-center gap-3 px-3 py-3 hover:bg-blue-50 sm:px-4"
         >
@@ -233,10 +233,16 @@
               v-if="row.excerpt"
               class="activity-preview mt-1 max-h-32 overflow-hidden break-words text-sm text-slate-700 focus-within:max-h-none"
             >
-              <WikiContent v-if="row.source === 'wiki'" :content="row.excerpt" preview />
+              <WikiContent
+                v-if="row.source === 'wiki'"
+                :content="row.excerpt"
+                :eager="index < 5"
+                preview
+              />
               <MailContent v-else-if="row.source === 'mail'" preview :content="row.excerpt" />
               <DefinitionContent
                 v-else-if="row.source === 'definitions'"
+                :eager="index < 5"
                 :content="row.excerpt"
                 :source-tag="row.tag ?? ''"
               />

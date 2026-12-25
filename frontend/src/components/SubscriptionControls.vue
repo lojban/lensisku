@@ -12,11 +12,11 @@
     <span class="inline-block align-middle">
       <BellRing v-if="isSubscribed" class="h-4 w-4" /> <BellOff v-else class="h-4 w-4" />
     </span>
-    {{
+    <span :class="{ 'sr-only md:not-sr-only': compact }">{{
       isSubscribed
         ? t('components.subscriptionControls.gettingAlerts')
         : t('components.subscriptionControls.notGettingAlerts')
-    }}
+    }}</span>
   </Button>
 </template>
 
@@ -31,6 +31,7 @@ import { getSubscriptionState, subscribeToValsi, unsubscribeFromValsi } from '@/
 const { t } = useI18n()
 
 const props = defineProps({
+  compact: Boolean,
   valsiId: {
     type: Number,
     required: true,

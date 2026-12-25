@@ -2,6 +2,7 @@
   <div class="wiki-article-body" @click="onBodyClick">
     <LazyMathJax
       :content="renderedMarkdown"
+      :eager="eager"
       :enable-markdown="true"
       :enable-math="false"
       :allow-raw-html="true"
@@ -17,7 +18,7 @@ import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import LazyMathJax from '@/components/LazyMathJax.vue'
 
-const props = defineProps<{ content: string; preview?: boolean }>()
+const props = defineProps<{ content: string; preview?: boolean; eager?: boolean }>()
 const emit = defineEmits<{ rendered: [] }>()
 const router = useRouter()
 
