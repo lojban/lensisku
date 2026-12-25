@@ -613,12 +613,12 @@ export default {
         },
         /** Frosted white auth card: login, signup. */
         '.auth-form-card': {
-          '@apply card-elevated flex w-full max-w-md flex-shrink-0 flex-col items-center rounded-2xl border border-gray-200/90 bg-white/95 p-8 ring-1 ring-gray-900/5 backdrop-blur-sm':
+          '@apply card-elevated flex w-full max-w-md flex-shrink-0 flex-col items-center rounded-2xl border border-gray-200/90 bg-white/95 px-4 py-5 sm:p-8 ring-1 ring-gray-900/5 backdrop-blur-sm':
             {},
         },
         /** Centered column for login / signup (frosted card). */
         '.auth-page-shell': {
-          '@apply flex min-h-full w-full flex-col items-center justify-center px-4 py-10 sm:px-6 sm:py-12':
+          '@apply flex min-h-full w-full flex-col items-center justify-center px-3 py-4 sm:px-6 sm:py-12':
             {},
         },
         /** Centered column for glass auth flows (reset, change password). */

@@ -5,7 +5,7 @@
         <StudyStreak class="card-base card-compact" />
 
         <PageHeader
-          title-as="h2"
+          title-as="h1"
           title-tone="secondary"
           stack-gap="comfortable"
           margin="none"
@@ -78,12 +78,12 @@
             </div>
           </div>
 
-          <div class="flex flex-row items-center gap-2 sm:block">
+          <div class="flex flex-col items-center gap-1.5">
             <span id="collection-list-sort-legend" class="sr-only">{{
               t('sort.sortByLabel')
             }}</span>
             <div
-              class="btn-group-forced flex flex-nowrap justify-center min-w-0"
+              class="btn-group-forced flex flex-nowrap justify-center max-w-full"
               role="group"
               aria-labelledby="collection-list-sort-legend"
               aria-describedby="collection-list-sort-current"
@@ -93,7 +93,7 @@
                 :key="opt.value"
                 variant="empty"
                 type="button"
-                class="ui-btn--group-item relative flex h-6 shrink-0 items-center justify-center gap-1.5 px-2 sm:px-4 !cursor-pointer"
+                class="ui-btn--group-item relative flex h-6 shrink-0 items-center justify-center gap-1.5 !px-2 lg:!px-3 !cursor-pointer"
                 :class="[sortBy === opt.value ? opt.aquaClass : 'ui-btn--empty']"
                 :title="opt.label"
                 :aria-label="opt.label"
@@ -109,12 +109,12 @@
                       : 'opacity-55'
                   "
                   aria-hidden="true"
-                /><span class="hidden sm:inline">{{ opt.label }}</span>
+                /><span class="hidden lg:inline">{{ opt.label }}</span>
               </Button>
             </div>
             <span
               id="collection-list-sort-current"
-              class="min-w-0 shrink-0 text-sm text-gray-700 sm:hidden"
+              class="min-w-0 shrink-0 text-xs text-gray-700 lg:hidden"
               aria-live="polite"
               >{{ selectedSortLabel }}</span
             >

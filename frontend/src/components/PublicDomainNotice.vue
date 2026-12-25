@@ -10,7 +10,12 @@ const visible = computed(() => !route.meta.hideFooter)
 </script>
 
 <template>
-  <aside v-if="visible" class="public-domain-notice" role="note">
+  <aside
+    v-if="visible"
+    class="public-domain-notice"
+    :class="{ '!pr-20': !route.meta.hideFab }"
+    role="note"
+  >
     <p class="public-domain-notice__text">
       {{ $t('footer.publicDomainNotice') }}
     </p>

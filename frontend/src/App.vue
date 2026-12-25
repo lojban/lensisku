@@ -29,15 +29,15 @@
     <header v-if="!route.meta.hideTopBar" class="app-header-bar">
       <div class="app-header-inner">
         <!-- Main header content -->
-        <div class="flex items-center justify-between h-14 sm:h-12">
+        <div class="flex items-center justify-between h-12">
           <!-- Logo + Toggle Menu Button -->
           <div class="flex items-center">
-            <div ref="mobileNavRef" class="sm:hidden">
+            <div ref="mobileNavRef" class="lg:hidden">
               <button
                 type="button"
                 aria-controls="mobile-navigation"
                 :aria-expanded="isMenuOpen"
-                class="z-20 cursor-pointer rounded-md p-3 text-gray-600 transition-colors duration-200 hover:bg-gray-100 sm:hidden"
+                class="z-20 cursor-pointer rounded-md p-3 text-gray-600 transition-colors duration-200 hover:bg-gray-100 lg:hidden"
                 :aria-label="$t('toggleMenu')"
                 @click.stop="isMenuOpen = !isMenuOpen"
               >
@@ -56,7 +56,7 @@
               :title="$t('quickSearch.title')"
               :aria-label="[$t('logoText'), $t('quickSearch.title')].join(' — ')"
               :aria-keyshortcuts="shortcut || undefined"
-              class="input-field flex items-center gap-2 !h-10 !py-1 no-underline cursor-pointer select-none"
+              class="input-field flex items-center gap-2 max-[439px]:!px-2 !h-10 !py-1 no-underline cursor-pointer select-none"
               @click="handleLogoClick"
             >
               <div class="flex h-8 w-8 shrink-0 items-center justify-center -skew-x-12">
@@ -70,7 +70,9 @@
                 ></div>
                 <!-- eslint-enable vue/no-v-html -->
               </div>
-              <span class="select-none font-medium italic leading-none">{{ $t('logoText') }}</span>
+              <span class="hidden min-[440px]:inline select-none font-medium italic leading-none">{{
+                $t('logoText')
+              }}</span>
               <kbd
                 v-if="searchHint"
                 class="hidden rounded border bg-white px-1 text-xs text-slate-600 lg:inline"
@@ -79,7 +81,7 @@
             </a>
           </div>
           <!-- Desktop Navigation - Hidden on mobile -->
-          <nav class="hidden sm:ml-4 sm:flex items-center space-x-0 md:space-x-1 lg:space-x-2">
+          <nav class="hidden lg:ml-4 lg:flex items-center space-x-0 md:space-x-1 lg:space-x-2">
             <NavLink to="/lingo/courses" class="navbar-item">
               <GraduationCap class="h-5 w-5" /> {{ $t('nav.learn') }}
             </NavLink>
@@ -177,45 +179,49 @@
             </div>
           </nav>
           <!-- Auth Buttons - Optimized for mobile -->
-          <div class="flex items-center space-x-1 sm:space-x-2">
+          <div class="flex items-center space-x-1 lg:space-x-2">
             <template v-if="!auth.state.isLoading">
               <template v-if="auth.state.isLoggedIn">
                 <NavLink
                   :to="{ path: '/activity', query: { feed: 'news' } }"
-                  class="navbar-item sm:hidden"
+                  class="navbar-item lg:hidden"
                   :aria-label="$t('recentChanges.news')"
                 >
                   <Bell class="h-5 w-5" />
                 </NavLink>
                 <NavLink
                   to="/library"
-                  class="navbar-item sm:hidden"
+                  class="navbar-item lg:hidden"
                   :aria-label="$t('nav.library')"
                 >
                   <StarsIcon class="h-5 w-5" />
                 </NavLink>
                 <NavLink to="/mi" class="navbar-item" :aria-label="$t('mePage.profile')">
                   <BookmarkCheck class="h-5 w-5" />
-                  <span class="hidden sm:inline">{{ $t('mePage.profile') }}</span>
+                  <span class="hidden lg:inline">{{ $t('mePage.profile') }}</span>
                 </NavLink>
-                <Button variant="topbar" class="hidden sm:flex" @click="handleLogout">
+                <Button variant="topbar" class="hidden lg:flex" @click="handleLogout">
                   <LogOut class="h-5 w-5" />
                   <span class="hidden md:inline">{{ $t('nav.logout') }}</span>
                 </Button>
               </template>
               <template v-else>
                 <!-- Mobile guests: labelled Learn entry instead of the news bell. -->
-                <NavLink to="/lingo/courses" class="navbar-item sm:hidden">
+                <NavLink
+                  to="/lingo/courses"
+                  class="navbar-item lg:hidden"
+                  :aria-label="$t('nav.learn')"
+                >
                   <GraduationCap class="h-5 w-5" />
-                  <span>{{ $t('nav.learn') }}</span>
+                  <span class="hidden min-[380px]:inline">{{ $t('nav.learn') }}</span>
                 </NavLink>
                 <NavLink to="/signup" class="btn-signup" :aria-label="$t('nav.signUp')">
                   <UserPlus class="h-5 w-5" />
-                  <span class="hidden sm:inline">{{ $t('nav.signUp') }}</span>
+                  <span class="hidden lg:inline">{{ $t('nav.signUp') }}</span>
                 </NavLink>
                 <NavLink to="/login" class="btn-login" :aria-label="$t('nav.logIn')">
                   <LogIn class="h-5 w-5" />
-                  <span class="hidden sm:inline">{{ $t('nav.logIn') }}</span>
+                  <span class="hidden lg:inline">{{ $t('nav.logIn') }}</span>
                 </NavLink>
               </template>
             </template>
@@ -408,6 +414,7 @@ import {
   routeDescriptions,
   routeTitleKeys,
   routeTitles,
+  siteOrigin,
 } from './config/routeSeo'
 
 import logoSvgRaw from '../public/assets/icons/favicon.svg?raw'
@@ -435,7 +442,7 @@ const seoDescription = computed(() => {
     ? i18n.t(key)
     : routeDescriptions[name] || i18n.t('seo.defaultDescription')
 })
-const seoUrl = computed(() => `https://lensisku.lojban.org${route.path}`)
+const seoUrl = computed(() => `${siteOrigin}${route.path.replace(/\/$/, '')}`)
 
 // Route defaults also cover pages without their own useSeoHead call. Page-level
 // metadata takes precedence when content is available (for example, a word definition).
@@ -457,19 +464,21 @@ useHead({
   ]),
   link: computed(() => {
     if (seoNoindex.value || !route.name) return []
-    const pathWithoutLocale = route.path.replace(/^\/(en|jbo|ru|ja|zh)(?=\/|$)/, '')
+    const pathWithoutLocale = route.path
+      .replace(/\/$/, '')
+      .replace(/^\/(en|jbo|ru|ja|zh)(?=\/|$)/, '')
     return [
       { rel: 'canonical', href: seoUrl.value, key: 'canonical' },
       ...supportedLocales.map((locale) => ({
         rel: 'alternate',
         hreflang: locale,
-        href: `https://lensisku.lojban.org/${locale}${pathWithoutLocale}`,
+        href: `${siteOrigin}/${locale}${pathWithoutLocale}`,
         key: `alternate-${locale}`,
       })),
       {
         rel: 'alternate',
         hreflang: 'x-default',
-        href: `https://lensisku.lojban.org/en${pathWithoutLocale}`,
+        href: `${siteOrigin}/en${pathWithoutLocale}`,
         key: 'alternate-x-default',
       },
     ]
@@ -796,7 +805,7 @@ function dismissNavigation(event: KeyboardEvent) {
 }
 
 const handleResize = () => {
-  if (window.innerWidth >= 640) isMenuOpen.value = false
+  if (window.innerWidth >= 1024) isMenuOpen.value = false
   else {
     isMoreNavOpen.value = false
     previewingMore.value = false
@@ -1084,8 +1093,7 @@ body:has(.main-content.main-content--no-scroll) {
 }
 
 .main-child-min-height {
-  min-height: calc(100vh - 12rem);
-  min-height: calc(100svh - 12rem);
+  min-height: 100%;
 }
 
 .main-child-full-height {

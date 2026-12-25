@@ -2,6 +2,7 @@ import { computed, toValue } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
 import { useHead } from '@vueuse/head'
 import { useI18n } from 'vue-i18n'
+import { siteOrigin } from '@/config/routeSeo'
 import { supportedLocales } from '@/config/locales'
 
 type MetaTag = {
@@ -55,9 +56,7 @@ export function useSeoHead(config: SeoConfig) {
     }
     const ogImage = config.ogImage ? toValue(config.ogImage) : null
     if (ogImage) {
-      const imageUrl = ogImage.startsWith('http')
-        ? ogImage
-        : `${typeof window !== 'undefined' ? window.location.origin : ''}${ogImage}`
+      const imageUrl = ogImage.startsWith('http') ? ogImage : `${siteOrigin}${ogImage}`
       tags.push({ property: 'og:image', content: imageUrl })
     }
     return tags
@@ -81,9 +80,7 @@ export function useSeoHead(config: SeoConfig) {
     }
     const ogImage = config.ogImage ? toValue(config.ogImage) : null
     if (ogImage) {
-      const imageUrl = ogImage.startsWith('http')
-        ? ogImage
-        : `${typeof window !== 'undefined' ? window.location.origin : ''}${ogImage}`
+      const imageUrl = ogImage.startsWith('http') ? ogImage : `${siteOrigin}${ogImage}`
       tags.push({ name: 'twitter:image', content: imageUrl })
     }
 
@@ -106,19 +103,18 @@ export function useSeoHead(config: SeoConfig) {
     if (canonical) {
       const href = canonical.startsWith('http')
         ? canonical
-        : `${typeof window !== 'undefined' ? window.location.origin : ''}${canonical.startsWith('/') ? '' : '/'}${canonical}`
+        : `${siteOrigin}${canonical.startsWith('/') ? '' : '/'}${canonical}`
       links.push({ rel: 'canonical', href, key: 'canonical' })
     }
 
     // hreflang links for all supported locales
     if (pathWithoutLocale !== null) {
-      const origin = typeof window !== 'undefined' ? window.location.origin : ''
       for (const locale of supportedLocales) {
         links.push({
           rel: 'alternate',
           hreflang: locale,
           key: `alternate-${locale}`,
-          href: `${origin}/${locale}${pathWithoutLocale}`,
+          href: `${siteOrigin}/${locale}${pathWithoutLocale}`,
         })
       }
       // x-default points to English
@@ -126,7 +122,7 @@ export function useSeoHead(config: SeoConfig) {
         rel: 'alternate',
         hreflang: 'x-default',
         key: 'alternate-x-default',
-        href: `${origin}/en${pathWithoutLocale}`,
+        href: `${siteOrigin}/en${pathWithoutLocale}`,
       })
     }
 
@@ -137,9 +133,7 @@ export function useSeoHead(config: SeoConfig) {
     title: resolvedTitle,
     meta: metaTags,
     link: linkTags,
-    htmlAttrs: {
-      lang: i18n.locale.value,
-    },
+    htmlAttrs: computed(() => ({ lang: i18n.locale.value })),
     script: computed(() => {
       const jsonLd = config.jsonLd ? toValue(config.jsonLd) : null
       if (!jsonLd) return []

@@ -1,4 +1,5 @@
 ## Functional requirements
+- [ ] Add isolated fixtures for end-to-end account lifecycle, outbound messages, calls, commerce and write flows. Verify metadata and layout across every locale and authenticated role.
 - [ ] Resolve existing frontend knip findings (unused exports/types and duplicate Lingo character export).
 - [ ] Fix existing frontend lint errors: unused `t` in `AssistantDefinitionCard.vue` and `let queued` in `useCollectionMembershipCache.ts`.
 - [ ] Resolve existing Cargo unused-dependency warnings for `criterion`, `num-bigint-dig` and `tectonic`.

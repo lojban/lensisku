@@ -3,15 +3,15 @@
     <!-- Header with stats -->
     <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
       <div>
-        <h2 v-if="!embedded" class="text-2xl font-bold text-gray-800">
+        <h1 v-if="!embedded" class="text-2xl font-bold text-gray-800">
           {{ t('languageList.title') }}
-        </h2>
+        </h1>
         <p class="text-gray-600" :class="embedded ? '' : 'mt-2'">
           {{ t('languageList.description') }}
         </p>
       </div>
 
-      <div class="flex flex-wrap items-center gap-2 shrink-0">
+      <div class="flex min-h-8 flex-wrap items-center gap-2 shrink-0">
         <Button v-if="canManage" variant="create" type="button" @click="openCreate">
           {{ t('languageList.addLanguage') }}
         </Button>
@@ -104,7 +104,7 @@
     </Teleport>
 
     <!-- Loading State -->
-    <div v-if="isLoading" class="flex flex-col items-center justify-center py-8">
+    <div v-if="isLoading" class="flex min-h-screen flex-col items-center py-8">
       <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600" />
       <p class="mt-2 text-gray-600">{{ t('languageList.loading') }}</p>
     </div>

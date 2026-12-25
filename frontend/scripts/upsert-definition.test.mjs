@@ -19,6 +19,7 @@ function form(analyzeWord) {
   const errors = []
   const context = {
     analyzeWord,
+    sourceLangId: { value: 1 },
     word: { value: 'zazko' },
     analysisError: { value: 'previous error' },
     wordType: { value: 'gismu' },
