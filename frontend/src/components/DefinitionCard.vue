@@ -334,6 +334,7 @@
 
       <div class="text-sm text-gray-700 mt-2">
         <DefinitionContent
+          :eager="eagerContent"
           :source-tag="sourceTag"
           :source-lang-id="definition.source_langid"
           :content="
@@ -349,6 +350,7 @@
         >
           <h4 class="italic text-gray-600">{{ t('components.definitionCard.notesLabel') }}</h4>
           <DefinitionContent
+            :eager="eagerContent"
             :source-tag="sourceTag"
             :source-lang-id="definition.source_langid"
             :content="definition.notes"
@@ -825,6 +827,7 @@ const props = defineProps({
     type: Array as PropType<CachedCollection[]>,
     default: () => [],
   },
+  eagerContent: Boolean,
   showDefinitionNumber: {
     type: Boolean,
   },

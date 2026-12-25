@@ -75,7 +75,7 @@
               }}</span>
               <kbd
                 v-if="searchHint"
-                class="hidden rounded border bg-white px-1 text-xs text-slate-600 lg:inline"
+                class="hidden rounded border bg-white px-1 text-xs text-slate-600 xl:inline"
                 >{{ searchHint }}</kbd
               >
             </a>
@@ -109,7 +109,7 @@
                 :aria-label="$t('nav.more')"
                 @click.stop="toggleMore"
               >
-                <span class="hidden lg:inline"> {{ $t('nav.more') }} </span>
+                <span class="hidden xl:inline"> {{ $t('nav.more') }} </span>
                 <ChevronDown class="h-5 w-5" :stroke-width="2.5" :absolute-stroke-width="true" />
               </Button>
               <div
@@ -198,11 +198,16 @@
                 </NavLink>
                 <NavLink to="/mi" class="navbar-item" :aria-label="$t('mePage.profile')">
                   <BookmarkCheck class="h-5 w-5" />
-                  <span class="hidden lg:inline">{{ $t('mePage.profile') }}</span>
+                  <span class="hidden xl:inline">{{ $t('mePage.profile') }}</span>
                 </NavLink>
-                <Button variant="topbar" class="hidden lg:flex" @click="handleLogout">
+                <Button
+                  variant="topbar"
+                  class="hidden lg:flex"
+                  :aria-label="$t('nav.logout')"
+                  @click="handleLogout"
+                >
                   <LogOut class="h-5 w-5" />
-                  <span class="hidden md:inline">{{ $t('nav.logout') }}</span>
+                  <span class="hidden xl:inline">{{ $t('nav.logout') }}</span>
                 </Button>
               </template>
               <template v-else>
@@ -314,7 +319,7 @@
           </Teleport>
           <LoadingSpinner v-if="auth.state.isLoading" variant="page" />
           <div
-            class="relative min-h-0 min-w-0"
+            class="relative min-h-0 min-w-0 flow-root"
             :class="route.meta.fullHeight ? 'full-height-route-host h-full' : ''"
           >
             <router-view v-if="!auth.state.isLoading" v-slot="{ Component, route: childRoute }">

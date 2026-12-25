@@ -4,6 +4,7 @@
     :source-tag="sourceTag"
     :source-lang-id="sourceLangId"
     :content="content"
+    :eager="eager"
     enable-markdown
   />
 </template>
@@ -11,7 +12,7 @@
 <script setup lang="ts">
 import LazyMathJax from './LazyMathJax.vue'
 
-defineProps<{ content: string; sourceTag?: string; sourceLangId?: number }>()
+defineProps<{ eager?: boolean; content: string; sourceTag?: string; sourceLangId?: number }>()
 </script>
 
 <style scoped>

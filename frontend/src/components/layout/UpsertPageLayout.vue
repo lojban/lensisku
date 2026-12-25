@@ -41,12 +41,12 @@ defineExpose({ scrollToTop })
       class="shrink-0 rounded-none border-b border-gray-200 bg-white px-3 py-2.5 sm:px-4 sm:py-3"
     >
       <div class="flex w-full min-w-0 flex-nowrap items-center justify-between gap-3">
-        <h2
+        <h1
           v-if="title"
           class="my-0 min-w-0 flex-1 truncate text-xl font-bold text-gray-800 select-none sm:text-2xl"
         >
           {{ title }}
-        </h2>
+        </h1>
         <div
           v-if="$slots.trailing"
           class="ml-auto flex shrink-0 flex-nowrap items-center justify-end gap-2"

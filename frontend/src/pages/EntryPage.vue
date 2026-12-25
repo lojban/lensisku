@@ -114,10 +114,10 @@
       </div>
       <!-- Definitions Section -->
       <div class="space-y-4">
-        <h3 class="text-xl font-semibold text-gray-700 flex items-center gap-2">
+        <h2 class="text-xl font-semibold text-gray-700 flex items-center gap-2">
           <span>{{ t('entryPage.definitions') }}</span>
           <span class="text-sm font-normal text-gray-500">({{ definitions.length }})</span>
-        </h3>
+        </h2>
 
         <div v-if="auth.state.isLoggedIn" class="flex flex-wrap gap-3">
           <IconButton
@@ -134,8 +134,9 @@
 
         <div class="space-y-4">
           <DefinitionCard
-            v-for="def in definitions"
+            v-for="(def, index) in definitions"
             :key="def.definitionid"
+            :eager-content="index < 3"
             :definition="def"
             :languages="languages"
             :disable-discussion-button="true"
@@ -236,7 +237,7 @@
         </div>
       </div>
     </article>
-    <PageSkeleton v-else-if="isLoading" layout="entry" :rows="2" />
+    <PageSkeleton v-else-if="isLoading" layout="entry" class="min-h-screen" :rows="2" />
   </div>
 </template>
 
