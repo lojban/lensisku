@@ -186,13 +186,9 @@ Use `variant` for the action and `size` for its place in the layout. The shared 
 | `md` (default) | 24 px                           | Compact toolbar controls, filters and list actions                  |
 | `lg`           | 40 px                           | The main submit action beside a 40 px field or at the end of a form |
 
-For a listing search, pair the input with a visible **Search** label on a large read button. Keep the field and button together as the row narrows. Let secondary controls such as Dates and Reset wrap below them. Keep the submit button immediately after the input in the tab order so both Enter in the field and keyboard activation of the button submit the same form.
+For Activity and News, use compact toolbar controls. Pair a 24 px `<Input size="sm">` with a default-size `Button` using `variant="read"`. Put the submit button immediately after the field and keep them on one line. On narrow screens retain the search icon and localized accessible name. Use `ToolbarSelectDropdown` and `ToolbarSelectDropdownItem` for source and sort choices.
 
-```vue
-<Button type="submit" variant="read" size="lg">
-  {{ t('activityFeed.search') }}
-</Button>
-```
+Use `PaginationComponent compact` when the result range already appears above the list. Dock it in the feed footer. Keep the four arrow buttons and editable page number on one line at 320 px. Give each arrow a localized accessible name. Enter in the page field jumps directly to that page.
 
 ### 6.4 When Aqua vs Flat “wins”
 

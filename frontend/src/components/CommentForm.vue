@@ -19,7 +19,12 @@
               v-model="form.subject"
               type="text"
               :placeholder="t('components.commentForm.subjectPlaceholder')"
-              class="input-field w-full text-lg bg-transparent placeholder-gray-500 focus:outline-none"
+              :size="compact ? 'sm' : 'md'"
+              :input-class="
+                compact
+                  ? ''
+                  : 'input-field w-full text-lg bg-transparent placeholder-gray-500 focus:outline-none'
+              "
             />
             <Button
               v-if="isReply"
@@ -231,6 +236,7 @@ const props = defineProps({
   formId: { type: String, default: undefined },
   autofocus: { type: Boolean, default: false },
   hideSubmit: { type: Boolean, default: false },
+  compact: Boolean,
   optionalTitle: { type: Boolean, default: false },
   requireBody: { type: Boolean, default: false },
   submitLabel: { type: String, default: '' },

@@ -51,7 +51,7 @@ const props = defineProps({
   autocomplete: { type: String, default: undefined },
   name: { type: String, default: undefined },
   id: { type: String, default: undefined },
-  size: { type: String, default: 'md', validator: (v: string) => ['md', 'lg'].includes(v) },
+  size: { type: String, default: 'md', validator: (v: string) => ['sm', 'md', 'lg'].includes(v) },
   inputClass: { type: [String, Array, Object], default: '' },
   modelModifiers: { type: Object as () => Modifiers, default: () => ({}) },
   clear: { type: Boolean, default: false },
@@ -69,7 +69,13 @@ const resolvedId = computed(() => props.id ?? generatedId)
 
 const hostClass = computed(() => {
   const extra = Array.isArray(props.inputClass) ? props.inputClass.join(' ') : props.inputClass
-  return ['w-full', props.searchIcon ? 'pl-10' : '', showClear.value ? 'pr-10' : '', extra]
+  return [
+    'w-full',
+    props.size === 'sm' ? 'input-field !h-6 !py-0' : '',
+    props.searchIcon ? 'pl-10' : '',
+    showClear.value ? 'pr-10' : '',
+    extra,
+  ]
     .filter(Boolean)
     .join(' ')
 })

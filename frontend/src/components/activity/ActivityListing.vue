@@ -1,105 +1,145 @@
 <template>
   <div ref="top" class="space-y-4">
     <form
-      class="toolbar-panel space-y-3"
+      class="toolbar-panel space-y-2"
       role="search"
       :aria-label="t('activityFeed.filter')"
       @submit.prevent="apply()"
     >
-      <div class="flex flex-wrap items-end gap-3">
-        <label class="min-w-0 flex-1 basis-[40%] text-sm font-medium text-slate-700 sm:basis-0">
-          {{ t('activityFeed.sources') }}
-          <select class="input-field control" :value="source" @change="changeSource">
-            <option v-for="(label, key) in sources" :key="key" :value="key">{{ t(label) }}</option>
-          </select>
-        </label>
-        <label class="min-w-0 flex-1 basis-[40%] text-sm font-medium text-slate-700 sm:basis-0">
-          {{ t('sort.sortByLabel') }}
-          <select class="input-field control" :value="sort" @change="changeSort">
-            <option v-for="key in sorts" :key="key" :value="key">{{ t(`listing.${key}`) }}</option>
-          </select>
-        </label>
+      <div class="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-center gap-2 sm:flex">
+        <ToolbarSelectDropdown
+          trigger-class="!w-full max-sm:!gap-1 max-sm:!px-2 max-sm:!text-xs"
+          :aria-label="[t('activityFeed.sources'), t(sources[source])].join(', ')"
+        >
+          <template #icon>
+            <span class="hidden min-[380px]:inline-flex"
+              ><DefinitionsIcon v-if="source === 'definitions'" class="h-4 w-4" />
+              <WaveSourceIcon v-else :source="source"
+            /></span>
+          </template>
+          <template #label>{{ t(sources[source]) }}</template>
+          <ToolbarSelectDropdownItem
+            v-for="(label, key) in sources"
+            :key="key"
+            :aria-pressed="source === key"
+            :class="{ 'bg-gray-100': source === key }"
+            @click="changeSource(key)"
+          >
+            <DefinitionsIcon v-if="key === 'definitions'" class="h-4 w-4" aria-hidden="true" />
+            <WaveSourceIcon v-else :source="key" />
+            {{ t(label) }}
+            <Check v-if="source === key" class="ml-auto h-4 w-4" aria-hidden="true" />
+          </ToolbarSelectDropdownItem>
+        </ToolbarSelectDropdown>
+        <ToolbarSelectDropdown
+          trigger-class="!w-full max-sm:!gap-1 max-sm:!px-2 max-sm:!text-xs"
+          :aria-label="[t('sort.sortByLabel'), t(`listing.${sort}`)].join(', ')"
+        >
+          <template #label>{{ t(`listing.${sort}`) }}</template>
+          <ToolbarSelectDropdownItem
+            v-for="key in sorts"
+            :key="key"
+            :aria-pressed="sort === key"
+            :class="{ 'bg-gray-100': sort === key }"
+            @click="changeSort(key)"
+          >
+            {{ t(`listing.${key}`) }}
+            <Check v-if="sort === key" class="ml-auto h-4 w-4" aria-hidden="true" />
+          </ToolbarSelectDropdownItem>
+        </ToolbarSelectDropdown>
+        <Button
+          variant="toolbar"
+          class="col-start-3 !px-2 sm:!px-3"
+          :aria-label="t('listing.dates')"
+          aria-controls="listing-dates"
+          :aria-expanded="datesOpen"
+          @click="datesOpen = !datesOpen"
+        >
+          <CalendarDays class="h-4 w-4" aria-hidden="true" />
+          <span class="hidden sm:inline">{{ t('listing.dates') }}</span>
+          <ChevronDown
+            class="hidden h-4 w-4 sm:inline"
+            :class="{ 'rotate-180': datesOpen }"
+            aria-hidden="true"
+          />
+        </Button>
         <div
           v-if="source === 'mail'"
-          class="btn-group-forced flex w-full sm:w-auto"
+          class="btn-group-forced col-span-full flex sm:ml-auto"
           role="group"
           :aria-label="t('searchForm.modes.messages')"
         >
-          <button
+          <Button
             v-for="view in ['messages', 'threads']"
             :key="view"
-            type="button"
-            class="ui-btn--toolbar ui-btn--group-item flex-1"
+            variant="toolbar"
+            class="ui-btn--group-item flex-1"
             :aria-pressed="threads === (view === 'threads')"
             @click="apply({ group_by_thread: view === 'threads' ? 'true' : undefined })"
           >
             <Check v-if="threads === (view === 'threads')" class="h-4 w-4" aria-hidden="true" />{{
               t(`listing.${view}`)
             }}
-          </button>
-        </div>
-      </div>
-      <div class="flex flex-wrap items-center gap-2">
-        <div class="flex min-w-0 flex-1 basis-[17rem] items-center gap-2">
-          <label class="relative min-w-0 flex-1">
-            <Search class="absolute left-3 top-3 h-4 w-4 text-slate-500" aria-hidden="true" />
-            <input
-              v-model="draft"
-              type="search"
-              maxlength="256"
-              class="input-field control !mt-0 !pl-9"
-              :aria-label="t('listing.search')"
-              :placeholder="t('listing.search')"
-              @search="clearSearch"
-            />
-          </label>
-          <Button type="submit" variant="read" size="lg">
-            {{ t('activityFeed.search') }}
           </Button>
         </div>
-        <button
-          type="button"
-          class="ui-btn--toolbar"
-          aria-controls="listing-dates"
-          :aria-expanded="datesOpen"
-          @click="datesOpen = !datesOpen"
-        >
-          <CalendarDays class="h-4 w-4" aria-hidden="true" />{{ t('listing.dates') }}
-          <ChevronDown class="h-4 w-4" :class="{ 'rotate-180': datesOpen }" aria-hidden="true" />
-        </button>
-        <button
+      </div>
+      <div class="flex items-center gap-2">
+        <div class="min-w-0 flex-1">
+          <Input
+            id="activity-search"
+            v-model="draft"
+            type="search"
+            maxlength="256"
+            size="sm"
+            :aria-label="t('listing.search')"
+            :placeholder="t('listing.search')"
+            @search="clearSearch"
+          />
+        </div>
+        <Button type="submit" variant="read" :aria-label="t('activityFeed.search')">
+          <Search class="h-4 w-4" aria-hidden="true" />
+          <span class="hidden sm:inline">{{ t('activityFeed.search') }}</span>
+        </Button>
+        <Button
           v-if="term || from || until || draft"
-          type="button"
-          class="ui-btn--toolbar"
+          variant="toolbar"
+          :aria-label="t('filters.resetAllFilters')"
           @click="reset"
         >
-          {{ t('filters.resetAllFilters') }}
-        </button>
+          <RotateCcw class="h-4 w-4" aria-hidden="true" />
+          <span class="hidden sm:inline">{{ t('filters.resetAllFilters') }}</span>
+        </Button>
       </div>
       <div
         v-show="datesOpen"
         id="listing-dates"
-        class="grid grid-cols-2 gap-3 text-sm text-slate-700"
+        class="grid grid-cols-2 gap-2 text-sm text-slate-700"
       >
-        <label
-          >{{ t('listing.from')
-          }}<input
+        <label class="min-w-0"
+          >{{ t('listing.from') }}
+          <Input
+            id="activity-from"
             v-model="start"
             type="date"
-            class="input-field control"
+            size="sm"
+            input-class="!px-2 min-w-0"
             :max="end || '9999-12-31'"
             @change="apply()"
-        /></label>
-        <label
-          >{{ t('listing.until')
-          }}<input
+          />
+        </label>
+        <label class="min-w-0"
+          >{{ t('listing.until') }}
+          <Input
+            id="activity-until"
             v-model="end"
             type="date"
-            class="input-field control"
-            :min="start"
+            size="sm"
+            input-class="!px-2 min-w-0"
+            :min="start || '0001-01-01'"
             max="9999-12-31"
             @change="apply()"
-        /></label>
+          />
+        </label>
       </div>
       <p v-if="threads" class="text-sm text-slate-600">{{ t('listing.threadHint') }}</p>
     </form>
@@ -111,37 +151,29 @@
     </div>
     <template v-else>
       <div
-        class="flex flex-wrap items-center gap-2 rounded-lg bg-white px-3 py-1 text-sm font-medium text-slate-700"
+        class="flex items-center gap-2 rounded-lg bg-white px-3 py-1 text-xs font-medium text-slate-700 sm:text-sm"
       >
-        <span ref="summary" role="status" class="mr-auto py-2" tabindex="-1">{{
-          busy
-            ? t('activityFeed.loading')
-            : t('listing.range', {
-                first: rows.length ? (page - 1) * size + 1 : 0,
-                last: rows.length ? (page - 1) * size + rows.length : 0,
-                total,
-              })
-        }}</span>
+        <span
+          ref="summary"
+          role="status"
+          class="mr-auto whitespace-nowrap py-2 tabular-nums"
+          tabindex="-1"
+          >{{
+            busy
+              ? t('activityFeed.loading')
+              : t('listing.range', {
+                  first: rows.length ? (page - 1) * size + 1 : 0,
+                  last: rows.length ? (page - 1) * size + rows.length : 0,
+                  total,
+                })
+          }}</span
+        >
         <RouterLink
           v-if="source === 'all' || source === 'comments'"
-          class="text-blue-700 hover:underline"
+          class="truncate text-blue-700 hover:underline"
           :to="localePath('/comments/new-thread')"
           >{{ t('creation.startDiscussion') }}</RouterLink
         >
-        <nav v-if="pages > 1" :aria-label="t('activityFeed.title')" class="flex gap-1">
-          <RouterLink
-            v-if="page > 1"
-            :to="pageLink(page - 1)"
-            :aria-label="t('pagination.previous')"
-            ><ChevronLeft class="h-5 w-5"
-          /></RouterLink>
-          <RouterLink
-            v-if="page < pages"
-            :to="pageLink(page + 1)"
-            :aria-label="t('pagination.next')"
-            ><ChevronRight class="h-5 w-5"
-          /></RouterLink>
-        </nav>
       </div>
       <ol
         v-if="rows.length"
@@ -187,41 +219,17 @@
       <p v-else-if="!busy" class="rounded-xl border bg-white p-8 text-center text-slate-600">
         {{ t('activityFeed.empty') }}
       </p>
-      <nav
-        v-if="pages > 1 || page > 1"
-        :aria-label="t('listing.pages')"
-        class="flex flex-wrap items-center justify-center gap-2 rounded-xl border bg-white p-3 text-sm"
-      >
-        <RouterLink v-if="page > 1" :to="pageLink(1)" :aria-label="t('listing.first')"
-          ><ChevronsLeft class="h-5 w-5"
-        /></RouterLink>
-        <RouterLink v-if="page > 1" :to="pageLink(page - 1)">{{
-          t('pagination.previous')
-        }}</RouterLink>
-        <form class="flex items-center gap-2" @submit.prevent="jump">
-          <input
-            :key="page"
-            type="number"
-            required
-            min="1"
-            :max="pages"
-            name="page"
-            :value="page"
-            :aria-label="t('listing.pages')"
-            class="input-field w-20 text-center"
-          />
-          <span>/ {{ pages }}</span>
-          <button type="submit" class="ui-btn--read">
-            {{ t('listing.go') }}
-          </button>
-        </form>
-        <RouterLink v-if="page < pages" :to="pageLink(page + 1)">{{
-          t('pagination.next')
-        }}</RouterLink>
-        <RouterLink v-if="page < pages" :to="pageLink(pages)" :aria-label="t('listing.last')"
-          ><ChevronsRight class="h-5 w-5"
-        /></RouterLink>
-      </nav>
+      <PaginationComponent
+        v-if="pages > 1"
+        compact
+        :current-page="page"
+        :total-pages="pages"
+        :total="total"
+        :per-page="size"
+        @prev="goToPage(page - 1)"
+        @next="goToPage(page + 1)"
+        @jump="goToPage"
+      />
     </template>
   </div>
 </template>
@@ -230,17 +238,15 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
+import { CalendarDays, ChevronDown, ChevronRight, Check, RotateCcw, Search } from '@lucide/vue'
+import PaginationComponent from '@/components/PaginationComponent.vue'
 import {
-  CalendarDays,
-  ChevronDown,
-  ChevronRight,
-  Check,
-  ChevronLeft,
-  ChevronsLeft,
-  ChevronsRight,
-  Search,
-} from '@lucide/vue'
-import { Button, DefinitionsIcon } from '@packages/ui'
+  Button,
+  DefinitionsIcon,
+  Input,
+  ToolbarSelectDropdown,
+  ToolbarSelectDropdownItem,
+} from '@packages/ui'
 import WaveSourceIcon from '@/components/icons/WaveSourceIcon.vue'
 import { listActivity } from '@/api'
 import { useAuth } from '@/composables/useAuth'
@@ -342,12 +348,10 @@ function apply(patch: Record<string, string | undefined> = {}) {
     },
   })
 }
-function changeSource(event: Event) {
-  const value = (event.target as HTMLSelectElement).value
+function changeSource(value: string) {
   apply({ wave_source: value === 'all' ? undefined : value, group_by_thread: undefined })
 }
-function changeSort(event: Event) {
-  const value = (event.target as HTMLSelectElement).value
+function changeSort(value: string) {
   apply({ sort_by: value === 'newest' ? undefined : value })
 }
 function clearSearch() {
@@ -363,9 +367,8 @@ function reset() {
 function pageLink(n: number) {
   return { query: { ...route.query, page: n > 1 ? String(n) : undefined } }
 }
-function jump(event: Event) {
-  const value = new FormData(event.target as HTMLFormElement).get('page')
-  void router.push(pageLink(Number(value)))
+function goToPage(n: number) {
+  void router.push(pageLink(n))
 }
 function destination(row: Row) {
   const highlight = displayedTerm.value || undefined
@@ -475,13 +478,7 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.control {
-  @apply mt-1 block !h-10 w-full min-w-0 font-normal;
-}
-nav a {
-  @apply inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg px-2 text-blue-700 hover:bg-blue-50;
-}
-:where(a, button, input, select):focus-visible {
+:where(a, button, input):focus-visible {
   @apply outline outline-2 outline-offset-2 outline-blue-700;
 }
 </style>

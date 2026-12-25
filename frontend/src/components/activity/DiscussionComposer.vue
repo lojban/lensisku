@@ -1,13 +1,13 @@
 <template>
-  <section ref="rootEl" class="bg-white border rounded-xl p-3 sm:p-4" @focusout="onFocusOut">
-    <button
-      v-if="!expanded"
-      type="button"
-      class="w-full text-left text-gray-600 rounded-lg bg-gray-50 px-4 py-3 hover:bg-blue-50 focus-visible:outline-blue-600"
-      @click="expand"
-    >
+  <section
+    ref="rootEl"
+    :class="expanded ? 'toolbar-panel' : 'flex justify-end'"
+    @focusout="onFocusOut"
+  >
+    <Button v-if="!expanded" variant="toolbar" type="button" class="max-w-full" @click="expand">
+      <MessageCirclePlus class="h-4 w-4" aria-hidden="true" />
       {{ t('creation.startDiscussion') }}
-    </button>
+    </Button>
     <template v-else>
       <p v-if="!canPost" class="text-sm text-amber-800 mb-3" role="status">
         {{ t('creation.permissionRequired') }}
@@ -17,6 +17,7 @@
         :key="editorKey"
         autofocus
         :initial-values="initialValues"
+        compact
         optional-title
         require-body
         :submit-label="t('creation.postDiscussion')"
@@ -30,6 +31,8 @@
   </section>
 </template>
 <script setup lang="ts">
+import { Button } from '@packages/ui'
+import { MessageCirclePlus } from '@lucide/vue'
 import { invalidateActivityFeed } from '@/composables/useActivityFeed'
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'

@@ -24,6 +24,7 @@
         <ActivityListing v-else />
       </div>
     </FeedPageBody>
+    <div ref="paginationHost" class="contents" />
   </div>
 </template>
 
@@ -37,7 +38,9 @@ import DiscussionComposer from '@/components/activity/DiscussionComposer.vue'
 import NewsActivityFeed from '@/components/activity/NewsActivityFeed.vue'
 import FeedPageBody from '@/components/layout/FeedPageBody.vue'
 import { useSeoHead } from '@/composables/useSeoHead'
+import { useFeedPaginationHost } from '@/composables/useFeedPaginationHost'
 
+const paginationHost = useFeedPaginationHost()
 const route = useRoute()
 const { t } = useI18n()
 useSeoHead({ title: () => t('activityFeed.title') })
