@@ -68,113 +68,11 @@
           >
             {{ t('recentChanges.in', { language: changeLanguage }) }}
           </span>
-          <div
-            v-if="
-              (change.change_type === 'definition' || change.change_type === 'wiki') &&
-              visibleDiffChanges.length
-            "
-            class="mt-3 space-y-3 border-l-4 border-blue-200 pl-4"
-          >
-            <template v-for="diffChange in visibleDiffChanges" :key="diffChange.field">
-              <div v-if="diffFieldHasVisibleContent(diffChange)" class="space-y-1">
-                <div class="text-xs font-medium text-gray-500">
-                  {{ formatFieldName(diffChange.field) }}:
-                </div>
-                <!-- Image diff: show the image safely -->
-                <template v-if="diffChange.field === 'image'">
-                  <div
-                    v-if="diffChange.change_type === 'added' && diffChange.image_url"
-                    class="bg-green-50 p-2 rounded text-sm"
-                  >
-                    <img
-                      :src="diffChange.image_url"
-                      :alt="t('components.recentChangeItem.imageAdded')"
-                      class="max-h-40 max-w-full object-contain rounded"
-                      loading="lazy"
-                    />
-                  </div>
-                  <div
-                    v-else-if="diffChange.change_type === 'removed'"
-                    class="bg-red-50 text-red-700 p-2 rounded text-sm"
-                  >
-                    {{ t('components.recentChangeItem.imageRemoved') }}
-                  </div>
-                </template>
-                <template v-else-if="isPlainTextField(diffChange.field)">
-                  <template v-if="diffChange.change_type === 'modified'">
-                    <div
-                      v-if="hasDiffContent(diffChange.old_value)"
-                      class="bg-red-50 p-2 rounded text-sm mb-1 whitespace-pre-wrap"
-                    >
-                      {{ diffChange.old_value }}
-                    </div>
-
-                    <div
-                      v-if="hasDiffContent(diffChange.new_value)"
-                      class="bg-green-50 p-2 rounded text-sm whitespace-pre-wrap"
-                    >
-                      {{ diffChange.new_value }}
-                    </div>
-                  </template>
-                  <template
-                    v-else-if="hasDiffContent(diffChange.new_value || diffChange.old_value)"
-                  >
-                    <div
-                      :class="{
-                        'bg-green-50 text-green-800': diffChange.change_type === 'added',
-                        'bg-red-50 text-red-800': diffChange.change_type === 'removed',
-                      }"
-                      class="p-2 rounded text-sm whitespace-pre-wrap"
-                    >
-                      {{ diffChange.new_value || diffChange.old_value }}
-                    </div>
-                  </template>
-                </template>
-                <template v-else>
-                  <template v-if="diffChange.change_type === 'modified'">
-                    <div
-                      v-if="hasDiffContent(diffChange.old_value)"
-                      class="bg-red-50 p-2 rounded text-sm mb-1"
-                    >
-                      <LazyMathJax
-                        :source-tag="change.source_language_tag"
-                        :content="diffChange.old_value"
-                        :enable-markdown="true"
-                      />
-                    </div>
-
-                    <div
-                      v-if="hasDiffContent(diffChange.new_value)"
-                      class="bg-green-50 p-2 rounded text-sm"
-                    >
-                      <LazyMathJax
-                        :source-tag="change.source_language_tag"
-                        :content="diffChange.new_value"
-                        :enable-markdown="true"
-                      />
-                    </div>
-                  </template>
-                  <template
-                    v-else-if="hasDiffContent(diffChange.new_value || diffChange.old_value)"
-                  >
-                    <div
-                      :class="{
-                        'bg-green-50 text-green-800': diffChange.change_type === 'added',
-                        'bg-red-50 text-red-800': diffChange.change_type === 'removed',
-                      }"
-                      class="p-2 rounded text-sm"
-                    >
-                      <LazyMathJax
-                        :source-tag="change.source_language_tag"
-                        :content="diffChange.new_value || diffChange.old_value"
-                        :enable-markdown="true"
-                      />
-                    </div>
-                  </template>
-                </template>
-              </div>
-            </template>
-          </div>
+          <DefinitionDiff
+            v-if="change.change_type === 'definition' || change.change_type === 'wiki'"
+            :changes="change.diff?.changes"
+            :source-tag="change.source_language_tag"
+          />
 
           <div
             v-else-if="
@@ -207,6 +105,7 @@ import { entryPath } from '@/utils/entryPath'
 import { useLocalePath } from '@/composables/useLocalePath'
 import CommentItem from '@/components/CommentItem.vue'
 import LazyMathJax from '@/components/LazyMathJax.vue'
+import DefinitionDiff from '@/components/DefinitionDiff.vue'
 import AuthorLink from '@/components/AuthorLink.vue'
 
 const { t, locale } = useI18n()
@@ -317,44 +216,6 @@ const handleReply = (commentId: number) => {
 }
 
 const getChangeTypeLabel = (changeType) => t(`recentChanges.changeTypes.${changeType}`)
-
-const formatFieldName = (field) => {
-  const fallback = field
-    .split('_')
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(' ')
-  return t(`components.recentChangeItem.fields.${field}`, fallback)
-}
-
-const hasDiffContent = (value) => {
-  if (value == null) return false
-  if (typeof value === 'string') return value.trim() !== ''
-  if (Array.isArray(value)) return value.length > 0
-  return true
-}
-
-const diffFieldHasVisibleContent = (diffChange) => {
-  if (!diffChange) return false
-  if (diffChange.field === 'image') {
-    return diffChange.change_type === 'added'
-      ? Boolean(diffChange.image_url)
-      : diffChange.change_type === 'removed'
-  }
-  return hasDiffContent(diffChange.old_value) || hasDiffContent(diffChange.new_value)
-}
-
-const visibleDiffChanges = computed(() => {
-  const changes = props.change?.diff?.changes
-  if (!Array.isArray(changes)) return []
-  return changes.filter(diffFieldHasVisibleContent)
-})
-
-// Fields whose values are plain text — render as text only (no markdown/linkification)
-const isPlainTextField = (field) =>
-  field === 'gloss_keywords' ||
-  field === 'place_keywords' ||
-  field === 'rafsi' ||
-  field === 'language'
 </script>
 
 <style scoped>

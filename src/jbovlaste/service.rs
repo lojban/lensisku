@@ -190,10 +190,9 @@ use crate::language::{
 use crate::middleware::cache::RedisCache;
 use crate::subscriptions::models::SubscriptionTrigger;
 use crate::versions::service::{
-    compute_content_changes, get_diff, get_version_with_transaction,
-    next_definitionnum_for_language, retarget_definition_votes,
+    get_diff, next_definitionnum_for_language, retarget_definition_votes,
 };
-use crate::versions::{VersionContent, VersionDiff};
+use crate::versions::VersionDiff;
 use base64::engine::general_purpose::STANDARD as BASE64;
 use base64::Engine;
 use chrono::{DateTime, Utc};
@@ -5932,31 +5931,13 @@ pub async fn get_recent_changes(
 
                     // Add diff for definition / native-wiki versioned changes
                     if change_type == "definition" || (change_type == "wiki" && is_wiki) {
-                        if let (Some(version_id), prev_version_id) = (
+                        // Only edits of an existing entry carry a diff; a first version
+                        // (creation) has no previous version to compare against.
+                        if let (Some(version_id), Some(prev_id)) = (
                             row.get::<_, Option<i32>>("version_id"),
                             row.get::<_, Option<i32>>("prev_version_id"),
                         ) {
-                            match if let Some(prev_id) = prev_version_id {
-                                get_diff(&transaction, prev_id, version_id).await
-                            } else {
-                                let current =
-                                    get_version_with_transaction(&transaction, version_id).await?;
-                                let empty_old = VersionContent {
-                                    definition: String::new(),
-                                    has_image: Some(false),
-                                    ..Default::default()
-                                };
-                                let changes = compute_content_changes(
-                                    current.definition_id,
-                                    &empty_old,
-                                    &current.content,
-                                );
-                                Ok(VersionDiff {
-                                    old_content: empty_old,
-                                    new_content: current.content,
-                                    changes,
-                                })
-                            } {
+                            match get_diff(&transaction, prev_id, version_id).await {
                                 Ok(mut diff) => {
                                     if is_wiki || change_type == "wiki" {
                                         trim_wiki_diff(&mut diff);

@@ -242,6 +242,13 @@
               />
               <CommentText v-else :content="row.excerpt" />
             </div>
+            <!-- Diffs only accompany edits of an existing definition or native wiki page. -->
+            <DefinitionDiff
+              v-if="row.diff?.changes?.length"
+              class="activity-diff"
+              :changes="row.diff.changes"
+              :source-tag="row.tag ?? ''"
+            />
           </div>
           <!-- Keep the row target separate from links in the rendered content. -->
           <RouterLink
@@ -278,6 +285,7 @@ import { useI18n } from 'vue-i18n'
 import { CalendarDays, ChevronDown, ChevronRight, Check, RotateCcw, Search } from '@lucide/vue'
 import CommentText from '@/components/CommentText.vue'
 import DefinitionContent from '@/components/DefinitionContent.vue'
+import DefinitionDiff, { type DiffChange } from '@/components/DefinitionDiff.vue'
 import MailSubject from '@/components/MailSubject.vue'
 import LoadingSpinner from '@/components/LoadingSpinner.vue'
 import MailContent from '@/components/MailContent.vue'
@@ -322,6 +330,7 @@ type Row = {
   parent_id: number | null
   langid: number | null
   tag: string | null
+  diff?: { changes?: DiffChange[] } | null
 }
 const route = useRoute()
 const router = useRouter()
@@ -525,7 +534,8 @@ onMounted(() => {
 
 <style scoped>
 .activity-row :deep(.mathjax-content a),
-.activity-preview :deep(a) {
+.activity-preview :deep(a),
+.activity-diff :deep(a) {
   @apply relative z-[1];
 }
 .activity-target:focus-visible::after {

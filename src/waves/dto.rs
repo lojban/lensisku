@@ -188,6 +188,10 @@ pub struct ListingItem {
     pub parent_id: Option<i32>,
     pub langid: Option<i32>,
     pub tag: Option<String>,
+    /// Latest edit of a definition or native wiki page, compared with its previous
+    /// version. Absent for newly created entries and for non-edit activity.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub diff: Option<crate::versions::VersionDiff>,
 }
 
 #[derive(Debug, Serialize, ToSchema)]

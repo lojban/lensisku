@@ -49,7 +49,10 @@ pub(super) async fn list(
     viewer: Option<i32>,
 ) -> AppResult<ListingResponse> {
     let client = pool.get().await?;
-    select(&client, query, viewer).await
+    let mut response = select(&client, query, viewer).await?;
+    drop(client);
+    attach_edit_diffs(pool, &mut response.items).await?;
+    Ok(response)
 }
 
 async fn select(
@@ -113,6 +116,7 @@ async fn select(
             parent_id: row.try_get("parentid")?,
             langid: row.try_get("langid")?,
             tag: row.try_get("tag")?,
+            diff: None,
         });
     }
     Ok(ListingResponse {
@@ -122,6 +126,63 @@ async fn select(
         page,
         per_page,
     })
+}
+
+/// Attach the diff of the latest version against the previous one for definition
+/// and native wiki rows whose latest version edited an existing entry.
+async fn attach_edit_diffs(pool: &Pool, items: &mut [ListingItem]) -> AppResult<()> {
+    let ids: Vec<i32> = items
+        .iter()
+        .filter(|item| item.kind == "definition" || item.kind == "native_wiki")
+        .map(|item| item.id)
+        .collect();
+    if ids.is_empty() {
+        return Ok(());
+    }
+    let mut client = pool.get().await?;
+    let transaction = client.transaction().await?;
+    let rows = transaction
+        .query(
+            "SELECT latest.definition_id, latest.version_id, previous.version_id AS prev_version_id
+             FROM unnest($1::integer[]) AS ids(definition_id)
+             JOIN LATERAL (
+                 SELECT dv.definition_id, dv.version_id, dv.created_at
+                 FROM definition_versions dv
+                 WHERE dv.definition_id = ids.definition_id
+                 ORDER BY dv.created_at DESC, dv.version_id DESC
+                 LIMIT 1
+             ) latest ON true
+             JOIN LATERAL (
+                 SELECT prev_dv.version_id
+                 FROM definition_versions prev_dv
+                 WHERE prev_dv.definition_id = latest.definition_id
+                   AND prev_dv.created_at < latest.created_at
+                 ORDER BY prev_dv.created_at DESC
+                 LIMIT 1
+             ) previous ON true",
+            &[&ids],
+        )
+        .await?;
+    let mut diffs = std::collections::HashMap::new();
+    for row in rows {
+        let definition_id: i32 = row.get("definition_id");
+        let version_id: i32 = row.get("version_id");
+        let prev_version_id: i32 = row.get("prev_version_id");
+        match crate::versions::service::get_diff(&transaction, prev_version_id, version_id).await {
+            Ok(diff) if !diff.changes.is_empty() => {
+                diffs.insert(definition_id, diff);
+            }
+            Ok(_) => {}
+            Err(e) => log::error!("Failed to get diff for version {version_id}: {e}"),
+        }
+    }
+    transaction.commit().await?;
+    for item in items.iter_mut() {
+        if item.kind == "definition" || item.kind == "native_wiki" {
+            item.diff = diffs.remove(&item.id);
+        }
+    }
+    Ok(())
 }
 
 #[cfg(test)]
