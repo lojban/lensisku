@@ -187,9 +187,10 @@
         variant="inline"
         class="min-h-48"
       />
+      <!-- Each item is its own card, like RecentChangeItem on the News tab. -->
       <ol
         v-else-if="rows.length"
-        class="divide-y overflow-hidden rounded-xl border bg-white shadow-sm"
+        class="space-y-3"
         :class="{ 'opacity-60': busy }"
         :aria-busy="busy"
         :inert="busy"
@@ -197,7 +198,7 @@
         <li
           v-for="row in rows"
           :key="row.kind + ':' + row.id"
-          class="activity-row group relative flex items-center gap-3 px-3 py-3 hover:bg-blue-50 sm:px-4"
+          class="activity-row comment-item group relative flex items-center gap-3 rounded-lg border bg-white p-3 transition-colors hover:border-blue-300"
         >
           <div class="min-w-0 flex-1">
             <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-600">
