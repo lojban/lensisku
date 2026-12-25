@@ -12,6 +12,12 @@ rustfmt, so formatting had only been applied to the files being edited, and thre
 already unformatted.
 - Format with `cargo +stable fmt`, and run `cargo +stable fmt --check` last, after every edit.
 
+## Rendering previews
+
+**An early formula overflowed the stack while MathJax was loading.** The renderer immediately
+retried the same pending queue. Wait for the script to settle, skip detached rows and let a
+failed formula leave the next one runnable.
+
 ## Secrets
 
 **A password appeared in tool output.** A `grep … | sed` that was meant to mask secret values did not match

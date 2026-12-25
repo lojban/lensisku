@@ -18,12 +18,7 @@
         <div class="space-y-6">
           <!-- Subject -->
           <h2 class="text-2xl font-bold text-gray-800 mb-4 pb-4 border-b border-gray-100">
-            <LazyMathJax
-              :content="message.subject || ''"
-              :enable-markdown="true"
-              :search-term="props.searchTerm"
-              curly-link-class="underline text-pink-600 hover:text-pink-800"
-            />
+            <MailSubject :content="message.subject || ''" :search-term="props.searchTerm" />
           </h2>
           <!-- Message Meta -->
           <div class="flex flex-col md:flex-row gap-4 md:gap-6">
@@ -84,14 +79,13 @@
       <div class="mt-6 p-4 bg-white rounded-lg shadow-sm border border-gray-100 space-y-6">
         <!-- Text Parts -->
         <template v-for="part in message.parts_json.filter((p) => p.mime_type.startsWith('text/'))">
-          <!-- eslint-disable vue/no-v-html -->
-          <div
+          <MailContent
             v-if="part.mime_type === 'text/plain' || part.mime_type === 'text/html'"
             :key="part.id"
             class="prose max-w-none text-gray-700 message-content"
-            v-html="highlightText(replaceCidReferences(part.content, part.mime_type))"
-          ></div>
-          <!-- eslint-enable vue/no-v-html -->
+            :content="replaceCidReferences(part.content, part.mime_type)"
+            :search-term="props.searchTerm"
+          />
         </template>
         <!-- Attachments -->
         <div
@@ -147,14 +141,14 @@
 
 <script setup lang="ts">
 import { Button, DownloadIcon } from '@packages/ui'
-import { renderMailContent } from '@/utils/renderMailContent'
 import { ref, watch, computed } from 'vue'
 
 import { getMessageDetails, voteSpamMessage } from '@/api'
 import AttachmentIcon from '@/components/icons/AttachmentIcon.vue'
 import MessageActions from '@/components/MessageActions.vue'
 import { useSeoHead } from '@/composables/useSeoHead'
-import LazyMathJax from '@/components/LazyMathJax.vue'
+import MailSubject from '@/components/MailSubject.vue'
+import MailContent from '@/components/MailContent.vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import { mailSeoPreview } from '@/utils/mailSeo'
@@ -201,8 +195,6 @@ const replaceCidReferences = (content, mimeType) => {
   }
   return content
 }
-
-const highlightText = (text: string) => renderMailContent(text, props.searchTerm)
 
 const formatDate = (dateStr) => {
   if (!dateStr) return ''

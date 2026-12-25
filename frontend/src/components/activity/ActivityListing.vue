@@ -153,12 +153,18 @@
       <div
         class="flex items-center gap-2 rounded-lg bg-white px-3 py-1 text-xs font-medium text-slate-700 sm:text-sm"
       >
-        <span
+        <div
           ref="summary"
-          role="status"
-          class="mr-auto whitespace-nowrap py-2 tabular-nums"
+          class="mr-auto flex min-h-8 items-center gap-2 whitespace-nowrap tabular-nums"
           tabindex="-1"
-          >{{
+        >
+          <LoadingSpinner
+            v-if="busy && hasLoadedOnce"
+            aria-hidden="true"
+            variant="inline"
+            size="sm"
+          />
+          <span role="status">{{
             busy
               ? t('activityFeed.loading')
               : t('listing.range', {
@@ -166,8 +172,8 @@
                   last: rows.length ? (page - 1) * size + rows.length : 0,
                   total,
                 })
-          }}</span
-        >
+          }}</span>
+        </div>
         <RouterLink
           v-if="source === 'all' || source === 'comments'"
           class="truncate text-blue-700 hover:underline"
@@ -175,44 +181,75 @@
           >{{ t('creation.startDiscussion') }}</RouterLink
         >
       </div>
+      <LoadingSpinner
+        v-if="busy && !hasLoadedOnce"
+        aria-hidden="true"
+        variant="inline"
+        class="min-h-48"
+      />
       <ol
-        v-if="rows.length"
+        v-else-if="rows.length"
         class="divide-y overflow-hidden rounded-xl border bg-white shadow-sm"
         :class="{ 'opacity-60': busy }"
         :aria-busy="busy"
+        :inert="busy"
       >
-        <li v-for="row in rows" :key="row.kind + ':' + row.id">
+        <li
+          v-for="row in rows"
+          :key="row.kind + ':' + row.id"
+          class="activity-row group relative flex items-center gap-3 px-3 py-3 hover:bg-blue-50 sm:px-4"
+        >
+          <div class="min-w-0 flex-1">
+            <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-600">
+              <DefinitionsIcon
+                v-if="row.source === 'definitions'"
+                class="h-4 w-4"
+                aria-hidden="true"
+              />
+              <WaveSourceIcon v-else :source="row.source" />
+              <span>{{ t(sources[row.source]) }}</span>
+              <span v-if="displayedThreads" class="rounded bg-blue-50 px-1.5 text-blue-800">{{
+                t('listing.matches', { count: row.match_count })
+              }}</span>
+              <time v-if="row.at_time" :datetime="row.at_time" class="ml-auto tabular-nums">{{
+                formatDateTime(row.at_time)
+              }}</time>
+            </div>
+            <div
+              :id="`activity-title-${row.kind}-${row.id}`"
+              role="heading"
+              aria-level="2"
+              class="mt-1 truncate font-semibold text-slate-900 group-hover:text-blue-800"
+            >
+              <MailSubject v-if="row.source === 'mail' && row.title" :content="row.title" />
+              <CommentText
+                v-else-if="row.kind === 'comment' && row.title"
+                :content="row.title"
+                header
+              />
+              <template v-else>{{ row.title || t('activityFeed.untitled') }}</template>
+            </div>
+            <div
+              v-if="row.excerpt"
+              class="activity-preview mt-1 max-h-32 overflow-hidden break-words text-sm text-slate-700 focus-within:max-h-none"
+            >
+              <WikiContent v-if="row.source === 'wiki'" :content="row.excerpt" preview />
+              <MailContent v-else-if="row.source === 'mail'" preview :content="row.excerpt" />
+              <DefinitionContent
+                v-else-if="row.source === 'definitions'"
+                :content="row.excerpt"
+                :source-tag="row.tag ?? ''"
+              />
+              <CommentText v-else :content="row.excerpt" />
+            </div>
+          </div>
+          <!-- Keep the row target separate from links in the rendered content. -->
           <RouterLink
             :to="destination(row)"
-            class="group flex items-center gap-3 px-3 py-3 hover:bg-blue-50 focus-visible:outline focus-visible:-outline-offset-2 focus-visible:outline-blue-600 sm:px-4"
+            :aria-labelledby="`activity-title-${row.kind}-${row.id}`"
+            class="activity-target shrink-0 text-slate-400 after:absolute after:inset-0"
           >
-            <div class="min-w-0 flex-1">
-              <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-600">
-                <DefinitionsIcon
-                  v-if="row.source === 'definitions'"
-                  class="h-4 w-4"
-                  aria-hidden="true"
-                />
-                <WaveSourceIcon v-else :source="row.source" />
-                <span>{{ t(sources[row.source]) }}</span>
-                <span v-if="displayedThreads" class="rounded bg-blue-50 px-1.5 text-blue-800">{{
-                  t('listing.matches', { count: row.match_count })
-                }}</span>
-                <time v-if="row.at_time" :datetime="row.at_time" class="ml-auto tabular-nums">{{
-                  formatDateTime(row.at_time)
-                }}</time>
-              </div>
-              <h2 class="mt-1 truncate font-semibold text-slate-900 group-hover:text-blue-800">
-                {{ row.title || row.excerpt || t('activityFeed.untitled') }}
-              </h2>
-              <p
-                v-if="row.title && row.excerpt"
-                class="line-clamp-2 break-words text-sm text-slate-600"
-              >
-                {{ row.excerpt }}
-              </p>
-            </div>
-            <ChevronRight class="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
+            <ChevronRight class="h-4 w-4" aria-hidden="true" />
           </RouterLink>
         </li>
       </ol>
@@ -239,6 +276,12 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { CalendarDays, ChevronDown, ChevronRight, Check, RotateCcw, Search } from '@lucide/vue'
+import CommentText from '@/components/CommentText.vue'
+import DefinitionContent from '@/components/DefinitionContent.vue'
+import MailSubject from '@/components/MailSubject.vue'
+import LoadingSpinner from '@/components/LoadingSpinner.vue'
+import MailContent from '@/components/MailContent.vue'
+import WikiContent from '@/components/WikiContent.vue'
 import PaginationComponent from '@/components/PaginationComponent.vue'
 import {
   Button,
@@ -410,6 +453,7 @@ const listingKey = computed(() =>
   ])
 )
 const retry = ref(0)
+const hasLoadedOnce = ref(false)
 const busy = ref(true)
 onMounted(() => {
   watch(
@@ -417,6 +461,7 @@ onMounted(() => {
     async (_, prev, cleanup) => {
       // Never retain another viewer’s rows across sign-in or sign-out.
       if (prev[1] !== auth.state.userId || auth.state.isLoading) {
+        hasLoadedOnce.value = false
         rows.value = []
         total.value = 0
       }
@@ -457,6 +502,7 @@ onMounted(() => {
         displayedThreads.value = threads.value
         displayedTerm.value = term.value
         rows.value = data.items
+        hasLoadedOnce.value = true
         if (
           source.value === 'all' &&
           page.value === 1 &&
@@ -478,6 +524,26 @@ onMounted(() => {
 </script>
 
 <style scoped>
+.activity-row :deep(.mathjax-content a),
+.activity-preview :deep(a) {
+  @apply relative z-[1];
+}
+.activity-target:focus-visible::after {
+  @apply outline outline-2 -outline-offset-2 outline-blue-700;
+}
+.activity-preview {
+  overflow-wrap: anywhere;
+}
+.activity-preview :deep(img) {
+  @apply max-h-28 max-w-full object-contain;
+}
+.activity-preview :deep(:is(p, h1, h2, h3, h4, h5, h6):first-child) {
+  margin-top: 0 !important;
+}
+.activity-preview :deep(p:last-child) {
+  margin-bottom: 0 !important;
+}
+
 :where(a, button, input):focus-visible {
   @apply outline outline-2 outline-offset-2 outline-blue-700;
 }

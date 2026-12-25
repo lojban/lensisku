@@ -188,7 +188,7 @@ Use `variant` for the action and `size` for its place in the layout. The shared 
 
 For Activity and News, use compact toolbar controls. Pair a 24 px `<Input size="sm">` with a default-size `Button` using `variant="read"`. Put the submit button immediately after the field and keep them on one line. On narrow screens retain the search icon and localized accessible name. Use `ToolbarSelectDropdown` and `ToolbarSelectDropdownItem` for source and sort choices.
 
-Use `PaginationComponent compact` when the result range already appears above the list. Dock it in the feed footer. Keep the four arrow buttons and editable page number on one line at 320 px. Give each arrow a localized accessible name. Enter in the page field jumps directly to that page.
+Use `PaginationComponent compact` when the result range already appears above the list. Dock it in the feed footer. Keep the four arrow buttons and editable page number on one line at 320 px. Give each arrow a localized accessible name. At the `lg` breakpoint and above, show the same labels beside all four arrows. Enter in the page field jumps directly to that page.
 
 ### 6.4 When Aqua vs Flat “wins”
 
@@ -246,6 +246,8 @@ Catalog and feed screens (**Courses**, **Library**, Lingo courses, and similar l
 | **Later refetches**  | Tab switches, sort, search, and pagination **keep the previous rows** on screen. Set `aria-busy` on the list region; do **not** clear the array, swap the grid for a spinner, or collapse the scrollport.                            |
 | **Atomic replace**   | When the response arrives, assign the new rows (and any chrome that belongs with them—e.g. Lingo study streak) in the same update. Use a `displayedSegment` (or equivalent) if tab-dependent chrome must not flip ahead of the list. |
 | **Race safety**      | Increment a request id; ignore stale responses so a slow older tab cannot overwrite a newer one.                                                                                                                                     |
+
+Activity uses an inline `LoadingSpinner` in the empty results region on first load. During pagination and filtering, show the small inline spinner next to the status text and keep the previous list dimmed and inert until the new page arrives.
 
 Reference: `CollectionList.vue` / `LibraryPage.vue` (`if (!hasLoadedOnce) isLoading = true`), `LingoCourses.vue` (`displayedSegment` + keep grid).
 

@@ -27,12 +27,13 @@
               <Button
                 v-if="compact"
                 variant="back"
-                class="!w-6 !px-0"
+                class="!w-6 !px-0 lg:!w-auto lg:!px-2"
                 :aria-label="t('listing.first')"
                 :disabled="currentPage === 1"
                 @click="jump(1)"
               >
                 <ChevronsLeft class="h-4 w-4" aria-hidden="true" />
+                <span class="hidden lg:inline">{{ t('listing.first') }}</span>
               </Button>
               <Button
                 variant="neutral"
@@ -41,7 +42,7 @@
                 :aria-label="t('pagination.previous')"
                 :class="
                   compact
-                    ? '!w-6 !px-0'
+                    ? '!w-6 !px-0 lg:!w-auto lg:!px-2'
                     : currentPage === 1
                       ? 'text-gray-400 border-gray-200'
                       : 'text-gray-700 border-gray-300 hover:bg-gray-50'
@@ -49,7 +50,7 @@
                 @click="go('prev')"
               >
                 <ChevronLeft v-if="compact" class="h-4 w-4" aria-hidden="true" />
-                <template v-else>{{ t('pagination.previous') }}</template>
+                <span :class="{ 'hidden lg:inline': compact }">{{ t('pagination.previous') }}</span>
               </Button>
               <form
                 v-if="compact"
@@ -86,24 +87,25 @@
                 :aria-label="t('pagination.next')"
                 :class="
                   compact
-                    ? '!w-6 !px-0'
+                    ? '!w-6 !px-0 lg:!w-auto lg:!px-2'
                     : currentPage >= totalPages
                       ? 'text-gray-400 border-gray-200'
                       : 'text-gray-700 border-gray-300 hover:bg-gray-50'
                 "
                 @click="go('next')"
               >
+                <span :class="{ 'hidden lg:inline': compact }">{{ t('pagination.next') }}</span>
                 <ChevronRight v-if="compact" class="h-4 w-4" aria-hidden="true" />
-                <template v-else>{{ t('pagination.next') }}</template>
               </Button>
               <Button
                 v-if="compact"
                 variant="forward"
-                class="!w-6 !px-0"
+                class="!w-6 !px-0 lg:!w-auto lg:!px-2"
                 :aria-label="t('listing.last')"
                 :disabled="currentPage >= totalPages"
                 @click="jump(totalPages)"
               >
+                <span class="hidden lg:inline">{{ t('listing.last') }}</span>
                 <ChevronsRight class="h-4 w-4" aria-hidden="true" />
               </Button>
             </div>

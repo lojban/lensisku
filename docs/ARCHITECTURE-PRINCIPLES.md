@@ -99,7 +99,10 @@ These are the rules the lensisku backend follows, why, and where they are (or ar
   each request. Live edits can move rows between requests. Search filters titles and bodies
   literally. Bulk visibility joins readable_comment_threads, the same policy used for individual
   comments. Date sorting keeps titles out of the materialized list and retrieves them with the
-  page excerpts. The page URL carries source, search, dates, mail grouping, sort and page.
+  page excerpts. Fetch display markup only after pagination. Share WikiContent, DefinitionContent,
+  CommentText, MailSubject and MailContent between Activity and the corresponding views.
+  Cards own layout and actions. Content components own formatting so previews need no detail requests.
+  The page URL carries source, search, dates, mail grouping, sort and page.
 
 - Header navigation uses disclosure buttons with native Tab order. Escape returns focus to
   the toggle, and leaving a disclosure closes it. The mobile course drawer is a modal dialog,

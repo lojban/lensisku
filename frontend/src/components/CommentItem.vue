@@ -76,11 +76,7 @@
       <div class="mt-2">
         <template v-if="processedComment.subject">
           <h4 class="font-medium text-blue-700 text-sm sm:text-base">
-            <LazyMathJax
-              :content="processedComment.subject"
-              :enable-markdown="true"
-              class="inline"
-            />
+            <CommentText :content="processedComment.subject" header class="inline" />
           </h4>
         </template>
       </div>
@@ -106,11 +102,7 @@
             <div class="italic prose prose-sm max-w-none [&_img]:max-h-48 [&_img]:object-contain">
               <template v-for="(part, index) in processedComment.parent_content" :key="index">
                 <div v-if="['text', 'header'].includes(part.type)">
-                  <LazyMathJax
-                    :content="part.data"
-                    :enable-markdown="true"
-                    :allow-break-tags="part.type === 'text'"
-                  />
+                  <CommentText :content="part.data" :header="part.type !== 'text'" />
                 </div>
               </template>
             </div>
@@ -142,11 +134,7 @@
             <div class="italic prose prose-sm max-w-none [&_img]:max-h-48 [&_img]:object-contain">
               <template v-for="(part, index) in processedComment.parent_content" :key="index">
                 <div v-if="['text', 'header'].includes(part.type)">
-                  <LazyMathJax
-                    :content="part.data"
-                    :enable-markdown="true"
-                    :allow-break-tags="part.type === 'text'"
-                  />
+                  <CommentText :content="part.data" :header="part.type !== 'text'" />
                 </div>
               </template>
             </div>
@@ -166,7 +154,7 @@
         class="prose prose-sm max-w-none text-gray-700 mb-3 [&_img]:max-h-48 [&_img]:object-contain"
       >
         <template v-for="(part, index) in processedComment.plain_content" :key="index">
-          <LazyMathJax :content="part.data" :enable-markdown="true" allow-break-tags />
+          <CommentText :content="part.data" />
         </template>
       </div>
     </div>
@@ -331,6 +319,7 @@ import { toggleBookmark, toggleReaction, deleteComment } from '@/api'
 import DeleteConfirmationModal from '@/components/DeleteConfirmation.vue'
 import ReactionPlusIcon from '@/components/icons/ReactionPlusIcon.vue'
 import SourceTypeBadge from '@/components/SourceTypeBadge.vue'
+import CommentText from './CommentText.vue'
 import LazyMathJax from '@/components/LazyMathJax.vue'
 import { useAvatarStore } from '@/composables/avatarStore'
 import { useAuth } from '@/composables/useAuth'

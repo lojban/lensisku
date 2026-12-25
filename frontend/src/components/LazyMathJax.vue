@@ -3,6 +3,7 @@
 </template>
 
 <script setup lang="ts">
+import { typesetMath } from '@/utils/mathJax'
 import { entryPath } from '@/utils/entryPath'
 import { useLocalePath } from '@/composables/useLocalePath'
 import { Marked } from 'marked'
@@ -69,43 +70,7 @@ const emit = defineEmits<{ rendered: [] }>()
 const contentRef = ref(null)
 const contentKey = ref(0)
 let observer = null
-const renderQueue = new Set()
-let isProcessingQueue = false
 let renderQueued = false
-
-const processRenderQueue = async () => {
-  if (isProcessingQueue || renderQueue.size === 0) return
-
-  isProcessingQueue = true
-  try {
-    const BATCH_SIZE = 3
-    const elements = Array.from(renderQueue)
-
-    for (let i = 0; i < elements.length; i += BATCH_SIZE) {
-      const batch = elements.slice(i, i + BATCH_SIZE)
-      if (window.MathJax?.typesetPromise) {
-        await window.MathJax.typesetPromise(batch)
-        batch.forEach((el) => renderQueue.delete(el))
-      }
-      if (i + BATCH_SIZE < elements.length) {
-        await new Promise((resolve) => setTimeout(resolve, 50))
-      }
-    }
-  } finally {
-    isProcessingQueue = false
-    if (renderQueue.size > 0) {
-      processRenderQueue()
-    }
-  }
-}
-
-const queueForRendering = (element) => {
-  if (!element || renderQueue.has(element)) return
-  renderQueue.add(element)
-  if (!isProcessingQueue) {
-    processRenderQueue()
-  }
-}
 
 /** Normalize link anchor text: fix "https\_\_" or "https__" in markdown (serializer escape bug) */
 function normalizeLinkAnchors(text) {
@@ -346,7 +311,7 @@ const renderContent = async () => {
     props.enableMath &&
     (finalContent.includes('$') || finalContent.includes('\\[') || finalContent.includes('\\('))
   ) {
-    queueForRendering(contentRef.value)
+    void typesetMath(contentRef.value)
   }
 }
 
@@ -385,9 +350,6 @@ watch(
 onBeforeUnmount(() => {
   if (observer) {
     observer.disconnect()
-  }
-  if (contentRef.value) {
-    renderQueue.delete(contentRef.value)
   }
 })
 </script>

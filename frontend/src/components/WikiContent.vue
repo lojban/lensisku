@@ -17,7 +17,7 @@ import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import LazyMathJax from '@/components/LazyMathJax.vue'
 
-const props = defineProps<{ content: string }>()
+const props = defineProps<{ content: string; preview?: boolean }>()
 const emit = defineEmits<{ rendered: [] }>()
 const router = useRouter()
 
@@ -46,13 +46,16 @@ const withHeadingAnchors = (content: string) => {
 }
 
 const renderedMarkdown = computed(() =>
-  withHeadingAnchors(props.content).replace(/\[\[([^\]]+)\]\](?!\()/g, (_match, page: string) => {
-    const [rawTitle, ...anchorParts] = page.trim().split('#')
-    const title = rawTitle.trim()
-    const anchor = anchorParts.join('#').trim()
-    const href = `/wiki/${encodeURIComponent(title.replace(/ /g, '_'))}${anchor ? `#${encodeURIComponent(anchor)}` : ''}`
-    return `[${title}](${href})`
-  })
+  (props.preview ? props.content : withHeadingAnchors(props.content)).replace(
+    /\[\[([^\]]+)\]\](?!\()/g,
+    (_match, page: string) => {
+      const [rawTitle, ...anchorParts] = page.trim().split('#')
+      const title = rawTitle.trim()
+      const anchor = anchorParts.join('#').trim()
+      const href = `/wiki/${encodeURIComponent(title.replace(/ /g, '_'))}${anchor ? `#${encodeURIComponent(anchor)}` : ''}`
+      return `[${title}](${href})`
+    }
+  )
 )
 
 function onBodyClick(event: MouseEvent) {

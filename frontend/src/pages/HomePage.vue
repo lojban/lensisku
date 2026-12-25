@@ -338,15 +338,14 @@
 
                       <div
                         v-if="item.message.parts_json && textParts(item.message.parts_json).length"
-                        class="mail-card-content border-t border-gray-100 pt-2 mt-2 text-sm text-gray-700"
+                        class="border-t border-gray-100 pt-2 mt-2 text-sm text-gray-700"
                       >
-                        <!-- eslint-disable vue/no-v-html -->
-                        <div
+                        <MailContent
                           v-for="(part, pidx) in textParts(item.message.parts_json)"
                           :key="pidx"
-                          v-html="renderMailContent(part.content || '')"
+                          preview
+                          :content="part.content || ''"
                         />
-                        <!-- eslint-enable vue/no-v-html -->
                       </div>
                     </div>
                   </div>
@@ -411,7 +410,7 @@ import DefinitionCard from '@/components/DefinitionCard.vue'
 import DictionaryEntries from '@/components/DictionaryEntries.vue'
 import PhraseSplit from '@/components/PhraseSplit.vue'
 import WikiContent from '@/components/WikiContent.vue'
-import { renderMailContent } from '@/utils/renderMailContent'
+import MailContent from '@/components/MailContent.vue'
 import {
   Button,
   DefinitionCreateIcon,
@@ -1704,53 +1703,3 @@ watch(
   }
 )
 </script>
-
-<style scoped>
-.mail-card-content {
-  min-width: 0;
-  max-width: 100%;
-  overflow-wrap: anywhere;
-  font-family: inherit;
-}
-
-.mail-card-content :deep(p) {
-  margin: 0.75em 0;
-}
-
-.mail-card-content :deep(a) {
-  color: #2563eb;
-  text-decoration: underline;
-  overflow-wrap: anywhere;
-}
-
-.mail-card-content :deep(blockquote) {
-  margin: 0.75em 0;
-  border-left: 3px solid #d1d5db;
-  padding-left: 0.75rem;
-  color: #4b5563;
-}
-
-.mail-card-content :deep(ul),
-.mail-card-content :deep(ol) {
-  margin: 0.75em 0;
-  padding-left: 1.5rem;
-}
-
-.mail-card-content :deep(pre),
-.mail-card-content :deep(code) {
-  max-width: 100%;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  word-break: break-word;
-}
-
-.mail-card-content :deep(pre) {
-  overflow-x: auto;
-}
-
-.mail-card-content :deep(img) {
-  max-width: 100%;
-  max-height: 12rem;
-  object-fit: contain;
-}
-</style>

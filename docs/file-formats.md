@@ -55,4 +55,7 @@ a site search URL for the active interface locale.
 A row is identified by `kind` and `id`. Only mail with `threads=true` groups by cleaned subject.
 The newest matching message represents the group and `match_count` counts matching messages.
 Messages without a subject stay separate. Dates use inclusive `from` and exclusive `before`
-timestamps. The client rejects unknown versions.
+timestamps. The client rejects unknown versions. The `excerpt` string is a bounded display
+preview (up to 2,048 source characters plus an ellipsis). Render it according to the source.
+Mirrored wiki previews use article Markdown with local links. Mail prefers plain text and
+falls back to the HTML body. Sanitize rendered markup before displaying it.

@@ -1,6 +1,7 @@
 -- Only compact sort keys enter the combined list. Retrieve bodies for the requested page.
 -- $1 source, $2 literal search, $3 inclusive start, $4 exclusive end,
--- $5 viewer, $6 group mail, $7 limit, $8 offset, $9 sort by title.
+-- $5 viewer, $6 group mail, $7 limit, $8 offset, $9 sort by title,
+-- $10 preview length plus one character to detect truncation.
 WITH documents AS NOT MATERIALIZED (
     SELECT d.kind, d.source_id AS id, d.source, d.edited_at AS at_time,
            CASE WHEN $9::boolean THEN d.title END AS title
@@ -48,10 +49,18 @@ WITH documents AS NOT MATERIALIZED (
 SELECT (SELECT count(*) FROM entities) AS total,
        p.kind, p.id, p.source, p.at_time, p.subject, p.match_count,
        coalesce(p.subject, w.title, v.word) AS title,
-       left(coalesce(w.body, def.definition), 240) AS excerpt,
+       -- Search uses plain wiki text. Display the corresponding article Markdown.
+       -- Only inspect MIME parts for a page of mail without a plain-text body.
+       left(CASE WHEN p.kind = 'wiki' THEN coalesce(article.markdown, w.body)
+                 WHEN p.kind = 'mail' AND w.body = '' THEN coalesce(
+                     jsonb_path_query_first(mail.parts_json,
+                        '$[*] ? (@.mime_type == "text/html").content') #>> '{}', '')
+                 ELSE coalesce(w.body, def.definition) END, $10) AS excerpt,
        c.threadid, c.parentid, def.langid, l.tag
 FROM (SELECT 1) anchor LEFT JOIN page p ON true
 LEFT JOIN wave_search_documents w ON w.kind = p.kind AND w.source_id = p.id
+LEFT JOIN wiki_articles article ON p.kind = 'wiki' AND article.page_id = p.id
+LEFT JOIN messages mail ON p.kind = 'mail' AND w.body = '' AND mail.id = p.id
 LEFT JOIN comments c ON p.kind = 'comment' AND c.commentid = p.id
 LEFT JOIN definitions def ON p.kind = 'definition' AND def.definitionid = p.id
 LEFT JOIN valsi v ON def.valsiid = v.valsiid

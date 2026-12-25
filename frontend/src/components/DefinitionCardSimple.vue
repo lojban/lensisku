@@ -101,21 +101,19 @@
           </div>
 
           <div class="mt-3">
-            <LazyMathJax
+            <DefinitionContent
               :source-tag="sourceTag"
               :source-lang-id="definition.source_langid"
               :content="definition.definition"
-              :enable-markdown="true"
             />
           </div>
           <!-- Notes -->
           <div v-if="definition.notes" class="mt-3 pt-2 border-t">
             <div class="text-sm text-gray-600 bg-gray-50 rounded p-2">
-              <LazyMathJax
+              <DefinitionContent
                 :source-tag="sourceTag"
                 :source-lang-id="definition.source_langid"
                 :content="definition.notes"
-                :enable-markdown="true"
               />
             </div>
           </div>
@@ -189,7 +187,7 @@ import { useI18n } from 'vue-i18n'
 import { useLocalePath } from '@/composables/useLocalePath'
 import { entryPath } from '@/utils/entryPath'
 import { getTypeClass } from '@/utils/wordTypeUtils'
-import LazyMathJax from './LazyMathJax.vue'
+import DefinitionContent from './DefinitionContent.vue'
 import AuthorLink from '@/components/AuthorLink.vue'
 import ClipboardButton from '@/components/ClipboardButton.vue'
 import ModalComponent from '@/components/ModalComponent.vue'

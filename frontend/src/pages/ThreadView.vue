@@ -47,12 +47,7 @@
                       query: props.searchTerm ? { highlight: props.searchTerm } : {},
                     }"
                   >
-                    <LazyMathJax
-                      :content="message.subject || ''"
-                      :enable-markdown="true"
-                      :search-term="props.searchTerm"
-                      curly-link-class="underline text-pink-600 hover:text-pink-800"
-                    />
+                    <MailSubject :content="message.subject || ''" :search-term="props.searchTerm" />
                   </RouterLink>
                 </h3>
                 <span class="text-sm text-gray-500 whitespace-nowrap ml-4">
@@ -80,14 +75,13 @@
                 class="mt-4 pt-4 border-t border-gray-100"
               >
                 <!-- Text parts -->
-                <!-- eslint-disable vue/no-v-html -->
-                <div
+                <MailContent
                   v-for="part in message.parts_json.filter((p) => p.mime_type.startsWith('text/'))"
                   :key="part.id"
                   class="min-w-0 max-w-full break-words [overflow-wrap:anywhere] text-gray-700 text-sm prose [&_pre]:whitespace-pre-wrap [&_pre]:break-words [&_pre]:[overflow-wrap:anywhere] [&_pre]:max-w-full [&_code]:whitespace-pre-wrap [&_code]:break-words [&_code]:[overflow-wrap:anywhere]"
-                  v-html="highlightText(part.content)"
-                ></div>
-                <!-- eslint-enable vue/no-v-html -->
+                  :content="part.content"
+                  :search-term="props.searchTerm"
+                />
                 <!-- Attachments -->
                 <div
                   v-if="message.parts_json.filter((p) => !p.mime_type.startsWith('text/')).length"
@@ -139,7 +133,6 @@
 </template>
 
 <script setup lang="ts">
-import { renderMailContent } from '@/utils/renderMailContent'
 import { ref, computed, onMounted, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
@@ -150,7 +143,8 @@ import AttachmentIcon from '@/components/icons/AttachmentIcon.vue'
 import PaginationComponent from '@/components/PaginationComponent.vue'
 import FeedPageBody from '@/components/layout/FeedPageBody.vue'
 import { useFeedPaginationHost } from '@/composables/useFeedPaginationHost'
-import LazyMathJax from '@/components/LazyMathJax.vue'
+import MailSubject from '@/components/MailSubject.vue'
+import MailContent from '@/components/MailContent.vue'
 import { useSeoHead } from '@/composables/useSeoHead'
 import { mailSeoPreview } from '@/utils/mailSeo'
 import { queryStr } from '@/utils/routeQuery'
@@ -266,8 +260,6 @@ watch(
 )
 
 onMounted(syncThreadFromRoute)
-
-const highlightText = (text: string) => renderMailContent(text, props.searchTerm)
 
 const formatDate = (dateStr) => {
   if (!dateStr) return ''

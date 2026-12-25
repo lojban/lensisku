@@ -10,12 +10,7 @@
         <!-- Message Header -->
         <div class="flex justify-between items-start">
           <h3 class="link-message-title flex-grow">
-            <LazyMathJax
-              :content="message.subject || ''"
-              :enable-markdown="true"
-              :search-term="props.searchTerm"
-              curly-link-class="underline text-pink-600 hover:text-pink-800"
-            />
+            <MailSubject :content="message.subject || ''" :search-term="props.searchTerm" />
           </h3>
           <span class="text-sm text-gray-500 whitespace-nowrap ml-4">
             {{ formatDate(message.date) }}
@@ -35,15 +30,15 @@
         </div>
         <!-- Message Parts -->
         <div v-if="showContent && message.parts_json" class="mt-1 pt-1 border-t border-gray-100">
-          <!-- Show first text/plain part -->
-          <!-- eslint-disable vue/no-v-html -->
-          <div
+          <!-- Plain-text message parts -->
+          <MailContent
             v-for="part in message.parts_json.filter((p) => p.mime_type === 'text/plain')"
             :key="part.id"
             class="text-gray-700 text-sm line-clamp-3"
-            v-html="highlightTextPlain(part.content)"
-          ></div>
-          <!-- eslint-enable vue/no-v-html -->
+            :content="part.content || ''"
+            :search-term="props.searchTerm"
+            preview
+          />
           <!-- Attachments -->
           <div
             v-if="message.parts_json.filter((p) => p.mime_type !== 'text/plain').length"
@@ -72,14 +67,14 @@
 </template>
 
 <script setup lang="ts">
-import { sanitizeHtml } from '@/utils/sanitizeHtml'
 import { computed } from 'vue'
 import type { PropType } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { MessageThreadCard } from '@packages/ui'
 import AttachmentIcon from '@/components/icons/AttachmentIcon.vue'
-import LazyMathJax from '@/components/LazyMathJax.vue'
+import MailSubject from '@/components/MailSubject.vue'
+import MailContent from '@/components/MailContent.vue'
 import { useSeoHead } from '@/composables/useSeoHead'
 
 type MailMessagePart = {
@@ -135,14 +130,6 @@ const handleClick = (message: MailMessageRow) => {
   }
 }
 
-const highlightTextPlain = (text: string) => {
-  if (!text) return ''
-  const trimmedText = text.replace(/[\n\r ]+$/, '')
-  if (!props.searchTerm) return sanitizeHtml(trimmedText.replace(/\n/g, '<br>'))
-  const escapedTerm = props.searchTerm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  const regex = new RegExp(`(${escapedTerm})`, 'gi')
-  return sanitizeHtml(trimmedText.replace(regex, '<mark>$1</mark>').replace(/\n/g, '<br>'))
-}
 const formatDate = (dateStr: string | undefined) => {
   if (!dateStr) return ''
   const date = new Date(dateStr)
@@ -168,7 +155,7 @@ const formatEmailAddress = (email: string | undefined) => {
 </script>
 
 <style scoped>
-mark {
+:deep(mark) {
   background-color: #fff9c4;
   padding: 0.1em 0;
   border-radius: 2px;

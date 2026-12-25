@@ -3,6 +3,29 @@ use super::dto::{ListingItem, ListingQuery, ListingResponse, ListingSort, Listin
 use crate::error::AppResult;
 use deadpool_postgres::Pool;
 
+const PREVIEW_LENGTH: i32 = 2048;
+
+fn preview(kind: &str, mut text: String) -> String {
+    // PostgreSQL counts Unicode characters. Prefer a complete paragraph or line
+    // over cutting through a link, formula or markup in the next block.
+    if text.chars().count() > PREVIEW_LENGTH as usize {
+        text.pop();
+        let boundary = text
+            .rfind("\n\n")
+            .or_else(|| text.rfind('\n'))
+            .or_else(|| text.rfind(char::is_whitespace));
+        if let Some(end) = boundary.filter(|&end| end >= text.len() / 2) {
+            text.truncate(end);
+        }
+        text.push('…');
+    }
+    if kind == "wiki" {
+        crate::wiki::markdown::rewrite_wiki_links_for_lensisku(&text)
+    } else {
+        text
+    }
+}
+
 fn ordering(sort: ListingSort, prefix: &str) -> String {
     let key = match sort {
         ListingSort::Newest => format!("{prefix}at_time DESC NULLS LAST"),
@@ -64,6 +87,7 @@ async fn select(
                 &per_page,
                 &offset,
                 &matches!(query.sort, ListingSort::Title | ListingSort::Reverse),
+                &(PREVIEW_LENGTH + 1),
             ],
         )
         .await?;
@@ -75,12 +99,13 @@ async fn select(
         let Some(id) = row.try_get("id")? else {
             continue;
         };
+        let kind: String = row.try_get("kind")?;
         items.push(ListingItem {
             id,
-            kind: row.try_get("kind")?,
+            excerpt: preview(&kind, row.try_get("excerpt")?),
+            kind,
             source: row.try_get("source")?,
             title: row.try_get("title")?,
-            excerpt: row.try_get("excerpt")?,
             at_time: row.try_get("at_time")?,
             subject: row.try_get("subject")?,
             match_count: row.try_get("match_count")?,
@@ -110,6 +135,16 @@ mod tests {
         assert_eq!(pattern(r" 50%_a\b ").as_deref(), Some(r"%50\%\_a\\b%"));
     }
 
+    #[test]
+    fn previews_keep_whole_blocks_and_unicode() {
+        let block = "漢".repeat(1500);
+        let sample = format!("{block}\n\n{}", "x".repeat(547));
+        assert_eq!(preview("comment", sample), format!("{block}…"));
+        let exact = "漢".repeat(PREVIEW_LENGTH as usize);
+        assert_eq!(preview("definition", exact.clone()), exact);
+        assert_eq!(preview("mail", format!("{exact}字")), format!("{exact}…"));
+    }
+
     #[tokio::test]
     #[ignore = "requires a disposable PostgreSQL listing test database"]
     async fn all_pages_and_matching_threads() -> AppResult<()> {
@@ -130,6 +165,20 @@ mod tests {
         client
             .batch_execute(include_str!("../../migrations/V210__activity_browse.sql"))
             .await?;
+        let previews = select(&client, ListingQuery::default(), None).await?;
+        let excerpt = |title: &str| {
+            previews
+                .items
+                .iter()
+                .find(|item| item.title == title)
+                .unwrap()
+                .excerpt
+                .as_str()
+        };
+        assert_eq!(excerpt("Page"), "**Page** [Link](/wiki/Next)");
+        assert_eq!(excerpt("Root"), "**Text**<br>{coi}");
+        assert_eq!(excerpt("topic 125"), "<b>Mail</b>");
+        assert!(excerpt("blanu").ends_with("$x_{1}$ {blanu}"));
         for sort in [
             ListingSort::Newest,
             ListingSort::Oldest,

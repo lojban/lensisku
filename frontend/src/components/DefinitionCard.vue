@@ -311,13 +311,8 @@
       <!-- Definition Content -->
       <div v-if="(hasNotes || showNotesEdit) && definition.definitionid" class="mt-3 pt-2 border-t">
         <div v-if="hasNotes">
-          <div class="definition-card-content text-sm text-gray-600 bg-gray-50 rounded">
-            <LazyMathJax
-              v-if="notes"
-              :source-tag="sourceTag"
-              :content="notes"
-              :enable-markdown="true"
-            />
+          <div class="text-sm text-gray-600 bg-gray-50 rounded">
+            <DefinitionContent v-if="notes" :source-tag="sourceTag" :content="notes" />
           </div>
         </div>
       </div>
@@ -337,14 +332,13 @@
         {{ displayedFreeContent }}
       </div>
 
-      <div class="definition-card-content text-sm text-gray-700 mt-2">
-        <LazyMathJax
+      <div class="text-sm text-gray-700 mt-2">
+        <DefinitionContent
           :source-tag="sourceTag"
           :source-lang-id="definition.source_langid"
           :content="
             definition.definition || definition.free_content_back || definition.content || ''
           "
-          :enable-markdown="true"
         />
       </div>
       <!-- Additional Info -->
@@ -354,11 +348,10 @@
           class="w-full text-sm text-gray-600 bg-gray-100 p-2 rounded-md"
         >
           <h4 class="italic text-gray-600">{{ t('components.definitionCard.notesLabel') }}</h4>
-          <LazyMathJax
+          <DefinitionContent
             :source-tag="sourceTag"
             :source-lang-id="definition.source_langid"
             :content="definition.notes"
-            :enable-markdown="true"
           />
         </div>
         <!-- Gloss Keywords (glosswords) -->
@@ -392,11 +385,7 @@
           <h4 class="italic text-gray-600">
             {{ t('components.definitionCard.etymologyLabel') }}
           </h4>
-          <LazyMathJax
-            :source-tag="sourceTag"
-            :content="definition.etymology"
-            :enable-markdown="true"
-          />
+          <DefinitionContent :source-tag="sourceTag" :content="definition.etymology" />
         </div>
 
         <div v-if="hasMetadata" class="w-full mt-2">
@@ -465,11 +454,7 @@
                   </td>
 
                   <td class="px-3 py-2 text-gray-700">
-                    <LazyMathJax
-                      :source-tag="sourceTag"
-                      :content="ex.content ?? ''"
-                      :enable-markdown="true"
-                    />
+                    <DefinitionContent :source-tag="sourceTag" :content="ex.content ?? ''" />
                   </td>
 
                   <td class="px-3 py-2 whitespace-nowrap text-gray-500 text-xs">
@@ -827,7 +812,7 @@ import { useDateFormat } from '@/composables/useDateFormat'
 import { useError } from '@/composables/useError'
 import { isSemanticPreciseMatch } from '@/utils/searchQueryUtils'
 import AudioPlayer from './AudioPlayer.vue'
-import LazyMathJax from './LazyMathJax.vue'
+import DefinitionContent from './DefinitionContent.vue'
 const { t, tm, locale } = useI18n()
 const auth = useAuth()
 const route = useRoute()
@@ -1336,46 +1321,6 @@ const cancelDelete = () => {
   showDeleteConfirm.value = false
 }
 </script>
-
-<style scoped>
-.definition-card-content {
-  min-width: 0;
-  max-width: 100%;
-  overflow-wrap: anywhere;
-}
-
-.definition-card-content :deep(p) {
-  margin: 0.5em 0;
-}
-
-.definition-card-content :deep(a) {
-  overflow-wrap: anywhere;
-}
-
-.definition-card-content :deep(pre),
-.definition-card-content :deep(code) {
-  max-width: 100%;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  word-break: break-word;
-}
-
-.definition-card-content :deep(pre) {
-  overflow-x: auto;
-}
-
-.definition-card-content :deep(blockquote) {
-  margin: 0.75em 0;
-  border-left: 3px solid #d1d5db;
-  padding-left: 0.75rem;
-  color: #4b5563;
-}
-
-.definition-card-content :deep(ul),
-.definition-card-content :deep(ol) {
-  padding-left: 1.5rem;
-}
-</style>
 
 <style scoped>
 .definition-card-footer-slot {
