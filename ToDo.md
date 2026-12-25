@@ -253,3 +253,4 @@
 - [ ] production `web` container runs with `--log-driver=none`: give it a log driver or file so error ids can be looked up
 - [ ] literal version 1 sample test for collection import (see docs/file-formats.md)
 - [ ] `coturn.conf` / `coturn-dev.conf` carry TURN secrets in tracked files: move to env or the secrets file and rotate
+- [ ] Reconcile the dev mail archive with its search index. The index has 80,810 mail entries but the messages table is empty, so Activity cannot group threads or open the indexed messages.
