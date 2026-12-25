@@ -1,5 +1,6 @@
 <template>
   <div class="feed-page">
+    <h1 class="sr-only">{{ t('activityFeed.title') }}</h1>
     <div class="feed-page__header feed-page__header--tabs">
       <nav class="ui-tab-strip" :aria-label="t('activityFeed.title')">
         <RouterLink

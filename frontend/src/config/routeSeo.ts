@@ -1,3 +1,5 @@
+export const siteOrigin = 'https://lensisku.lojban.org'
+
 /** Fallback titles for pages excluded from search results. */
 export const routeTitles: Record<string, string> = {
   Tiktoknu: 'Lojban Learning Feed',

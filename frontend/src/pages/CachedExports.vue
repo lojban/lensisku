@@ -72,13 +72,14 @@ onMounted(async () => {
 <template>
   <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
     <div>
-      <h2 class="text-2xl font-bold text-gray-800">{{ t('cachedExports.title') }}</h2>
+      <h1 class="text-2xl font-bold text-gray-800">{{ t('cachedExports.title') }}</h1>
 
       <p class="text-gray-600 mt-2">{{ t('cachedExports.description') }}</p>
     </div>
 
     <div
-      v-if="exports.length > 0"
+      v-if="isLoading || exports.length > 0"
+      :class="{ invisible: isLoading }"
       class="text-sm text-gray-600 bg-gray-100 px-3 py-1.5 rounded-full font-medium shrink-0"
     >
       {{
@@ -103,7 +104,7 @@ onMounted(async () => {
     </div>
   </div>
 
-  <div v-if="isLoading" class="flex justify-center py-8">
+  <div v-if="isLoading" class="flex min-h-screen justify-center py-8">
     <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600" />
   </div>
 
@@ -121,9 +122,9 @@ onMounted(async () => {
         <div
           v-for="exportItem in filteredExports"
           :key="`${exportItem.source_language_tag}-${exportItem.language_tag}-${exportItem.format}-${exportItem.positive_scores_only}`"
-          class="p-4 hover:bg-gray-50 flex items-center justify-between"
+          class="gap-2 p-3 sm:p-4 hover:bg-gray-50 flex items-center justify-between"
         >
-          <div>
+          <div class="min-w-0 [overflow-wrap:anywhere]">
             <div class="font-medium text-gray-900">
               {{ exportItem.source_language_tag || 'jbo' }} → {{ exportItem.language_realname }} —
               {{ exportItem.format.toUpperCase() }}
@@ -137,9 +138,14 @@ onMounted(async () => {
 
             <div class="text-sm text-gray-500">{{ formatDate(exportItem.created_at) }}</div>
           </div>
-          <a :href="downloadHref(exportItem)" :download="exportItem.filename" class="ui-btn--read">
+          <a
+            :href="downloadHref(exportItem)"
+            :download="exportItem.filename"
+            class="ui-btn--read shrink-0"
+            :aria-label="t('cachedExports.download')"
+          >
             <DownloadIcon class="h-4 w-4" aria-hidden="true" />
-            {{ t('cachedExports.download') }}
+            <span class="hidden sm:inline">{{ t('cachedExports.download') }}</span>
           </a>
         </div>
       </div>

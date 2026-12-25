@@ -1,10 +1,11 @@
 <template>
   <div
-    v-if="providers.length"
+    v-if="pending || providers.length"
     class="auth-social-stack"
     :class="{ 'auth-social-stack--lingo': isLingo }"
   >
-    <div class="auth-social-divider" role="separator">
+    <div v-if="pending" class="h-[72px]" aria-hidden="true" />
+    <div v-else class="auth-social-divider" role="separator">
       <span class="auth-social-divider-line" />
       <span>{{ t('oauth.or') }}</span>
       <span class="auth-social-divider-line" />
@@ -36,7 +37,7 @@
         variant="neutral"
         size="lg"
         type="button"
-        class="w-full"
+        class="w-full max-sm:!px-2 max-sm:!text-sm"
         :loading="starting === provider.id"
         :disabled="!!starting"
         @click="start(provider.id)"
@@ -83,6 +84,7 @@ const props = defineProps<{
 }>()
 
 const { t } = useI18n()
+const pending = ref(true)
 const providers = ref<string[]>([])
 const starting = ref<string | null>(null)
 const error = ref('')
@@ -111,6 +113,8 @@ onMounted(async () => {
     providers.value = await fetchConfiguredSocialProviders()
   } catch {
     providers.value = []
+  } finally {
+    pending.value = false
   }
 })
 

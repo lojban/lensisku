@@ -171,7 +171,7 @@ const auth = useAuth()
 const redirectedFrom = computed(() =>
   typeof route.query.redirect_from === 'string' ? route.query.redirect_from : ''
 )
-const { t } = useI18n()
+const { t, locale } = useI18n()
 
 const loading = ref(true)
 const error = ref<string | null>(null)
@@ -212,7 +212,7 @@ useSeoHead({
     return summary || 'Read a Lojban wiki article about the language and its vocabulary.'
   }),
   pathWithoutLocale: wikiPathWithoutLocale,
-  canonical: wikiPathWithoutLocale,
+  canonical: () => `/${locale.value}${wikiPathWithoutLocale.value}`,
 })
 
 const encodedTitle = computed(() =>

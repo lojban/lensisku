@@ -5,6 +5,7 @@
     Embedded / no definition: simple stacked layout.
   -->
   <div :class="embedded ? undefined : useDefinitionSidebar ? 'discussion-page' : 'feed-page'">
+    <h1 v-if="!embedded && !useDefinitionSidebar" class="sr-only">{{ pageTitle }}</h1>
     <!-- Definition sidebar (standalone only) -->
     <template v-if="useDefinitionSidebar">
       <div
@@ -112,7 +113,7 @@
           <PanelLeft class="h-5 w-5" />
         </Button>
 
-        <h2 class="discussion-main__title">
+        <h1 class="discussion-main__title">
           <template v-if="!definitionId">
             <span class="discussion-main__title-label">{{ t('commentList.discussingEntry') }}</span>
             <RouterLink
@@ -142,7 +143,7 @@
               >{{ valsiDetails.word }}</span
             >
           </template>
-        </h2>
+        </h1>
 
         <div class="discussion-main__header-actions" @click.stop>
           <label
@@ -242,7 +243,10 @@
         <div class="space-y-4">
           <div
             class="comment-list-feed"
-            :class="{ 'comment-list-feed--embedded': embedded }"
+            :class="{
+              'comment-list-feed--embedded': embedded,
+              'min-h-screen': !embedded && isLoading,
+            }"
             :role="isLoading ? 'status' : undefined"
             :aria-busy="isLoading || undefined"
             :aria-live="isLoading ? 'polite' : undefined"
@@ -444,7 +448,7 @@ const route = useRoute()
 const router = useRouter()
 const auth = useAuth()
 const { showError } = useError() // Get showError function
-const { t } = useI18n()
+const { t, locale } = useI18n()
 
 const levelMap = new Map()
 
@@ -886,14 +890,28 @@ const metaDescription = computed(() => {
   return t('commentList.metaDescriptionDefault')
 })
 
-const canonicalPath = computed(() => route.fullPath)
+const discussionPath = computed(() => {
+  const params = new URLSearchParams()
+  for (const key of [
+    'valsi_id',
+    'natlang_word_id',
+    'definition_id',
+    'collection_id',
+    'comment_id',
+    'thread_id',
+  ]) {
+    const value = queryStr(route.query[key])
+    if (/^[1-9]\d*$/.test(value)) params.set(key, value)
+  }
+  return `${route.path.endsWith('/thread') ? '/comments/thread' : '/comments'}${params.size ? '?' + params : ''}`
+})
 
 if (!props.embedded) {
   useSeoHead({
-    pathWithoutLocale: '/comments',
+    pathWithoutLocale: discussionPath,
     title: pageTitle,
     description: metaDescription,
-    canonical: canonicalPath,
+    canonical: () => `/${locale.value}${discussionPath.value}`,
   })
 }
 

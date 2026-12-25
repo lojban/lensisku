@@ -1,7 +1,8 @@
 <template>
   <div class="feed-page">
     <FeedPageBody>
-      <div class="mt-3 space-y-4 pb-3">
+      <h1 class="sr-only">{{ t('seo.publicTitles.Home') }}</h1>
+      <div class="space-y-3 pb-3 sm:space-y-4">
         <!-- Skeletons: keep real controls out of the flow (no h-0 + space-y gap CLS) -->
         <template v-if="isInitialLoading">
           <SearchFormSkeleton />

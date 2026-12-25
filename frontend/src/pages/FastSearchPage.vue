@@ -1,5 +1,6 @@
 <template>
   <div class="feed-page">
+    <h1 class="sr-only">{{ pageTitle }}</h1>
     <FeedPageBody>
       <!-- Search and Filter Section -->
       <!-- Skeletons: keep real controls out of the flow (no h-0 + space-y gap CLS) -->
@@ -151,6 +152,7 @@
 </template>
 
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import LoadingSpinner from '@/components/LoadingSpinner.vue'
 import { ref, onMounted, watch, computed } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
@@ -277,7 +279,8 @@ const isInitialLoading = ref(true)
 const error = ref(null)
 const searchFormRef = ref(null)
 
-const pageTitle = computed(() => searchQuery.value?.trim() || 'Fast Search')
+const { t } = useI18n()
+const pageTitle = computed(() => searchQuery.value?.trim() || t('seo.publicTitles.FastSearch'))
 useSeoHead({ title: pageTitle, pathWithoutLocale: '/sutra_sisku' })
 
 // Filter state
