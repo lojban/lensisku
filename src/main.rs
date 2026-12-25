@@ -50,6 +50,14 @@ async fn main() -> AppResult<()> {
     dotenv().ok();
 
     env_logger::Builder::from_env(Env::default().default_filter_or("info")).init();
+    // The default hook prints the payload before HTTP middleware can catch it.
+    std::panic::set_hook(Box::new(|info| {
+        if let Some(location) = info.location() {
+            log::error!("panic at {}:{}", location.file(), location.line());
+        } else {
+            log::error!("panic at unknown location");
+        }
+    }));
     info!("Starting the Lojban Lens Search API");
 
     // Use ? directly as create_app_config now returns AppResult

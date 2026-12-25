@@ -28,6 +28,10 @@ These are the rules the lensisku backend follows, why, and where they are (or ar
 - Status mapping: validation → 400, auth → 403, missing resource → 404, everything else → 500.
 - Controllers keep their existing JSON/plain bodies (the frontend shows `response.data.error`);
   `AppError`'s own `ResponseError` body differs, so it is not used blindly in older controllers.
+- Access logs record status, size and duration. Shared error handlers record incident IDs
+  with status or error category, and panic hooks report source locations. Keep request URLs,
+  panic payloads and raw upstream bodies out of those logs. Generic 5xx responses use no-store.
+  Actix defaults to nosniff, same-origin framing and strict-origin-when-cross-origin referrers.
 - Logging goes through the `log` crate; no `println!`/`eprintln!` outside tests.
 
 ## 3. Performance
