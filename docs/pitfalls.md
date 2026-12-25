@@ -37,6 +37,9 @@ templates bake secret values into the image as `ENV`.
 
 ## Deploying
 
+**Security headers appeared twice on dev.** The hosting proxy already set them on API responses.
+- Check an uncached response through the proxy before adding defaults in Actix.
+
 **Changing a template or `secrets` does nothing until the image is rebuilt.** The containers repo fills the
 Dockerfiles from `config` and `secrets` at build time.
 - After a change there: `./build_image.sh <container>`, then restart the service, and check the running

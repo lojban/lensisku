@@ -164,7 +164,6 @@ pub async fn start_server(
             })
             .wrap(cors)
             .wrap(RateLimiter::default())
-            .wrap(response_headers())
             .app_data(web::Data::new(pool.clone()))
             .app_data(worker_parsers_data.clone()) // Pass the worker-specific parser map
             .app_data(perm_cache.clone())
@@ -211,39 +210,4 @@ pub async fn start_server(
     .run()
     .await
     .map_err(AppError::Io)
-}
-
-fn response_headers() -> actix_web::middleware::DefaultHeaders {
-    actix_web::middleware::DefaultHeaders::new()
-        .add(("X-Content-Type-Options", "nosniff"))
-        .add(("Referrer-Policy", "strict-origin-when-cross-origin"))
-        .add(("X-Frame-Options", "SAMEORIGIN"))
-}
-
-#[actix_web::test]
-async fn response_policy_covers_errors_and_respects_stricter_handlers() {
-    use actix_web::{test, HttpResponse};
-    let app = test::init_service(App::new().wrap(response_headers()).route(
-        "/",
-        web::get().to(|| async {
-            HttpResponse::Ok()
-                .insert_header(("Referrer-Policy", "no-referrer"))
-                .finish()
-        }),
-    ))
-    .await;
-    for (path, policy) in [
-        ("/", "no-referrer"),
-        ("/missing", "strict-origin-when-cross-origin"),
-    ] {
-        let response =
-            test::call_service(&app, test::TestRequest::get().uri(path).to_request()).await;
-        for (name, value) in [
-            ("referrer-policy", policy),
-            ("x-content-type-options", "nosniff"),
-            ("x-frame-options", "SAMEORIGIN"),
-        ] {
-            assert_eq!(response.headers().get(name).unwrap(), value);
-        }
-    }
 }
