@@ -255,3 +255,4 @@
 - [ ] literal version 1 sample test for collection import (see docs/file-formats.md)
 - [ ] `coturn.conf` / `coturn-dev.conf` carry TURN secrets in tracked files: move to env or the secrets file and rotate
 - [ ] Reconcile the dev mail archive with its search index. The index has 80,810 mail entries but the messages table is empty, so Activity cannot group threads or open the indexed messages.
+- [ ] Complete chat attachments, notification muting and WebRTC peer selection with isolated two-client tests before exposing those controls. Verify group administration and older history pagination.

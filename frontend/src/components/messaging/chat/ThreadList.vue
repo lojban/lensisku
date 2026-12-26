@@ -3,14 +3,14 @@
     <div
       v-for="thread in threads"
       :key="thread.thread_id"
-      class="message-thread-card message-thread-card--clickable flex items-center gap-3 p-3 sm:p-4"
+      class="message-thread-card message-thread-card--clickable flex items-center gap-2 p-2 sm:p-4"
       :class="{ 'bg-blue-50/60': thread.unread_count > 0 }"
       @click="$emit('thread-click', thread)"
     >
       <!-- Avatar -->
       <div class="shrink-0">
         <div class="relative">
-          <div class="avatar-placeholder-sm">
+          <div class="avatar-placeholder-sm !w-10 !h-10">
             {{ getThreadInitials(thread) }}
           </div>
           <!-- Online indicator for direct messages -->
@@ -24,17 +24,23 @@
       <!-- Thread Info -->
       <div class="min-w-0 flex-1">
         <div class="flex items-center justify-between gap-2 mb-0.5">
-          <h3 class="link-heading-primary">
-            {{ getThreadDisplayName(thread) }}
+          <h3 class="min-w-0 flex-1 text-base font-semibold text-blue-700">
+            <button
+              type="button"
+              class="block w-full text-left hover:underline"
+              @click.stop="$emit('thread-click', thread)"
+            >
+              <span class="block truncate">{{ getThreadDisplayName(thread) }}</span>
+            </button>
           </h3>
-          <span class="card-meta-date whitespace-nowrap">
+          <span class="shrink-0 card-meta-date whitespace-nowrap">
             {{ formatTime(thread.last_message_at || thread.updated_at) }}
           </span>
         </div>
 
         <div class="flex items-center justify-between gap-2">
-          <p class="card-description truncate">
-            {{ thread.last_message_preview || 'No messages yet' }}
+          <p class="min-w-0 truncate text-sm text-gray-600">
+            {{ thread.last_message_preview || t('messaging.blank') }}
           </p>
           <div class="flex items-center gap-2 shrink-0">
             <!-- Unread count badge -->
@@ -60,14 +66,14 @@
           class="mt-1 flex items-center gap-1 text-xs text-gray-500"
         >
           <Users class="h-3 w-3" />
-          {{ thread.participant_count }} members
+          {{ t('messaging.people') }} · {{ thread.participant_count }}
         </div>
       </div>
 
       <!-- Actions -->
       <div class="shrink-0">
         <div class="relative">
-          <IconButtonGhost @click.stop="toggleThreadMenu(thread)">
+          <IconButtonGhost :aria-label="t('messaging.info')" @click.stop="toggleThreadMenu(thread)">
             <MoreVertical class="h-4 w-4" />
           </IconButtonGhost>
 
@@ -82,42 +88,30 @@
               class="block w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100"
               @click.stop="markAsRead(thread)"
             >
-              Mark as read
+              {{ t('messaging.read') }}
             </Button>
-            <Button
-              variant="neutral"
-              type="button"
-              class="block w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100"
-              @click.stop="muteThread(thread)"
-            >
-              Mute notifications
-            </Button>
+
             <Button
               variant="neutral"
               type="button"
               class="block w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50"
               @click.stop="$emit('thread-delete', thread)"
             >
-              Delete conversation
+              {{ t('messaging.delete') }}
             </Button>
           </div>
         </div>
       </div>
     </div>
-
-    <!-- Empty state -->
-    <div v-if="threads.length === 0" class="empty-state-panel">
-      <MessageCircle class="h-12 w-12 text-gray-400 mb-4" />
-      <h3 class="text-lg font-medium text-gray-900 mb-2">No conversations</h3>
-      <p class="text-gray-500">Start a new conversation to see it here</p>
-    </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
+const { t, locale } = useI18n()
 import { Button, IconButtonGhost } from '@packages/ui'
 import { ref, onMounted, onUnmounted } from 'vue'
-import { MessageCircle, Users, User, MoreVertical } from '@lucide/vue'
+import { Users, User, MoreVertical } from '@lucide/vue'
 import { useAuth } from '@/composables/useAuth'
 import { usePresence } from '@/services/messaging/PresenceService'
 import { markThreadRead } from '@/services/messaging/messagingApi'
@@ -149,10 +143,10 @@ const getThreadDisplayName = (thread: Thread): string => {
 
   if (thread.thread_type === 'direct' && thread.participants) {
     const otherParticipant = thread.participants.find((p) => p.user_id !== auth.state.userId)
-    return otherParticipant?.username || 'Unknown User'
+    return otherParticipant?.username || t('messaging.direct')
   }
 
-  return thread.thread_type === 'group' ? 'Group Chat' : 'Unknown'
+  return thread.thread_type === 'group' ? t('messaging.group') : t('messaging.inbox')
 }
 
 const getThreadInitials = (thread: Thread): string => {
@@ -181,25 +175,10 @@ const getOtherParticipantId = (thread: Thread): number => {
 
 const formatTime = (timestamp: string): string => {
   const date = new Date(timestamp)
-  const now = new Date()
-  const diffMs = now.getTime() - date.getTime()
-  const diffMins = Math.floor(diffMs / 60000)
-  const diffHours = Math.floor(diffMins / 60)
-  const diffDays = Math.floor(diffHours / 24)
-
-  if (diffMins < 1) {
-    return 'now'
-  } else if (diffMins < 60) {
-    return `${diffMins}m`
-  } else if (diffHours < 24) {
-    return `${diffHours}h`
-  } else if (diffDays < 7) {
-    return `${diffDays}d`
-  } else {
-    return date.toLocaleDateString()
-  }
+  return date.toDateString() === new Date().toDateString()
+    ? date.toLocaleTimeString(locale.value, { hour: '2-digit', minute: '2-digit' })
+    : date.toLocaleDateString(locale.value, { month: 'numeric', day: 'numeric' })
 }
-
 const toggleThreadMenu = (thread: Thread) => {
   if (activeMenu.value === thread.thread_id) {
     activeMenu.value = null
@@ -212,14 +191,9 @@ const markAsRead = async (thread: Thread) => {
   try {
     await markThreadRead(thread.thread_id)
     thread.unread_count = 0
-  } catch (error) {
-    console.error('Failed to mark thread read:', error)
+  } catch {
+    window.alert(t('messaging.error'))
   }
-  activeMenu.value = null
-}
-
-const muteThread = (_thread: Thread) => {
-  // Implementation would call API to mute notifications
   activeMenu.value = null
 }
 

@@ -579,7 +579,13 @@ const baseRoutes: Array<RouteRecordRaw> = [
     path: '/messages',
     name: 'Messages',
     component: () => import('../pages/messaging/MessagesPage.vue'),
-    meta: { requiresAuth: true },
+    meta: {
+      requiresAuth: true,
+      fullHeight: true,
+      hideFab: true,
+      hideFooter: true,
+      contentTopPaddingMainOnly: true,
+    },
   },
   {
     path: '/messages/:threadId',
@@ -600,13 +606,25 @@ const baseRoutes: Array<RouteRecordRaw> = [
     path: '/messages/new',
     name: 'NewChat',
     component: () => import('../pages/messaging/NewChatPage.vue'),
-    meta: { requiresAuth: true },
+    meta: {
+      requiresAuth: true,
+      fullHeight: true,
+      hideFab: true,
+      hideFooter: true,
+      contentTopPaddingMainOnly: true,
+    },
   },
   {
     path: '/call/:callId',
     name: 'VideoCall',
     component: () => import('../pages/messaging/CallPage.vue'),
-    meta: { requiresAuth: true },
+    meta: {
+      requiresAuth: true,
+      fullHeight: true,
+      hideFab: true,
+      hideFooter: true,
+      contentTopPaddingMainOnly: true,
+    },
     props: (route) => ({
       callId: route.params.callId as string,
     }),

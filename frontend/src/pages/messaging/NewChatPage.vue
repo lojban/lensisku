@@ -6,11 +6,12 @@
         <Button
           variant="neutral"
           class="p-2 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-full"
-          @click="$router.back()"
+          @click="router.push(localePath('/messages'))"
         >
-          <ArrowLeft class="h-5 w-5" />
+          <span class="sr-only">{{ t('messaging.inbox') }}</span
+          ><ArrowLeft class="h-5 w-5" />
         </Button>
-        <h1 class="text-lg font-semibold text-gray-900">New Conversation</h1>
+        <h1 class="text-lg font-semibold text-gray-900">{{ t('messaging.new') }}</h1>
       </div>
     </header>
 
@@ -19,7 +20,7 @@
       <NewChatModal
         :is-full-page="true"
         :existing-threads="[]"
-        @close="$router.back()"
+        @close="router.push(localePath('/messages'))"
         @thread-created="openChat"
         @open-thread="openChat"
       />
@@ -28,9 +29,13 @@
 </template>
 
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
+const { t } = useI18n()
 import { useSeoHead } from '@/composables/useSeoHead'
 
-useSeoHead({ title: 'New conversation', robots: 'noindex, nofollow' })
+import { useLocalePath } from '@/composables/useLocalePath'
+const localePath = useLocalePath()
+useSeoHead({ title: () => t('messaging.new'), robots: 'noindex, nofollow' })
 import { Button } from '@packages/ui'
 import { useRouter } from 'vue-router'
 import { ArrowLeft } from '@lucide/vue'
@@ -40,18 +45,6 @@ import type { Thread } from '@/types/messaging'
 const router = useRouter()
 
 const openChat = (thread: Thread) => {
-  router.push(`/messages/${thread.thread_id}`)
+  router.push(localePath(`/messages/${thread.thread_id}`))
 }
 </script>
-
-<style scoped>
-.new-chat-page {
-  @apply min-h-screen;
-}
-
-@media (max-width: 640px) {
-  .new-chat-page {
-    @apply h-screen;
-  }
-}
-</style>
