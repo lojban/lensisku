@@ -5,8 +5,9 @@
       <slot name="before" />
       <slot name="collection-matches-before" />
       <template v-if="collectionMatches.length || showGlobalDictionaryBanner">
-        <div v-for="def in collectionMatches" :key="collectionCardKey(def)">
+        <div v-for="(def, index) in collectionMatches" :key="collectionCardKey(def)">
           <DefinitionCard
+            :eager-content="index < 3"
             :definition="def"
             :languages="languages"
             :is-loading="props.isLoading"
@@ -58,8 +59,9 @@
         </div>
       </AlertComponent>
       <template v-for="(batch, batchIndex) in definitionBatches" :key="batchIndex">
-        <div v-for="def in batch" v-show="isVisible(batchIndex)" :key="def.definitionid">
+        <div v-for="(def, index) in batch" v-show="isVisible(batchIndex)" :key="def.definitionid">
           <DefinitionCard
+            :eager-content="batchIndex === 0 && Number(index) < 3"
             :definition="def"
             :languages="languages"
             :is-loading="props.isLoading"

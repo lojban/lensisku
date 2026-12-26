@@ -62,6 +62,7 @@
               class="bg-red-50 p-2 rounded text-sm mb-1"
             >
               <LazyMathJax
+                :eager="eager"
                 :source-tag="sourceTag"
                 :content="diffChange.old_value ?? ''"
                 :enable-markdown="true"
@@ -73,6 +74,7 @@
               class="bg-green-50 p-2 rounded text-sm"
             >
               <LazyMathJax
+                :eager="eager"
                 :source-tag="sourceTag"
                 :content="diffChange.new_value ?? ''"
                 :enable-markdown="true"
@@ -88,6 +90,7 @@
               class="p-2 rounded text-sm"
             >
               <LazyMathJax
+                :eager="eager"
                 :source-tag="sourceTag"
                 :content="diffChange.new_value || diffChange.old_value || ''"
                 :enable-markdown="true"
@@ -114,6 +117,7 @@ export type DiffChange = {
 }
 
 const props = defineProps({
+  eager: Boolean,
   changes: {
     type: Array as PropType<DiffChange[] | undefined>,
     default: undefined,

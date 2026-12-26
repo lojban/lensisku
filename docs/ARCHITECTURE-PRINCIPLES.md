@@ -113,7 +113,8 @@ These are the rules the lensisku backend follows, why, and where they are (or ar
   navigation state and fragments. The mobile header and menu share a 3rem height offset below
   1024px. Reserve space for counts and delayed content so the footer stays clear during loading.
 - Render the first three dictionary card bodies and notes and the first five Activity Wiki or
-  definition previews at mount. Later cards wait for
+  definition previews at mount. Render the current lesson and collection summary, and bound
+  initial News rendering to the leading rows and groups. Later cards wait for
   viewport proximity. If a render finishes after the target node changes, discard its result.
   The route host contains child margins so a full-width header cannot move the loading frame.
 - Header navigation uses disclosure buttons with native Tab order. Escape returns focus to
