@@ -114,3 +114,9 @@ Render submission feedback below the form with an alert role and keep the retry 
 
 The SPA fallback returned HTTP 200 with homepage metadata for source-tagged entries.
 Check initial HTML for both URL forms in every locale, including the canonical and alternate links.
+
+### Grading with a busy connection pool
+
+Grading held a connection while waiting for another to schedule the review. A failed
+review could also leave a saved quiz attempt. Pass the original transaction through
+scheduling and test both success and rollback with a one-connection pool.
