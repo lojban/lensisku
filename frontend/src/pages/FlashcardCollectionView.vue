@@ -120,6 +120,7 @@
           </div>
         </template>
       </CollectionPageHeader>
+      <PageSkeleton v-if="!collection && isLoading" class="min-h-screen" :rows="5" />
       <div v-show="collection || !isLoading" class="flex flex-col gap-4">
         <!-- Anonymous: sign-in prompt -->
         <div
@@ -227,7 +228,7 @@
             :focus-level-id="focusLevelId"
             @changed="loadItemLevels"
           >
-            <template #item="{ item: card }">
+            <template #item="{ item: card, eager }">
               <div
                 :data-item-id="card.flashcard.item_id"
                 :class="{
@@ -311,6 +312,7 @@
 
                 <div class="mt-1 w-full text-sm text-gray-600">
                   <LazyMathJax
+                    :eager="eager"
                     :content="card.flashcard.definition ?? card.flashcard.free_content_back"
                   />
                 </div>
@@ -334,7 +336,12 @@
                 </div>
 
                 <div v-if="card.flashcard.notes" class="mt-1 text-xs text-gray-500">
-                  Notes: <LazyMathJax :content="card.flashcard.notes" :enable-markdown="true" />
+                  {{ t('components.definitionCard.notesLabel') }}
+                  <LazyMathJax
+                    :eager="eager"
+                    :content="card.flashcard.notes"
+                    :enable-markdown="true"
+                  />
                 </div>
 
                 <div
@@ -706,7 +713,7 @@ watch(
 )
 
 const { t, locale } = useI18n()
-const pageTitle = ref('Flashcards')
+const pageTitle = ref(t('seo.publicTitles.FlashcardCollection'))
 useSeoHead({ title: pageTitle })
 
 const isAnonView = computed(() => !auth.state.isLoggedIn)
