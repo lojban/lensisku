@@ -42,6 +42,7 @@
         <Input
           v-model="chatSearchQuery"
           type="search"
+          data-live-search
           search-icon
           autocomplete="off"
           class="assistant-input-search"
@@ -479,6 +480,7 @@
 
 <script setup lang="ts">
 import { Button, IconButtonGhost, Input, Textarea } from '@packages/ui'
+import { createIdleLiveSearchBlur } from '@/utils/liveSearchBlur'
 import { ref, watch, nextTick, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useDebounceFn, useMediaQuery, onKeyStroke } from '@vueuse/core'
@@ -1167,6 +1169,11 @@ onMounted(async () => {
     })
   })
 })
+
+// Once the user stops typing in the live search, drop focus so the mobile keyboard closes.
+const idleSearchBlur = createIdleLiveSearchBlur()
+watch(chatSearchQuery, (q) => idleSearchBlur.schedule(q))
+onBeforeUnmount(() => idleSearchBlur.cancel())
 
 onBeforeUnmount(() => {
   stopRemoteStreamRecovery()

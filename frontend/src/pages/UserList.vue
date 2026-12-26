@@ -80,7 +80,8 @@
 
 <script setup lang="ts">
 import { Languages, Shield, Users } from '@lucide/vue'
-import { ref, computed, onMounted, watch } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
+import { createIdleLiveSearchBlur } from '@/utils/liveSearchBlur'
 import { useI18n } from 'vue-i18n'
 import { useRouter, useRoute } from 'vue-router'
 
@@ -466,6 +467,11 @@ watch(
   },
   { immediate: true }
 )
+
+// Once the user stops typing in the live search, drop focus so the mobile keyboard closes.
+const idleSearchBlur = createIdleLiveSearchBlur()
+watch(searchQuery, (q) => idleSearchBlur.schedule(q))
+onBeforeUnmount(() => idleSearchBlur.cancel())
 
 // Reactive page title
 const pageTitle = ref('Users')

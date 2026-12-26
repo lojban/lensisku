@@ -317,8 +317,8 @@
           </Teleport>
           <LoadingSpinner v-if="auth.state.isLoading" variant="page" />
           <div
-            class="relative min-h-0 min-w-0 flow-root"
-            :class="route.meta.fullHeight ? 'full-height-route-host h-full' : ''"
+            class="relative min-h-0 min-w-0"
+            :class="route.meta.fullHeight ? 'full-height-route-host h-full' : 'flow-root'"
           >
             <router-view v-if="!auth.state.isLoading" v-slot="{ Component, route: childRoute }">
               <component

@@ -32,6 +32,7 @@
             v-model="searchQuery"
             type="text"
             search-icon
+            data-live-search
             :placeholder="t('messaging.search')"
             :aria-label="t('messaging.search')"
             class="input-field !min-h-11"
@@ -119,6 +120,7 @@
 
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
+import { createIdleLiveSearchBlur } from '@/utils/liveSearchBlur'
 const { t } = useI18n()
 import { useSeoHead } from '@/composables/useSeoHead'
 
@@ -265,6 +267,12 @@ onMounted(() => {
     { immediate: true }
   )
 })
+
+// Once the user stops typing in the live search, drop focus so the mobile keyboard closes.
+const idleSearchBlur = createIdleLiveSearchBlur()
+watch(searchQuery, (q) => idleSearchBlur.schedule(q))
+onUnmounted(() => idleSearchBlur.cancel())
+
 onUnmounted(() => {
   version++
   webSocketService.off('message:new', refresh)

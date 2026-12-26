@@ -104,6 +104,7 @@ defineExpose({ focus })
         ref="inputRef"
         v-model="query"
         type="text"
+        data-live-search
         :placeholder="placeholder"
         :aria-label="ariaLabel || placeholder"
         :search-icon="showSearchIcon"

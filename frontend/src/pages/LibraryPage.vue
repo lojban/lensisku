@@ -50,6 +50,7 @@
           <Input
             v-model="searchQuery"
             type="text"
+            data-live-search
             class="input-field w-full min-w-0 sm:max-w-md"
             :placeholder="t('collectionList.searchPlaceholderCollections')"
           />
@@ -189,6 +190,7 @@
 
 <script setup lang="ts">
 import PageSkeleton from '@/components/skeletons/PageSkeleton.vue'
+import { createIdleLiveSearchBlur } from '@/utils/liveSearchBlur'
 import { CirclePlus, CalendarDays, Calendar, Trophy, ArrowDown } from '@lucide/vue'
 import { ref, computed, onBeforeUnmount, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
@@ -423,4 +425,9 @@ onMounted(() => {
 onBeforeUnmount(() => {
   if (searchDebounceTimer) clearTimeout(searchDebounceTimer)
 })
+
+// Once the user stops typing in the live search, drop focus so the mobile keyboard closes.
+const idleSearchBlur = createIdleLiveSearchBlur()
+watch(searchQuery, (q) => idleSearchBlur.schedule(q))
+onBeforeUnmount(() => idleSearchBlur.cancel())
 </script>

@@ -15,6 +15,7 @@
             id="semantic-graph-search"
             v-model="searchQuery"
             type="search"
+            data-live-search
             class="input-field sg-search-input w-full min-w-0 max-w-full"
             :placeholder="t('semanticGraph.anchorPlaceholder')"
             :aria-label="t('semanticGraph.anchorPlaceholder')"
@@ -184,6 +185,7 @@
 
 <script setup lang="ts">
 import LoadingSpinner from '@/components/LoadingSpinner.vue'
+import { blurLiveSearchAfterResults } from '@/utils/liveSearchBlur'
 import { Button, FileInput, Input, ExportIcon, ImportIcon } from '@packages/ui'
 import { RotateCcw } from '@lucide/vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
@@ -628,6 +630,8 @@ async function runDebouncedSearchBuild() {
     return
   }
   await buildGraph()
+  // Graph for this query is displayed: release the search box focus (closes the mobile keyboard).
+  void blurLiveSearchAfterResults(q)
 }
 
 function scheduleSearchBuild() {

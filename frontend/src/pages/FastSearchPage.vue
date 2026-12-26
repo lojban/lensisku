@@ -192,6 +192,7 @@ import {
   queryStr,
 } from '@/utils/routeQuery'
 import { normalizeSearchQuery } from '@/utils/searchQueryUtils'
+import { blurLiveSearchAfterResults } from '@/utils/liveSearchBlur'
 import {
   mapCollectionItemToDefinition,
   type CollectionDefinitionCard,
@@ -385,21 +386,6 @@ const fetchDefinitions = async (page: number, search = '') => {
   }
 }
 
-/**
- * Search runs live (debounced while typing), so when results arrive drop focus from the
- * search box (hiding the mobile keyboard) only if the user has not kept typing: the box
- * still holds the query these results were fetched for.
- */
-const blurSearchInputAfterResults = async (resultsQuery: string) => {
-  await nextTick()
-  if (typeof document === 'undefined') return
-  const active = document.activeElement
-  if (!(active instanceof HTMLInputElement) || !active.closest('.search-form')) return
-  const typed = String(normalizeSearchQuery(active.value) ?? '').trim()
-  if (typed !== (resultsQuery || '').trim()) return
-  active.blur()
-}
-
 const fetchData = async () => {
   if (!searchQuery.value.trim() && !hasActiveSearchFilters(filters.value)) {
     collectionMatches.value = []
@@ -588,7 +574,7 @@ watch(
         !isInitialLoading.value &&
         (searchQuery.value.trim() || hasActiveSearchFilters(filters.value))
       ) {
-        await blurSearchInputAfterResults(searchQuery.value)
+        await blurLiveSearchAfterResults(searchQuery.value)
       }
     }
   },

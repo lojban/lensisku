@@ -529,8 +529,9 @@
 
 <script setup lang="ts">
 import PageSkeleton from '@/components/skeletons/PageSkeleton.vue'
+import { createIdleLiveSearchBlur } from '@/utils/liveSearchBlur'
 import { ArrowLeft, List, Loader2, Package, Undo2 } from '@lucide/vue'
-import { computed, nextTick, onMounted, ref, watch, watchEffect } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, watchEffect } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import {
@@ -903,6 +904,11 @@ function bulkRowMatchesFilter(front: string, back: string, q: string): boolean {
   const hay = `${front ?? ''}\n${back ?? ''}`.toLowerCase()
   return hay.includes(needle)
 }
+
+// Once the user stops typing in the live search, drop focus so the mobile keyboard closes.
+const idleSearchBlur = createIdleLiveSearchBlur()
+watch(bulkFilterQuery, (q) => idleSearchBlur.schedule(q))
+onBeforeUnmount(() => idleSearchBlur.cancel())
 
 const isBulkFilterActive = computed(() => bulkFilterQuery.value.trim() !== '')
 

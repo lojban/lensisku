@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { Button, DownloadIcon } from '@packages/ui'
 import { File } from '@lucide/vue'
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
+import { createIdleLiveSearchBlur } from '@/utils/liveSearchBlur'
 import { useI18n } from 'vue-i18n'
 
 import PublicDomainNotice from '@/components/PublicDomainNotice.vue'
@@ -17,6 +18,11 @@ const exports = ref([])
 const searchQuery = ref('')
 const isLoading = ref(true)
 const loadFailed = ref(false)
+
+// Once the user stops typing in the live search, drop focus so the mobile keyboard closes.
+const idleSearchBlur = createIdleLiveSearchBlur()
+watch(searchQuery, (q) => idleSearchBlur.schedule(q))
+onBeforeUnmount(() => idleSearchBlur.cancel())
 
 const hasActiveSearch = computed(() => (searchQuery.value || '').trim().length > 0)
 

@@ -266,7 +266,8 @@ import {
   ToolbarSelectDropdown,
   ToolbarSelectDropdownItem,
 } from '@packages/ui'
-import { ref, computed, onMounted, watch } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
+import { createIdleLiveSearchBlur } from '@/utils/liveSearchBlur'
 import { RouterLink, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 
@@ -321,6 +322,11 @@ const urlTriggerLabel = computed(() => {
   if (urlFilter.value === 'no') return t('languageList.filters.url.noUrl')
   return t('languageList.filters.all')
 })
+
+// Once the user stops typing in the live search, drop focus so the mobile keyboard closes.
+const idleSearchBlur = createIdleLiveSearchBlur()
+watch(searchQuery, (q) => idleSearchBlur.schedule(q))
+onBeforeUnmount(() => idleSearchBlur.cancel())
 
 const filteredLanguages = computed(() => {
   const q = (searchQuery.value || '').trim().toLowerCase()

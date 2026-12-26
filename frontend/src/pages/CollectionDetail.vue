@@ -1127,6 +1127,7 @@
 
 <script setup lang="ts">
 import PageSkeleton from '@/components/skeletons/PageSkeleton.vue'
+import { blurLiveSearchAfterResults } from '@/utils/liveSearchBlur'
 import {
   GalleryHorizontalEnd,
   GalleryVerticalIcon,
@@ -2050,6 +2051,7 @@ const fetchWaves = async (page: number) => {
     waveItems.value = response.data.items || []
     waveTotal.value = response.data.total || 0
     waveCurrentPage.value = page
+    void blurLiveSearchAfterResults(q)
   } catch (e) {
     const err = e as { name?: string; code?: string; message?: string }
     if (
@@ -2336,6 +2338,8 @@ const fetchItems = async () => {
 
     paginatedItems.value = data
     void focusRequestedItem()
+    // Search results are displayed: release the search box focus (closes the mobile keyboard).
+    void blurLiveSearchAfterResults(trimmedQuery)
 
     // Check if we need to open edit modal from query param
     if (editItemId.value) {
@@ -2567,6 +2571,7 @@ const performSearchDefinitions = async () => {
     }
 
     addItemResults.value = response.data.definitions
+    void blurLiveSearchAfterResults(searchQuery.value)
   } catch (error) {
     // Ignore abort errors
     if (
