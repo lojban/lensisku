@@ -2,7 +2,7 @@
   <div class="auth-glass-page-shell">
     <AuthGlassCard>
       <div v-if="!sessionId" class="w-full space-y-6">
-        <h2 class="auth-glass-title">{{ t('passwordReset.resetTitle') }}</h2>
+        <h1 class="auth-glass-title mb-5">{{ t('passwordReset.resetTitle') }}</h1>
 
         <form class="space-y-6 w-full" @submit.prevent="requestPasswordReset">
           <div>
@@ -25,7 +25,7 @@
           <Button
             variant="neutral-slate"
             type="submit"
-            class="auth-form-wide-submit h-8"
+            class="auth-form-wide-submit"
             :disabled="isLoading || !email"
           >
             <template v-if="isLoading">
@@ -36,17 +36,17 @@
           </Button>
         </form>
         <!-- Error Display -->
-        <AlertComponent v-if="error" type="error" class="mx-auto">
+        <AlertComponent v-if="error" role="alert" type="error" class="mt-4 break-words">
           {{ error.message }}
         </AlertComponent>
         <!-- Success Message -->
-        <AlertComponent v-if="requestSent" type="success" class="mx-auto">
+        <AlertComponent v-if="requestSent" type="success" role="status" class="mt-4">
           {{ t('passwordReset.requestSentSuccess') }}
         </AlertComponent>
       </div>
       <!-- Reset Password Form -->
       <div v-else class="w-full">
-        <h2 class="auth-glass-title">{{ t('passwordReset.setNewPasswordTitle') }}</h2>
+        <h1 class="auth-glass-title mb-5">{{ t('passwordReset.setNewPasswordTitle') }}</h1>
 
         <form class="space-y-6 w-full" @submit.prevent="resetPassword">
           <div>
@@ -104,7 +104,7 @@
           <Button
             variant="neutral-slate"
             type="submit"
-            class="auth-form-wide-submit h-8"
+            class="auth-form-wide-submit"
             :disabled="isLoading || !isValidPasswordReset"
           >
             <template v-if="isLoading">
@@ -115,7 +115,9 @@
           </Button>
         </form>
         <!-- Error Display -->
-        <div v-if="error" class="mb-4 text-center text-red-600">{{ error.message }}</div>
+        <AlertComponent v-if="error" role="alert" type="error" class="mt-4 break-words">{{
+          error.message
+        }}</AlertComponent>
         <!-- Success Message -->
         <div
           v-if="resetSuccess"

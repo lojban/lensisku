@@ -104,3 +104,8 @@ Remove absent values and clean up placeholders left by older clients.
 
 An undefined href on the shared Button overwrote Vue Router’s generated link on the payment
 return page. Pass href only to native anchors and verify router buttons expose a working link.
+
+### Account form alerts
+
+The global error overlay covered the login button on narrow screens.
+Render submission feedback below the form with an alert role and keep the retry action visible.

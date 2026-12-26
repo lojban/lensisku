@@ -82,6 +82,10 @@
         </div>
       </form>
 
+      <AlertComponent v-if="formError" role="alert" type="error" class="mt-4 w-full break-words">
+        {{ formError }}
+      </AlertComponent>
+
       <p class="mt-4 w-full text-center text-sm text-gray-600">
         {{ t('signupPage.haveAccountPrompt') }}
         <RouterLink
@@ -107,7 +111,7 @@ import { useI18n } from 'vue-i18n'
 
 import { signup } from '@/api'
 import { useAuth } from '@/composables/useAuth'
-import { useError } from '@/composables/useError'
+import AlertComponent from '@/components/AlertComponent.vue'
 import { useSeoHead } from '@/composables/useSeoHead'
 import SocialLoginButtons from '@/components/SocialLoginButtons.vue'
 
@@ -118,13 +122,13 @@ const showPassword = ref(false)
 const isLoading = ref(false)
 const router = useRouter()
 const auth = useAuth()
-const { showError, clearError } = useError()
+const formError = ref('')
 const { t } = useI18n()
 
 useSeoHead({ title: t('signupPage.title'), robots: 'noindex, nofollow' })
 
 const performSignup = async () => {
-  clearError()
+  formError.value = ''
   isLoading.value = true
   try {
     const response = await signup({
@@ -140,13 +144,13 @@ const performSignup = async () => {
     }
   } catch (err) {
     if (err.response?.status === 409 || err.response?.data?.error === 'user_exists') {
-      showError(t('signupPage.userExists'))
+      formError.value = t('signupPage.userExists')
     } else if (err.response?.data?.error_description) {
-      showError(err.response.data.error_description)
+      formError.value = err.response.data.error_description
     } else if (err.response?.data?.error) {
-      showError(err.response.data.error)
+      formError.value = err.response.data.error
     } else {
-      showError(t('signupPage.signupError'))
+      formError.value = t('signupPage.signupError')
     }
   } finally {
     isLoading.value = false

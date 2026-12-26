@@ -1,7 +1,7 @@
 <template>
   <div class="auth-glass-page-shell">
     <AuthGlassCard>
-      <h2 class="auth-glass-title auth-glass-title--spaced">{{ t('changePassword.title') }}</h2>
+      <h1 class="auth-glass-title auth-glass-title--spaced">{{ t('changePassword.title') }}</h1>
       <!-- Step 1: Current Password -->
       <form
         v-if="!verificationId"
@@ -28,7 +28,7 @@
         <Button
           variant="neutral"
           type="submit"
-          class="auth-form-wide-submit ui-btn--neutral-slate h-8"
+          class="auth-form-wide-submit ui-btn--neutral-slate"
           :disabled="isLoading || !currentPassword"
           :class="{ 'opacity-75 cursor-not-allowed': isLoading }"
         >
@@ -108,11 +108,11 @@
           </ul>
         </div>
 
-        <div class="flex gap-3">
+        <div class="flex flex-col gap-3 sm:flex-row">
           <Button
             variant="neutral-muted"
             type="button"
-            class="flex-1 h-8"
+            class="flex-1 !min-h-10"
             :disabled="isLoading"
             @click="resetForm"
           >
@@ -121,7 +121,7 @@
           <Button
             variant="auth-signup"
             type="submit"
-            class="flex-1 h-8"
+            class="flex-1 !min-h-10"
             :disabled="isLoading || !isValidPasswordChange"
           >
             <template v-if="isLoading">
@@ -132,6 +132,10 @@
           </Button>
         </div>
       </form>
+
+      <AlertComponent v-if="formError" role="alert" type="error" class="mt-4 w-full break-words">
+        {{ formError }}
+      </AlertComponent>
 
       <div
         v-if="success"
@@ -158,7 +162,7 @@ import { useI18n } from 'vue-i18n'
 import { AuthGlassCard, Button, Input } from '@packages/ui'
 import { api } from '@/api'
 import { useAuth } from '@/composables/useAuth'
-import { useError } from '@/composables/useError'
+import AlertComponent from '@/components/AlertComponent.vue'
 import { useSeoHead } from '@/composables/useSeoHead'
 
 const { t } = useI18n()
@@ -166,7 +170,7 @@ useSeoHead({ title: t('changePassword.title'), robots: 'noindex, nofollow' })
 
 const router = useRouter()
 const auth = useAuth()
-const { showError, clearError } = useError()
+const formError = ref('')
 
 // Form state
 const currentPassword = ref('')
@@ -211,7 +215,7 @@ const isValidPasswordChange = computed(() => {
 const initiatePasswordChange = async () => {
   try {
     isLoading.value = true
-    clearError()
+    formError.value = ''
     success.value = ''
 
     const response = await api.post('/auth/change-password/initiate', {
@@ -222,9 +226,9 @@ const initiatePasswordChange = async () => {
     success.value = t('changePassword.verificationCodeSent')
   } catch (err) {
     if (err.response?.status === 401) {
-      showError(t('changePassword.wrongPassword'))
+      formError.value = t('changePassword.wrongPassword')
     } else {
-      showError(err.response?.data?.error || t('changePassword.initiateFailedError'))
+      formError.value = err.response?.data?.error || t('changePassword.initiateFailedError')
     }
     verificationId.value = ''
   } finally {
@@ -237,7 +241,7 @@ const completePasswordChange = async () => {
 
   try {
     isLoading.value = true
-    clearError()
+    formError.value = ''
     success.value = ''
 
     await api.post('/auth/change-password/complete', {
@@ -255,9 +259,9 @@ const completePasswordChange = async () => {
     }, 2000)
   } catch (err) {
     if (err.response?.status === 400) {
-      showError(t('changePassword.invalidCode'))
+      formError.value = t('changePassword.invalidCode')
     } else {
-      showError(err.response?.data?.error || t('changePassword.completeFailedError'))
+      formError.value = err.response?.data?.error || t('changePassword.completeFailedError')
     }
   } finally {
     isLoading.value = false
@@ -270,7 +274,7 @@ const resetForm = () => {
   newPassword.value = ''
   confirmPassword.value = ''
   currentPassword.value = ''
-  clearError()
+  formError.value = ''
   success.value = ''
 }
 </script>
