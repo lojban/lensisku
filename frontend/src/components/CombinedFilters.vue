@@ -79,12 +79,12 @@
           </template>
         </MultiSelectDropdown>
       </div>
-      <div class="filters-bar-actions max-sm:!gap-1">
+      <div class="filters-bar-actions">
         <div class="btn-group-forced" role="group">
           <Button
             type="button"
             variant="toolbar"
-            class="ui-btn--group-item max-sm:!min-h-11 max-sm:!min-w-11 max-sm:!px-2"
+            class="ui-btn--group-item"
             :title="t('searchForm.modes.semantic')"
             @click="toggleSemanticSearch"
           >
@@ -108,19 +108,16 @@
             v-if="hasAnyActiveFilters"
             type="button"
             variant="toolbar"
-            class="ui-btn--group-item max-sm:!min-h-11 max-sm:!min-w-11 max-sm:!px-2"
+            class="ui-btn--group-item"
             :title="t('filters.resetAllFilters')"
             @click="resetAllFilters"
           >
-            <RotateCcw class="h-4 w-4 sm:hidden" aria-hidden="true" /><span
-              class="max-sm:sr-only text-xs"
-              >{{ t('filters.resetAllFilters') }}</span
-            >
+            <span class="text-xs">{{ t('filters.resetAllFilters') }}</span>
           </Button>
           <Button
             type="button"
             variant="toolbar"
-            class="ui-btn--group-item max-sm:!min-h-11 max-sm:!min-w-11 max-sm:!px-2"
+            class="ui-btn--group-item"
             :class="{ 'filters-expand-attention': shouldPulseExpandChevron }"
             :title="expanded ? t('filters.collapse') : t('filters.expand')"
             :aria-label="expanded ? t('filters.collapse') : t('filters.expand')"
@@ -373,7 +370,7 @@
 </template>
 
 <script setup lang="ts">
-import { ChevronDown, RotateCcw, X } from '@lucide/vue'
+import { ChevronDown, X } from '@lucide/vue'
 import {
   Button,
   Checkbox,
