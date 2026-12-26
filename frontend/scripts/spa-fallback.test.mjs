@@ -40,3 +40,30 @@ test('unknown paths keep the error status when rendering the application shell',
     assert.equal(accepts(path), false, path)
   }
 })
+
+test('dictionary and article links reach the metadata handler, editors stay in Vue', () => {
+  const block = config.match(/location ~ (\S+) \{\s+([^}]*proxy_pass http:\/\/127\.0\.0\.1:8080;)/)
+  assert.ok(block)
+  const dynamic = new RegExp(block[1])
+  for (const locale of supportedLocales) {
+    for (const suffix of ['', '/']) {
+      const base = '/' + locale + '/'
+      for (const page of [
+        'valsi/klama',
+        'valsi/jbo/klama',
+        'valsi/art-guaspi/example',
+        'valsi/jbo/add',
+        'wiki/id/12',
+        'wiki/part/title',
+        'message/12',
+        'thread/subject',
+      ]) {
+        assert.ok(dynamic.test(base + page + suffix), page)
+      }
+      for (const page of ['valsi/add', 'wiki/add', 'wiki/part/title/edit', 'valsi/a/b/c']) {
+        assert.equal(dynamic.test(base + page + suffix), false, page)
+      }
+    }
+  }
+  assert.ok(block[2].includes('rewrite ^(.+)/$ $1 break;'))
+})
