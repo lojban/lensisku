@@ -144,6 +144,8 @@ These are the rules the lensisku backend follows, why, and where they are (or ar
 
 - Dictionary URLs use `/{locale}/valsi/{source_tag}/{word}`. The locale controls the UI,
   the source tag identifies the headword language, and `langid` remains a translation preference.
+  Nginx forwards both tagged and legacy entries to Actix for initial HTML metadata.
+  Strip a final slash internally for dynamic SEO routes while keeping the query string.
   Recent Changes links carry the source tag. The entry page and SEO share a resolver that
   excludes wiki pages and requires explicit source, spelling and highlight to agree. Old links
   select the highlighted entry, numeric ID, Lojban or a sole source. Other ambiguous spellings

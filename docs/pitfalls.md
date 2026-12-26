@@ -109,3 +109,8 @@ return page. Pass href only to native anchors and verify router buttons expose a
 
 The global error overlay covered the login button on narrow screens.
 Render submission feedback below the form with an alert role and keep the retry action visible.
+
+### Tagged dictionary links
+
+The SPA fallback returned HTTP 200 with homepage metadata for source-tagged entries.
+Check initial HTML for both URL forms in every locale, including the canonical and alternate links.
