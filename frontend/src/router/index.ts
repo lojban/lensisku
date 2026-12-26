@@ -260,23 +260,25 @@ const baseRoutes: Array<RouteRecordRaw> = [
     path: '/export',
     name: 'DictionaryExport',
     component: () => import('../pages/DictionaryExport.vue'),
-    meta: { requiresAuth: true },
+    meta: { requiresAuth: true, hideFab: true },
   },
   {
     path: '/export/search',
     name: 'SearchExport',
     component: () => import('../pages/SearchExport.vue'),
-    meta: { requiresAuth: true },
+    meta: { requiresAuth: true, hideFab: true },
   },
   {
     path: '/definitions/export-pairs',
     name: 'ExportPairs',
     component: () => import('../pages/ExportPairs.vue'),
+    meta: { hideFab: true },
   },
   {
     path: '/export/cached',
     name: 'CachedExports',
     component: () => import('../pages/CachedExports.vue'),
+    meta: { hideFab: true, fullHeight: true },
   },
   {
     path: '/learn',

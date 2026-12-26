@@ -802,6 +802,7 @@
     "itemSaveFailed": "コレクション項目を保存できませんでした。"
   },
   "dictionaryExport": {
+    "retry": "再試行",
     "title": "辞書のエクスポート",
     "description": "コーパス項目を各種形式でエクスポート",
     "viewCached": "キャッシュ済みエクスポートを見る",
@@ -1369,6 +1370,7 @@
     "canonicalFormLabel": "lowest-score:"
   },
   "cachedExports": {
+    "allScores": "全スコア",
     "title": "キャッシュ済み辞書エクスポート",
     "description": "言語・形式ごとのビルド済みエクスポートをダウンロードできます。",
     "noExports": "キャッシュされたエクスポートはありません",

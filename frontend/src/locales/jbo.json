@@ -837,6 +837,7 @@
     "convertAutoError": "na pu snada lo ka bixygau ro karda lo zmiku"
   },
   "dictionaryExport": {
+    "retry": "za’u re’u troci",
     "title": "vlaste datnyvei",
     "description": "benji lo vreji se pi'o lo vrici datnyvei tarmi",
     "viewCached": "catlu lo se sorcu datnyvei",
@@ -1438,6 +1439,7 @@
     "canonicalFormLabel": "traji cmalu jvova'i"
   },
   "cachedExports": {
+    "allScores": "ro niljva",
     "title": "se sorcu vlaste datnyvei",
     "description": "lo vlaste datnyvei cu bredi lo nu se kibycpa kei gi'e se liste ma'i lo bangu .e lo tarmi",
     "noExports": "no se sorcu datnyvei pu se zvafa'i",

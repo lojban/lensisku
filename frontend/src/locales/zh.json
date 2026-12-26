@@ -807,6 +807,7 @@
     "itemSaveFailed": "无法保存该合集条目。"
   },
   "dictionaryExport": {
+    "retry": "重试",
     "title": "词典导出",
     "description": "以多种格式导出语料条目",
     "viewCached": "查看缓存导出",
@@ -1374,6 +1375,7 @@
     "canonicalFormLabel": "lowest-score:"
   },
   "cachedExports": {
+    "allScores": "全部评分",
     "title": "缓存词典导出",
     "description": "按语言与格式预生成的词典导出，可直接下载。",
     "noExports": "暂无缓存导出",

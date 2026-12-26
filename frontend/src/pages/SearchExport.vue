@@ -1,9 +1,9 @@
 <template>
-  <h1 class="text-2xl font-bold text-gray-800">{{ t('searchExport.title') }}</h1>
+  <h1 class="page-section-title">{{ t('searchExport.title') }}</h1>
 
-  <p class="text-gray-600 my-4">{{ t('searchExport.description') }}</p>
+  <p class="text-gray-600 text-sm my-2">{{ t('searchExport.description') }}</p>
 
-  <div class="p-6 bg-white rounded-lg shadow-sm space-y-6">
+  <div class="p-2 sm:p-5 bg-white rounded-lg shadow-sm space-y-4">
     <SearchInput
       v-model="searchQuery"
       class="w-full max-w-3xl"
@@ -20,76 +20,42 @@
       @reset="handleFiltersReset"
     />
 
-    <p class="text-sm text-gray-500">{{ t('searchExport.emptyFilterHint') }}</p>
+    <p v-if="!canExport" class="text-sm text-gray-500">{{ t('searchExport.emptyFilterHint') }}</p>
 
-    <div class="space-y-2">
-      <label class="block text-sm font-medium text-gray-700">{{
-        t('dictionaryExport.formatLabel')
-      }}</label>
-      <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
-        <div
-          v-for="format in exportFormats"
-          :key="format.value"
-          class="relative bg-white border rounded-lg cursor-pointer hover:border-blue-500 transition-colors"
-          :class="{
-            'border-blue-500 ring-2 ring-blue-500': selectedFormat === format.value,
-            'border-gray-200': selectedFormat !== format.value,
-          }"
-          @click="selectedFormat = format.value"
-        >
-          <div class="p-4">
-            <div class="flex items-center justify-between">
-              <h3 class="text-sm font-medium text-gray-900">
-                {{ t(`dictionaryExport.formats.${format.value}.label`) }}
-              </h3>
-              <div v-if="selectedFormat === format.value" class="text-blue-500">
-                <svg class="h-5 w-5" fill="currentColor" viewBox="0 0 20 20">
-                  <path
-                    fill-rule="evenodd"
-                    d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
-                    clip-rule="evenodd"
-                  />
-                </svg>
-              </div>
-            </div>
-            <p class="mt-2 text-sm text-gray-500">
-              {{ t(`dictionaryExport.formats.${format.value}.description`) }}
-            </p>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <div
-      class="flex flex-col-reverse items-stretch gap-3 pt-4 sm:flex-row sm:items-center sm:justify-end"
-    >
-      <p
-        class="flex min-h-6 items-center justify-center gap-3 text-sm text-gray-500 sm:justify-end"
-        :class="isLoading ? 'visible' : 'invisible'"
-        aria-live="polite"
-        :aria-busy="isLoading"
-      >
-        <Loader2 class="h-5 w-5 shrink-0 animate-spin text-blue-500" aria-hidden="true" />
-        {{ t('searchExport.generating') }}
-      </p>
+    <ExportFormatPicker v-model="selectedFormat" />
+    <div class="flex flex-col sm:items-end">
       <Button
+        type="button"
         variant="read"
+        :loading="isLoading"
+        :aria-busy="isLoading"
         :disabled="!canExport || isLoading"
-        class="inline-flex w-full items-center justify-center sm:w-auto"
+        class="w-full sm:w-auto !min-h-11 !px-2 !text-sm"
         @click="handleExport"
       >
         {{ t('searchExport.exportButton') }}
-        <template #icon>
-          <ExportIcon class="h-5 w-5" aria-hidden="true" />
-        </template>
-      </Button>
+        <template #icon><ExportIcon class="h-4 w-4" aria-hidden="true" /> </template> </Button
+      ><span role="status" class="sr-only">{{
+        isLoading ? t('searchExport.generating') : ''
+      }}</span>
     </div>
+    <div v-if="loadFailed" role="alert" class="text-sm text-red-800 text-center">
+      {{ t('languageList.loadError')
+      }}<Button type="button" class="!min-h-11" variant="neutral" @click="loadLanguages">{{
+        t('dictionaryExport.retry')
+      }}</Button>
+    </div>
+    <p v-if="failed" role="alert" class="text-sm mt-2 text-red-800">
+      {{ t('searchExport.failed') }}
+    </p>
   </div>
 </template>
 
 <script setup lang="ts">
 import { Button, ExportIcon } from '@packages/ui'
-import { Loader2 } from '@lucide/vue'
+import ExportFormatPicker from '@/components/ExportFormatPicker.vue'
+import { downloadExport } from '@/utils/exportDownload'
+import { exportExtension, exportFormat } from '@/utils/exportFormat'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
@@ -97,7 +63,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { exportSearchResults, getLanguages } from '@/api'
 import CombinedFilters from '@/components/CombinedFilters.vue'
 import SearchInput from '@/components/SearchInput.vue'
-import { useError } from '@/composables/useError'
+
 import { useLanguageSelection } from '@/composables/useLanguageSelection'
 import { useSeoHead } from '@/composables/useSeoHead'
 import {
@@ -112,7 +78,7 @@ import {
 import { normalizeSearchQuery } from '@/utils/searchQueryUtils'
 
 const { t } = useI18n()
-const { showError, clearError } = useError()
+const failed = ref(false)
 const { getInitialLanguages } = useLanguageSelection()
 const route = useRoute()
 const router = useRouter()
@@ -124,16 +90,8 @@ const filters = ref({
   ...urlFilters,
   isSemantic: queryStr(route.query.mode) !== 'dictionary',
 })
-const selectedFormat = ref(queryStr(route.query.format) || 'pdf')
+const selectedFormat = ref(exportFormat(queryStr(route.query.format)))
 const isLoading = ref(false)
-
-const exportFormats = [
-  { value: 'pdf' },
-  { value: 'latex' },
-  { value: 'xml' },
-  { value: 'json' },
-  { value: 'tsv' },
-]
 
 useSeoHead({
   title: computed(() => t('searchExport.title')),
@@ -248,54 +206,24 @@ function buildExportParams(): Record<string, string | number | boolean> {
   return params
 }
 
-async function messageFromExportError(err: {
-  response?: { data?: unknown }
-  message?: string
-}): Promise<string> {
-  const data = err.response?.data
-  if (data instanceof Blob) {
-    const text = await data.text()
-    try {
-      const json = JSON.parse(text) as { error?: string; message?: string }
-      return json.error || json.message || text
-    } catch {
-      return text || t('searchExport.failed')
-    }
-  }
-  return err.message || t('searchExport.failed')
-}
-
 const handleExport = async () => {
-  if (!canExport.value) return
+  if (!canExport.value || isLoading.value) return
+  const format = selectedFormat.value
 
-  clearError()
+  failed.value = false
   isLoading.value = true
   updateUrlWithFilters()
 
   try {
     const response = await exportSearchResults(buildExportParams())
     if (response.status !== 200) {
-      showError(t('searchExport.failed'))
+      failed.value = true
       return
     }
 
-    const contentDisposition = response.headers?.['content-disposition']
-    const filename = contentDisposition
-      ? contentDisposition.split('filename=')[1].replace(/"/g, '')
-      : `search-export.${selectedFormat.value === 'tsv' ? 'zip' : selectedFormat.value}`
-
-    const url = window.URL.createObjectURL(response.data)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = filename
-    document.body.appendChild(a)
-    a.click()
-    window.URL.revokeObjectURL(url)
-    a.remove()
-  } catch (err) {
-    showError(
-      await messageFromExportError(err as { response?: { data?: unknown }; message?: string })
-    )
+    downloadExport(response, `search-export.${exportExtension(format)}`)
+  } catch {
+    failed.value = true
   } finally {
     isLoading.value = false
   }
@@ -324,14 +252,13 @@ watch(
     if (mode === 'semantic' || mode === 'dictionary') {
       filters.value.isSemantic = mode === 'semantic'
     }
-    const format = queryStr(query.format)
-    if (format) {
-      selectedFormat.value = format
-    }
+    selectedFormat.value = exportFormat(queryStr(query.format))
   }
 )
 
-onMounted(async () => {
+const loadFailed = ref(false)
+async function loadLanguages() {
+  loadFailed.value = false
   try {
     const response = await getLanguages()
     languages.value = response.data
@@ -339,7 +266,8 @@ onMounted(async () => {
       filters.value.selectedLanguages = getInitialLanguages(route, languages.value)
     }
   } catch {
-    showError(t('searchExport.failed'))
+    loadFailed.value = true
   }
-})
+}
+onMounted(loadLanguages)
 </script>

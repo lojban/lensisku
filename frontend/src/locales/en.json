@@ -837,6 +837,7 @@
     "convertAutoError": "Could not convert cards to Auto."
   },
   "dictionaryExport": {
+    "retry": "Try again",
     "title": "Dictionary export",
     "description": "Export corpus entries in various formats",
     "viewCached": "View cached exports",
@@ -1438,6 +1439,7 @@
     "canonicalFormLabel": "lowest-score:"
   },
   "cachedExports": {
+    "allScores": "All scores",
     "title": "Cached dictionary exports",
     "description": "Pre-built dictionary exports by language and format, ready to download.",
     "noExports": "No cached exports found",
