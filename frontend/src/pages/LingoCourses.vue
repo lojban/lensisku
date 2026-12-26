@@ -1,5 +1,6 @@
 <template>
   <LingoLayout fill>
+    <h1 class="sr-only">{{ catalogTitle }}</h1>
     <!-- Paint nothing until the first catalog payload and the auth state are both known:
          the aside (streak) depends on auth, so painting earlier shifts the grid (CLS). -->
     <PageSkeleton v-if="!isReady" layout="grid" :rows="6" class="p-4" />
@@ -229,7 +230,12 @@ function onSelectCourse(id) {
   isSelecting.value = false
 }
 
-useSeoHead({ title: t('lingo.courses') })
+const catalogTitle = computed(() =>
+  displayedSegment.value === 'collections'
+    ? t('collectionList.catalogCollections')
+    : t('lingo.courses')
+)
+useSeoHead({ title: catalogTitle })
 
 watch(segment, (val) => {
   if (typeof localStorage !== 'undefined') localStorage.setItem(SEGMENT_STORAGE_KEY, val)

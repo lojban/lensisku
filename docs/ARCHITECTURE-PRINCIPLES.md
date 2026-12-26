@@ -117,6 +117,8 @@ These are the rules the lensisku backend follows, why, and where they are (or ar
   Cards own layout and actions. Content components own formatting so previews need no detail requests.
   The page URL carries source, search, dates, mail grouping, sort and page.
 
+- Mail and course pages use the subject or course name as the primary heading. The catalog
+  exposes the displayed tab as a screen-reader heading without adding a second visible title.
 - Page metadata uses the production origin in both prerendered and client-rendered links.
   Wiki canonical URLs include the locale. Discussion links retain numeric subject IDs, excluding
   navigation state and fragments. The mobile header and menu share a 3rem height offset below

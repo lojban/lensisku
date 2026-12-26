@@ -48,7 +48,7 @@
 
       <div class="lingo-levels-root relative flex w-full flex-col items-center pb-16">
         <LingoUnitBanner
-          :title="collection?.name || ''"
+          :title="collection?.name || t('lingo.courses')"
           :description="collection?.description || ''"
           :continue-label="t('flashcardLevels.continueLabel')"
           @continue="startStudy()"

@@ -3,7 +3,9 @@
     <FeedPageBody>
       <!-- Thread Header -->
       <div class="bg-white border border-blue-200 rounded-lg p-4 shadow-sm">
-        <h2 class="text-xl font-semibold text-gray-700 mb-4">{{ cleanedSubject }}</h2>
+        <h1 class="text-xl font-semibold text-gray-700 mb-4 [overflow-wrap:anywhere]">
+          {{ pageTitle }}
+        </h1>
 
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <!-- Sort Controls -->
