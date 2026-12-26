@@ -176,6 +176,9 @@ These are the rules the lensisku backend follows, why, and where they are (or ar
   unsanitized, and a warning printed `Some("…")`.
 - `merge_anonymous_progress` keeps a level completed once it was, and completes it when the merged
   counts reach the thresholds.
+- Direct, fill-in, word-bank and quiz grading use one database connection per answer.
+  Check access and commit answer history, review history and scheduling in the same
+  transaction. Preview requests leave progress unchanged. Retention refresh runs after commit.
 - Classic study saves a checked quiz or typed grade on advance, including the final card or
   an explicit end-session action. A queue can refill only after both the displayed card and
   the remaining cards are gone. A single-card review never fetches a replacement.

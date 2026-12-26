@@ -24,6 +24,8 @@ mod level_strength_tests;
 mod merge_progress_tests;
 pub mod models;
 pub(crate) mod rating_policy;
+#[cfg(test)]
+mod review_persistence_tests;
 mod service;
 
 pub(crate) use error::FlashcardError;

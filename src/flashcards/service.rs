@@ -2003,6 +2003,18 @@ pub async fn review_flashcard(
 
     verify_study_access(&transaction, req.flashcard_id, user_id).await?;
 
+    commit_study_review(pool, transaction, user_id, req).await
+}
+
+/// The caller has checked study access in this transaction and validated the rating.
+/// Commit any answer history together with the schedule. Only the post-commit
+/// retention refresh needs the pool.
+async fn commit_study_review(
+    pool: &Pool,
+    transaction: Transaction<'_>,
+    user_id: i32,
+    req: &ReviewRequest,
+) -> Result<ReviewResponse, FlashcardError> {
     let adjusted = apply_rating_policy(&transaction, req).await?;
     let req = &adjusted;
 
@@ -2762,7 +2774,7 @@ pub async fn check_answer(
             presented_type: req.presented_type.clone(),
         };
 
-        let review_result = review_flashcard(pool, user_id, &review_req).await?;
+        let review_result = commit_study_review(pool, transaction, user_id, &review_req).await?;
 
         Ok(DirectAnswerResponse {
             correct: true,
@@ -3016,7 +3028,7 @@ pub async fn review_flashcard_serverside(
         hint_used: req.hint_used,
         presented_type: req.presented_type.clone(),
     };
-    let review_result = review_flashcard(pool, user_id, &review_req).await?;
+    let review_result = commit_study_review(pool, transaction, user_id, &review_req).await?;
 
     let message = format!(
         "{} (Similarity: {:.1}%, Rating: {})",
@@ -3355,9 +3367,7 @@ pub async fn submit_quiz_answer(
         hint_used: answer_data.hint_used,
         presented_type: answer_data.presented_type.clone(),
     };
-    transaction.commit().await?;
-
-    let review_response = review_flashcard(pool, user_id, &review_req).await?;
+    let review_response = commit_study_review(pool, transaction, user_id, &review_req).await?;
 
     Ok(dto::QuizAnswerResultDto {
         correct: is_correct,
