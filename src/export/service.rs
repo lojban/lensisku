@@ -3129,36 +3129,15 @@ mod tests {
 #[cfg(test)]
 mod positive_scores_integration {
     use super::*;
-    use deadpool_postgres::{Config, Runtime};
     use std::collections::HashMap;
-    use std::env;
 
-    fn test_pool() -> Pool {
-        dotenvy::dotenv().ok();
-        let mut cfg = Config::new();
-        cfg.host = Some(env::var("DB_HOST").unwrap_or_else(|_| "localhost".into()));
-        cfg.port = Some(
-            env::var("DB_PORT")
-                .ok()
-                .and_then(|p| p.parse().ok())
-                .unwrap_or(5432),
-        );
-        cfg.user = Some(env::var("DB_USER").expect("DB_USER"));
-        cfg.password = Some(env::var("DB_PASSWORD").expect("DB_PASSWORD"));
-        cfg.dbname = Some(env::var("DB_NAME").expect("DB_NAME"));
-        cfg.create_pool(Some(Runtime::Tokio1), tokio_postgres::NoTls)
-            .unwrap()
-    }
-
-    #[tokio::test]
-    #[ignore = "requires EXPORT_TEST_DATABASE_URL with the migrated disposable schema"]
-    async fn keeps_last_dictionary_export_until_replacement_is_ready() {
+    async fn export_fixture(prefix: &str) -> (Pool, String, i32, i32) {
         let url = crate::test_db_guard::disposable_database_url("EXPORT_TEST_DATABASE_URL");
         let manager = deadpool_postgres::Manager::new(url.parse().unwrap(), tokio_postgres::NoTls);
         let pool = Pool::builder(manager).build().unwrap();
         let client = pool.get().await.unwrap();
         let suffix = std::process::id();
-        let tag = format!("export-test-{suffix}");
+        let tag = format!("{prefix}-{suffix}");
         let langid: i32 = client
             .query_one(
                 "INSERT INTO languages (tag, englishname, lojbanname, realname)
@@ -3196,6 +3175,14 @@ mod positive_scores_integration {
             .await
             .unwrap()
             .get(0);
+        (pool, tag, definitionid, valsiid)
+    }
+
+    #[tokio::test]
+    #[ignore = "requires EXPORT_TEST_DATABASE_URL with the migrated disposable schema"]
+    async fn keeps_last_dictionary_export_until_replacement_is_ready() {
+        let (pool, tag, definitionid, valsiid) = export_fixture("export-test").await;
+        let client = pool.get().await.unwrap();
         let options = ExportOptions {
             positive_scores_only: Some(false),
             ..Default::default()
@@ -3262,19 +3249,29 @@ mod positive_scores_integration {
     }
 
     #[tokio::test]
-    #[ignore = "requires local Postgres with dictionary data"]
+    #[ignore = "requires EXPORT_TEST_DATABASE_URL with the migrated disposable schema"]
     async fn false_exports_nonpositive_definitions_even_when_word_has_positive() {
-        let pool = test_pool();
-        {
-            let c = pool.get().await.unwrap();
-            c.execute(
-                "DELETE FROM cached_dictionary_exports
-                 WHERE language_tag = 'de' AND source_language_tag = 'jbo' AND format = 'json'",
-                &[],
+        let (pool, tag, definitionid, _) = export_fixture("mixed-score-test").await;
+        let client = pool.get().await.unwrap();
+        client
+            .execute(
+                "INSERT INTO definitionvotes (valsiid, langid, definitionid, value, userid, time)
+             SELECT valsiid, langid, definitionid, 1, userid, 0
+             FROM definitions WHERE definitionid = $1",
+                &[&definitionid],
             )
             .await
             .unwrap();
-        }
+        client
+            .execute(
+                "INSERT INTO definitions (langid, valsiid, definitionnum, definition, userid, time)
+             SELECT langid, valsiid, 2, 'unrated definition', userid, 0
+             FROM definitions WHERE definitionid = $1",
+                &[&definitionid],
+            )
+            .await
+            .unwrap();
+        drop(client);
 
         let true_opts = ExportOptions {
             background: false,
@@ -3293,7 +3290,7 @@ mod positive_scores_integration {
 
         let (true_bytes, _, _) = export_dictionary(
             &pool,
-            "de",
+            &tag,
             ExportFormat::Json,
             &true_opts,
             None,
@@ -3313,7 +3310,7 @@ mod positive_scores_integration {
 
         let (false_bytes, _, _) = export_dictionary(
             &pool,
-            "de",
+            &tag,
             ExportFormat::Json,
             &false_opts,
             None,

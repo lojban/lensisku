@@ -83,7 +83,10 @@ These are the rules the lensisku backend follows, why, and where they are (or ar
 - `[lints]` in `Cargo.toml`: `unsafe_code = "deny"` (not `forbid`: `ndarray::s!` expands with an
   allow) and a clippy deny-list (`await_holding_lock`, `implicit_clone`, `clone_on_copy`, …).
 - DB-backed tests are `#[ignore]` and guarded by `src/test_db_guard.rs`: loopback host only and
-  the database name must contain `test`.
+  the database name must contain `test`. Validate explicit host addresses as well as hostnames.
+  The boundary tests take `SECURITY_TEST_DATABASE_URL` and `SECURITY_TEST_REDIS_URL`.
+  Dictionary export tests seed a private test language in `EXPORT_TEST_DATABASE_URL`.
+  Guest downloads use `EXPORT_TEST_REDIS_URL` or the existing local `EXPORT_TEST_REDIS_SOCKET`.
 - **Pin behaviour before refactoring.** Before batching a loop or changing error plumbing, add a
   test that records current behaviour (e.g. `merge_progress_tests.rs`), then refactor against it.
   Verify user-visible changes through the local HTTP API, compared with `main` in a worktree.
@@ -171,7 +174,7 @@ These are the rules the lensisku backend follows, why, and where they are (or ar
   `SELECT DISTINCT … ORDER BY RANDOM()`, which Postgres rejects, so every quiz had no options.
 - `import_full` logs failed level-prerequisite/membership inserts as warnings instead of `let _ =`.
 - CI `db-tests` loads `tests/fixtures/lensisku_schema.sql` (schema + `languages`/`valsitypes`) and
-  runs the collections import, merge-progress and challenge-mix progress tests.
+  runs the selected integration modules serially on disposable PostgreSQL and Redis.
 - Agent and contributor rules in one place (`AGENTS.md`, loaded through `CLAUDE.md`) plus a living
   `docs/pitfalls.md` of mistakes and their rules.
 - `docs/file-formats.md`: every exchanged format is versioned, older files load, newer ones are refused.
@@ -193,6 +196,4 @@ These are the rules the lensisku backend follows, why, and where they are (or ar
    transaction, so the import fails at commit; savepoints would let it continue.
 2. `tests/fixtures/lensisku_schema.sql` must be regenerated when migrations change the tables the
    DB tests use.
-3. The export ignored test deletes `cached_dictionary_exports` rows; it needs a disposable copy of
-   dictionary data before CI can run it.
-4. Background jobs (`background/*`) still have per-row loops; low priority.
+3. Background jobs (`background/*`) still have per-row loops; low priority.

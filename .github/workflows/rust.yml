@@ -100,7 +100,7 @@ jobs:
         image: pgvector/pgvector:pg18-trixie
         env:
           POSTGRES_PASSWORD: security-test-only
-          POSTGRES_DB: security_fixture
+          POSTGRES_DB: security_test
         ports: [ "55432:5432" ]
         options: >-
           --health-cmd "pg_isready -U postgres" --health-interval 5s
@@ -110,9 +110,10 @@ jobs:
         ports: [ "56379:6379" ]
     env:
       PGPASSWORD: security-test-only
-      SECURITY_TEST_DB_PORT: "55432"
+      SECURITY_TEST_DATABASE_URL: postgres://postgres:security-test-only@127.0.0.1:55432/security_test
       JWT_SECRET: ci-test-only-jwt-secret
       REFRESH_TOKEN_SECRET: ci-test-only-refresh-secret
+      EXPORT_TEST_REDIS_URL: redis://127.0.0.1:56379/1
       SECURITY_TEST_REDIS_URL: redis://127.0.0.1:56379
       RAFSI_TEST_DATABASE_URL: postgres://postgres:security-test-only@127.0.0.1:55432/rafsi_test
       WIKI_TEST_DATABASE_URL: postgres://postgres:security-test-only@127.0.0.1:55432/wiki_test
@@ -145,9 +146,7 @@ jobs:
         $PSQL -d lensisku_test < tests/fixtures/lensisku_schema.sql
     - name: Ignored DB tests
       run: >-
-        cargo test --locked --bin lensisku -- --ignored
+        cargo test --locked --bin lensisku -- --ignored --test-threads=1
         security_boundaries rafsi_authority_database wiki_dictionary_namespace_database
-        activity_feed_fixtures all_pages_and_matching_threads discussion_thread_pages import_paths_current_behaviour
-        merge_anonymous_progress_current_behaviour apply_mix_keeps_owner_progress_active
-        dialogue_audio_cache_and_per_question_scores
-        keeps_last_dictionary_export_until_replacement_is_ready
+        activity_feed_fixtures assistant:: collections:: comments:: dialogue:: export::
+        flashcards:: jbovlaste::bulk_delete_tests:: versions:: waves::

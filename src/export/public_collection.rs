@@ -127,7 +127,7 @@ mod tests {
     }
 
     #[actix_web::test]
-    #[ignore = "requires disposable PostgreSQL and a local test Redis socket"]
+    #[ignore = "requires disposable PostgreSQL and local Redis (EXPORT_TEST_REDIS_URL or EXPORT_TEST_REDIS_SOCKET)"]
     async fn guest_downloads_follow_content_and_visibility() {
         use actix_web::{test, web, App};
         use redis::AsyncCommands;
@@ -140,10 +140,14 @@ mod tests {
             .batch_execute(include_str!("collection_test.sql"))
             .await
             .unwrap();
-        let socket = std::env::var("EXPORT_TEST_REDIS_SOCKET").unwrap();
-        assert!(socket.ends_with("/export_test.sock") && socket.starts_with('/'));
-        let cache =
-            RedisCache::new(&format!("redis+unix://{socket}"), Duration::from_secs(60)).unwrap();
+        let redis_url = if std::env::var_os("EXPORT_TEST_REDIS_URL").is_some() {
+            crate::test_db_guard::disposable_redis_url("EXPORT_TEST_REDIS_URL")
+        } else {
+            let socket = std::env::var("EXPORT_TEST_REDIS_SOCKET").unwrap();
+            assert!(socket.ends_with("/export_test.sock") && socket.starts_with('/'));
+            format!("redis+unix://{socket}")
+        };
+        let cache = RedisCache::new(&redis_url, Duration::from_secs(60)).unwrap();
         let mut redis = cache
             .client
             .get_multiplexed_async_connection()
