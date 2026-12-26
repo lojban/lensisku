@@ -2,32 +2,33 @@
   <div class="feed-page">
     <FeedPageBody>
       <!-- Header skeleton while collection metadata loads (avoids blank → full header CLS) -->
-      <CollectionPageHeader
-        v-if="!collection"
-        loading
-        :collection="null"
-        :cover-image-url="null"
-        cover-image-alt=""
-        cover-lightbox-dialog-label=""
-        :cover-lightbox-close-label="t('collectionDetail.coverLightboxClose')"
-        :public-label="t('collectionDetail.public')"
-        :private-label="t('collectionDetail.private')"
-        :created-by-label="t('collectionDetail.createdBy')"
-        :items-count-label="t('collectionDetail.itemsCount', { count: 0 })"
-      >
-        <template #toolbar-skeleton>
-          <div class="space-y-4">
-            <div class="flex w-full flex-wrap items-center justify-center gap-2">
-              <div class="skeleton-bone h-6 w-28 rounded-full" />
-              <div class="skeleton-bone h-6 w-32 rounded-full" />
-              <div class="skeleton-bone h-6 w-24 rounded-full" />
-              <div class="skeleton-bone h-6 w-28 rounded-full" />
+      <div v-if="!collection" class="min-h-screen">
+        <CollectionPageHeader
+          loading
+          :collection="null"
+          :cover-image-url="null"
+          cover-image-alt=""
+          cover-lightbox-dialog-label=""
+          :cover-lightbox-close-label="t('collectionDetail.coverLightboxClose')"
+          :public-label="t('collectionDetail.public')"
+          :private-label="t('collectionDetail.private')"
+          :created-by-label="t('collectionDetail.createdBy')"
+          :items-count-label="t('collectionDetail.itemsCount', { count: 0 })"
+        >
+          <template #toolbar-skeleton>
+            <div class="space-y-4">
+              <div class="flex w-full flex-wrap items-center justify-center gap-2">
+                <div class="skeleton-bone h-6 w-28 rounded-full" />
+                <div class="skeleton-bone h-6 w-32 rounded-full" />
+                <div class="skeleton-bone h-6 w-24 rounded-full" />
+                <div class="skeleton-bone h-6 w-28 rounded-full" />
+              </div>
+              <SearchFormSkeleton />
+              <CombinedFiltersSkeleton :show-collection-filter="false" />
             </div>
-            <SearchFormSkeleton />
-            <CombinedFiltersSkeleton :show-collection-filter="false" />
-          </div>
-        </template>
-      </CollectionPageHeader>
+          </template>
+        </CollectionPageHeader>
+      </div>
       <div v-else>
         <!-- Header -->
         <CollectionPageHeader

@@ -120,7 +120,7 @@
           </div>
         </template>
       </CollectionPageHeader>
-      <div class="flex flex-col gap-4">
+      <div v-show="collection || !isLoading" class="flex flex-col gap-4">
         <!-- Anonymous: sign-in prompt -->
         <div
           v-if="isAnonView"
@@ -131,7 +131,7 @@
           <p class="text-sm text-gray-600">{{ t('anonymousProgress.studyByLevelHint') }}</p>
         </div>
         <!-- Stats Overview -->
-        <div v-if="!isAnonView" class="grid grid-cols-1 sm:grid-cols-4 gap-4">
+        <div v-if="!isAnonView" class="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div class="bg-white p-4 rounded-lg border shadow-sm">
             <h3 class="text-sm font-medium text-gray-600">
               {{ t('components.flashcardCollectionView.stats.new') }}
