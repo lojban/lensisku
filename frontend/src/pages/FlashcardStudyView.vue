@@ -5,8 +5,9 @@
       position="top"
       @visible="anonBannerVisible = $event"
     />
-    <header class="page-header-study-strip">
-      <div class="flex w-full min-w-0 items-stretch gap-3 sm:gap-4">
+    <h1 class="sr-only">{{ t('flashcardStudy.title') }}</h1>
+    <header class="page-header-study-strip max-sm:!p-2 max-sm:!mb-2">
+      <div class="flex w-full min-w-0 items-center gap-2 sm:gap-4">
         <!-- Same cover chrome as CollectionPageHeader — plain link, not ui-btn (Aqua/Flat pills crush the thumb). -->
         <RouterLink
           v-if="collectionCoverDisplayUrl"
@@ -18,7 +19,7 @@
               : t('flashcardStudy.title')
           "
         >
-          <div class="collection-header-logo">
+          <div class="collection-header-logo max-sm:!size-10">
             <div
               class="collection-header-cover-thumb"
               role="img"
@@ -33,42 +34,70 @@
         </RouterLink>
         <div
           v-else
-          class="collection-header-logo-placeholder shrink-0 self-stretch min-h-[4.5rem]"
+          class="collection-header-logo-placeholder shrink-0 max-sm:!size-10 sm:min-h-[4.5rem]"
           aria-hidden="true"
         >
           <PlayingCardsFanIcon class="h-8 w-8" />
         </div>
 
-        <div class="ml-auto flex w-auto max-w-full flex-col gap-3 flex-wrap items-end justify-end">
-          <div class="flex flex-row gap-2 flex-wrap w-full justify-end items-center">
-            <p class="text-sm text-gray-600">
-              {{ t('flashcardStudy.remainingCards', { count: remainingCards.length }) }}
-            </p>
-            <Button
-              v-if="currentCard"
-              variant="neutral"
-              type="button"
-              class="inline-flex items-center gap-2"
-              @click="openWavesModal"
-            >
-              <MessagesSquare class="h-4 w-4 shrink-0" /> {{ t('flashcardStudy.wavesButton') }}
-            </Button>
-          </div>
-
-          <div class="flex flex-row gap-2 flex-wrap w-full justify-end items-center">
-            <Button variant="cancel" type="button" @click="router.back()">
-              {{ t('flashcardStudy.endSession') }}
-            </Button>
-            <Button v-if="currentCard" variant="empty" type="button" @click="snoozeCard">
-              {{ t('flashcardStudy.snooze') }}
-            </Button>
-          </div>
+        <div class="min-w-0 flex-1 text-sm leading-tight">
+          <p v-if="collectionMeta?.name" class="truncate font-medium" :title="collectionMeta.name">
+            {{ collectionMeta.name }}
+          </p>
+          <p class="text-gray-600" :class="{ 'max-sm:sr-only': collectionMeta?.name }">
+            {{ t('flashcardStudy.remainingCards', { count: remainingCards.length }) }}
+          </p>
+        </div>
+        <div
+          class="flex shrink-0 items-center gap-1.5 [&_button]:!h-10 max-sm:[&_button]:!w-10 max-sm:[&_button]:!px-0"
+        >
+          <Button
+            v-if="currentCard"
+            variant="neutral"
+            :aria-label="t('flashcardStudy.wavesButton')"
+            :title="t('flashcardStudy.wavesButton')"
+            @click="openWavesModal"
+          >
+            <MessagesSquare class="size-4" aria-hidden="true" />
+            <span class="hidden lg:inline">{{ t('flashcardStudy.wavesButton') }}</span>
+          </Button>
+          <Button
+            v-if="currentCard"
+            variant="empty"
+            :aria-label="t('flashcardStudy.snooze')"
+            :title="t('flashcardStudy.snooze')"
+            :disabled="isSubmitting || !!pendingGradeCommit"
+            @click="snoozeCard"
+          >
+            <AlarmClock class="size-4" aria-hidden="true" />
+            <span class="hidden lg:inline">{{ t('flashcardStudy.snooze') }}</span>
+          </Button>
+          <Button
+            variant="cancel"
+            :aria-label="t('flashcardStudy.endSession')"
+            :title="t('flashcardStudy.endSession')"
+            :disabled="isSubmitting"
+            @click="endSession"
+          >
+            <X class="size-4" aria-hidden="true" />
+            <span class="hidden lg:inline">{{ t('flashcardStudy.endSession') }}</span>
+          </Button>
         </div>
       </div>
     </header>
     <!-- Loading State -->
     <div v-if="isLoading" class="flex justify-center py-8">
       <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600" />
+    </div>
+    <div
+      v-else-if="loadFailed"
+      role="alert"
+      class="space-y-3 rounded-lg border bg-white p-4 text-center"
+    >
+      <p>{{ t('flashcardStudy.couldNotLoad') }}</p>
+      <Button variant="read" class="!h-10" @click="startStudy">{{
+        t('flashcardStudy.retry')
+      }}</Button>
     </div>
     <!-- No Cards State -->
     <div
@@ -91,7 +120,7 @@
         <Button
           ref="returnToDeckButtonRef"
           variant="read"
-          class="w-auto h-10 text-base shadow-sm"
+          class="w-auto !h-10 text-base shadow-sm"
           @click="router.push(returnToUrl)"
         >
           {{
@@ -178,8 +207,8 @@
               <div v-if="currentCard.flashcard.has_front_image" class="mt-4 flex justify-center">
                 <img
                   :src="`/api/collections/${currentCard.flashcard.collection_id}/items/${currentCard.flashcard.item_id}/image/front`"
-                  class="max-h-48 rounded-lg object-contain bg-gray-100"
-                  alt="Front image"
+                  class="h-48 max-w-full rounded-lg object-contain bg-gray-100"
+                  :alt="t('flashcardStudy.frontImage')"
                 />
               </div>
             </div>
@@ -187,6 +216,7 @@
             <div v-else>
               <div class="text-center text-gray-800 text-2xl">
                 <LazyMathJax
+                  eager
                   :content="
                     currentCard.flashcard.question_text ??
                     currentCard.flashcard.definition ??
@@ -196,8 +226,8 @@
                 <div v-if="currentCard.flashcard.has_back_image" class="mt-4 flex justify-center">
                   <img
                     :src="`/api/collections/${currentCard.flashcard.collection_id}/items/${currentCard.flashcard.item_id}/image/back`"
-                    class="max-h-48 rounded-lg object-contain bg-gray-100"
-                    alt="Back image"
+                    class="h-48 max-w-full rounded-lg object-contain bg-gray-100"
+                    :alt="t('flashcardStudy.backImage')"
                   />
                 </div>
               </div>
@@ -239,11 +269,11 @@
                   :key="idx"
                   variant="neutral"
                   type="button"
-                  class="study-quiz-option-flashcard-text"
+                  class="study-quiz-option-flashcard-text !h-auto !min-h-11 !rounded-xl !py-2 [&>span]:min-w-0 [&>span]:!whitespace-normal [overflow-wrap:anywhere]"
                   :disabled="isSubmitting"
                   @click="submitQuizOption(opt)"
                 >
-                  <LazyMathJax :content="opt" />
+                  <LazyMathJax eager :content="opt" />
                 </Button>
               </div>
             </div>
@@ -256,7 +286,7 @@
                 rows="1"
                 class="textarea-field w-full text-center text-xl"
                 :placeholder="t('flashcardStudy.typeAnswer')"
-                :disabled="!!fillinResult"
+                :disabled="isSubmitting || !!fillinResult"
                 @keydown.enter.prevent="() => submitAnswer()"
               />
             </div>
@@ -266,7 +296,7 @@
                 mode="line"
                 :bank="wordbankChips"
                 :selected-ids="wordbankSelectedIds"
-                :disabled="!!fillinResult"
+                :disabled="isSubmitting || !!fillinResult"
                 :placeholder="t('flashcardStudy.assembleAnswerHint')"
                 :aria-label="t('flashcardStudy.assembleAnswer')"
                 @unpick="unpickWordbankChip"
@@ -275,7 +305,7 @@
                 mode="bank"
                 :bank="wordbankChips"
                 :selected-ids="wordbankSelectedIds"
-                :disabled="!!fillinResult"
+                :disabled="isSubmitting || !!fillinResult"
                 :aria-label="t('flashcardStudy.wordBank')"
                 @pick="pickWordbankChip"
               />
@@ -312,6 +342,7 @@
                 <template v-if="currentCard.progress[0].card_side === 'direct'">
                   <!-- If question was front/word, show back/definition -->
                   <LazyMathJax
+                    eager
                     :content="
                       currentCard.flashcard.definition ?? currentCard.flashcard.free_content_back
                     "
@@ -319,8 +350,8 @@
                   <div v-if="currentCard.flashcard.has_back_image" class="mt-4 flex justify-center">
                     <img
                       :src="`/api/collections/${currentCard.flashcard.collection_id}/items/${currentCard.flashcard.item_id}/image/back`"
-                      class="max-h-48 rounded-lg object-contain bg-gray-100"
-                      alt="Back image"
+                      class="h-48 max-w-full rounded-lg object-contain bg-gray-100"
+                      :alt="t('flashcardStudy.backImage')"
                     />
                   </div>
                 </template>
@@ -370,8 +401,8 @@
                   >
                     <img
                       :src="`/api/collections/${currentCard.flashcard.collection_id}/items/${currentCard.flashcard.item_id}/image/front`"
-                      class="max-h-48 rounded-lg object-contain bg-gray-100"
-                      alt="Front image"
+                      class="h-48 max-w-full rounded-lg object-contain bg-gray-100"
+                      :alt="t('flashcardStudy.frontImage')"
                     />
                   </div>
                 </template>
@@ -383,17 +414,18 @@
                 <h4 class="text-sm font-medium text-gray-700 mb-2">
                   {{ t('flashcardStudy.notes') }}
                 </h4>
-                <LazyMathJax :content="currentCard.flashcard.notes" :enable-markdown="true" />
+                <LazyMathJax eager :content="currentCard.flashcard.notes" :enable-markdown="true" />
               </div>
             </div>
           </div>
         </div>
       </div>
 
-      <div class="study-controls-placeholder" aria-hidden="true" />
-
-      <div class="study-controls-dock">
-        <div class="study-controls-surface bg-white border rounded-lg p-4 sm:p-4 w-full">
+      <div v-if="!isQuizMode || quizResult || actionFailed" class="study-controls-dock">
+        <div class="study-controls-surface bg-white border rounded-lg p-2 sm:p-4 w-full">
+          <p v-if="actionFailed" role="alert" class="text-sm text-center text-rose-700">
+            {{ t('flashcardStudy.actionFailed') }}
+          </p>
           <!-- Review Controls (quiz mode uses option buttons in card, no extra button) -->
           <div
             v-if="
@@ -405,7 +437,7 @@
               v-if="isFillInLikeMode"
               variant="read"
               class="w-auto !h-auto px-5 py-2.5 rounded-xl text-sm shadow-sm"
-              :disabled="!userAnswer.trim()"
+              :disabled="isSubmitting || !userAnswer.trim()"
               @click="submitAnswer()"
             >
               {{ t('flashcardStudy.submitAnswer') }}
@@ -423,44 +455,50 @@
           </div>
           <!-- OK button for JustInformation mode -->
           <div v-else-if="isJustInformationMode && !showAnswer" class="flex justify-center px-4">
-            <Button variant="read" class="w-auto h-10 text-base shadow-sm" @click="submitAnswer(4)">
+            <Button
+              variant="read"
+              class="w-auto !h-10 text-base shadow-sm"
+              :disabled="isSubmitting"
+              :aria-label="t('flashcardStudy.continue')"
+              @click="submitAnswer(4)"
+            >
               <Check class="h-4 w-4" />
             </Button>
           </div>
-          <!-- Quiz: Next card after answering -->
-          <div v-else-if="quizResult" class="flex justify-center px-4 mt-4">
-            <Button
-              v-if="remainingCards.length <= 0"
-              variant="read"
-              class="w-auto h-10 text-base shadow-sm"
-              @click="router.back()"
+          <div v-else-if="quizResult || fillinResult" class="flex flex-col items-center gap-1">
+            <p
+              v-if="fillinResult && isFillinCorrect"
+              class="flex items-center gap-2 text-green-700 font-medium"
             >
-              {{ t('flashcardStudy.endSession') }}
-            </Button>
+              <Check class="size-5 shrink-0" />
+              {{ t('flashcardStudy.answerCorrect') }}
+            </p>
             <Button
-              v-else
               ref="nextCardButtonRef"
               variant="read"
-              class="w-auto h-10 text-base shadow-sm"
-              @click="handleQuizNextCard"
+              class="!h-10 max-w-full shadow-sm"
+              :disabled="isSubmitting"
+              @click="advanceGradedCard()"
             >
-              {{ t('flashcardStudy.nextCard') }}
+              {{
+                remainingCards.length ? t('flashcardStudy.nextCard') : t('flashcardStudy.continue')
+              }}
             </Button>
           </div>
           <!-- Rating buttons (for non-fill-in modes after showing answer) -->
           <div
             v-else-if="showAnswer && !isFillInLikeMode && !isJustInformationMode"
-            class="flex flex-col gap-4"
+            class="flex flex-col gap-1 sm:gap-2"
           >
-            <h4 class="text-lg font-medium text-center text-gray-700">
+            <h4 class="text-sm font-medium text-center text-gray-700">
               {{ t('flashcardStudy.howWellRemembered') }}
             </h4>
 
-            <div class="flex justify-center px-4 sm:px-6">
+            <div class="flex justify-center sm:px-6">
               <div class="w-full max-w-xl">
                 <div class="grid grid-cols-3 gap-2">
                   <IconButton
-                    :button-classes="'ui-btn--error justify-self-center !w-auto sm:min-w-[120px]'"
+                    :button-classes="'ui-btn--error !w-full !min-w-0 !px-1 max-sm:!text-xs sm:min-w-[120px]'"
                     content-layout="stacked"
                     :disabled="isSubmitting"
                     :label="`${t('flashcardStudy.forgot')} (1)`"
@@ -472,7 +510,7 @@
                     </template>
                   </IconButton>
                   <IconButton
-                    :button-classes="'ui-btn--warning justify-self-center !w-auto sm:min-w-[120px]'"
+                    :button-classes="'ui-btn--warning !w-full !min-w-0 !px-1 max-sm:!text-xs sm:min-w-[120px]'"
                     content-layout="stacked"
                     :disabled="isSubmitting"
                     :label="`${t('flashcardStudy.good')} (2)`"
@@ -484,7 +522,7 @@
                     </template>
                   </IconButton>
                   <IconButton
-                    :button-classes="'ui-btn--success justify-self-center !w-auto sm:min-w-[120px]'"
+                    :button-classes="'ui-btn--success !w-full !min-w-0 !px-1 max-sm:!text-xs sm:min-w-[120px]'"
                     content-layout="stacked"
                     :disabled="isSubmitting"
                     :label="`${t('flashcardStudy.easy')} (3)`"
@@ -496,40 +534,6 @@
                     </template>
                   </IconButton>
                 </div>
-              </div>
-            </div>
-          </div>
-          <!-- Next Card button (for fill-in modes after submitting) -->
-          <div v-else-if="fillinResult" class="flex justify-center px-4">
-            <div class="flex flex-col gap-2 mt-4 items-center">
-              <!-- When correct: show a clear success message only -->
-              <div
-                v-if="isFillinCorrect"
-                class="flex items-center gap-2 text-green-600 font-medium text-lg"
-              >
-                <Check class="h-6 w-6 shrink-0" />
-                <span>{{ t('flashcardStudy.answerCorrect') }}</span>
-              </div>
-              <!-- When incorrect: correct answer is shown above; no error alert -->
-              <Button
-                v-if="remainingCards.length <= 0"
-                variant="read"
-                class="w-auto h-10 text-base shadow-sm"
-                @click="router.back()"
-              >
-                {{ t('flashcardStudy.endSession') }}
-              </Button>
-              <Button
-                v-else
-                ref="nextCardButtonRef"
-                variant="read"
-                class="w-auto h-10 text-base shadow-sm"
-                @click="handleNextCard"
-              >
-                {{ t('flashcardStudy.nextCard') }}
-              </Button>
-              <div v-if="remainingCards.length === 0" class="text-center text-gray-600 mt-2">
-                {{ t('flashcardStudy.thanksSession') }}
               </div>
             </div>
           </div>
@@ -556,6 +560,8 @@
 <script setup lang="ts">
 import { isTypingInEditable } from '@/utils/isEditableTarget'
 import {
+  AlarmClock,
+  X,
   XCircle,
   Check,
   Smile,
@@ -660,6 +666,8 @@ const flashcardCollectionUrl = computed(() => {
 })
 
 const isLoading = ref(true)
+const loadFailed = ref(false)
+const actionFailed = ref(false)
 const remainingCards = ref([])
 const currentCard = ref(null)
 const showAnswer = ref(false)
@@ -783,7 +791,7 @@ const isFillinCorrect = computed(() => {
 
 const getLanguageName = (langId: number) => {
   const lang = languages.value.find((l) => l.id === langId)
-  return lang?.real_name || 'Unknown'
+  return lang?.real_name || t('flashcardStudy.unknownLanguage')
 }
 
 /** Anonymous fill-in / wordbank: check if user answer matches expected. */
@@ -849,8 +857,8 @@ const loadDueCards = async (singleCardId: number | null = null) => {
       }
     }
     loadNextCard()
-  } catch (error) {
-    console.error(t('flashcardStudy.loadError'), error)
+  } catch {
+    loadFailed.value = true
   } finally {
     isLoading.value = false
   }
@@ -910,8 +918,8 @@ const loadLevelCardsForAnon = async () => {
     remainingCards.value = all
     totalCards.value = all.length
     loadNextCard()
-  } catch (error) {
-    console.error(t('flashcardStudy.loadError'), error)
+  } catch {
+    loadFailed.value = true
   } finally {
     isLoading.value = false
   }
@@ -942,9 +950,6 @@ const loadCollectionCardsForAnon = async () => {
     anonLevelMeta.value = null
     loadNextCard()
     return true
-  } catch (error) {
-    console.error(t('flashcardStudy.loadError'), error)
-    return false
   } finally {
     isLoading.value = false
   }
@@ -1019,16 +1024,20 @@ const quizImageOptions = computed(() => {
   }))
 })
 
+function recordAnswer() {
+  cardsAnsweredInSession.value += 1
+  try {
+    sessionStorage.setItem(ANON_BANNER_ANSWERED_KEY, String(cardsAnsweredInSession.value))
+  } catch {}
+}
+
 const submitAnswer = async (rating?: number) => {
+  if (pendingGradeCommit.value || (isFillInLikeMode.value && !userAnswer.value.trim())) return
   if (!currentCard.value || isSubmitting.value) return
+  actionFailed.value = false
   isSubmitting.value = true
 
   try {
-    const next = cardsAnsweredInSession.value + 1
-    cardsAnsweredInSession.value = next
-    try {
-      sessionStorage.setItem(ANON_BANNER_ANSWERED_KEY, String(next))
-    } catch (_) {}
     if (isAnonLevelMode.value || isAnonNoLevelsMode.value) {
       let correct
       if (isFillInLikeMode.value) {
@@ -1045,6 +1054,7 @@ const submitAnswer = async (rating?: number) => {
       } else {
         correct = typeof rating === 'number' ? rating >= 3 : true
         applyAnonLevelProgress(correct)
+        recordAnswer()
         loadNextCard()
       }
       isSubmitting.value = false
@@ -1077,12 +1087,13 @@ const submitAnswer = async (rating?: number) => {
         card_side: currentCard.value.progress[0].card_side,
         presented_type: currentCard.value.flashcard.presented_type,
       })
+      recordAnswer()
       loadNextCard()
       await checkForDueChanges()
     }
     // Quiz mode is handled by submitQuizOption
-  } catch (error) {
-    console.error(t('flashcardStudy.submitError'), error)
+  } catch {
+    actionFailed.value = true
   } finally {
     isSubmitting.value = false
   }
@@ -1094,13 +1105,9 @@ const submitQuizOption = async (selectedOption) => {
   const options = quizImageOptions.value?.length
     ? quizImageOptions.value.map((o) => o.id)
     : fc.quiz_options || []
+  actionFailed.value = false
   isSubmitting.value = true
   try {
-    const next = cardsAnsweredInSession.value + 1
-    cardsAnsweredInSession.value = next
-    try {
-      sessionStorage.setItem(ANON_BANNER_ANSWERED_KEY, String(next))
-    } catch (_) {}
     if (isAnonLevelMode.value || isAnonNoLevelsMode.value) {
       const correct =
         String(selectedOption).trim().toLowerCase() ===
@@ -1132,8 +1139,8 @@ const submitQuizOption = async (selectedOption) => {
     }
     await nextTick()
     if (quizResult.value?.correct && fc.sound_url) answerAudioPlayerRef.value?.play()
-  } catch (error) {
-    console.error(t('flashcardStudy.submitError'), error)
+  } catch {
+    actionFailed.value = true
   } finally {
     isSubmitting.value = false
   }
@@ -1169,17 +1176,26 @@ async function commitPendingGrade(rating: number) {
   pendingGradeCommit.value = null
 }
 
-const handleQuizNextCard = async () => {
-  if (isSubmitting.value) return
+function endSession() {
+  if (pendingGradeCommit.value) return advanceGradedCard(true)
+  return router.push(returnToUrl.value)
+}
+
+async function advanceGradedCard(exit = false) {
+  if (isSubmitting.value || !pendingGradeCommit.value || !currentCard.value) return
+  actionFailed.value = false
   isSubmitting.value = true
   try {
-    const correct = quizResult.value?.correct === true
-    await commitPendingGrade(correct ? 3 : 1)
-    quizResult.value = null
+    await commitPendingGrade(pendingGradeCommit.value.correct ? 3 : 1)
+    recordAnswer()
+    if (exit) {
+      await router.push(returnToUrl.value)
+      return
+    }
     loadNextCard()
     if (!isAnonLevelMode.value && !isAnonNoLevelsMode.value) await checkForDueChanges()
-  } catch (error) {
-    console.error(t('flashcardStudy.submitError'), error)
+  } catch {
+    actionFailed.value = true
   } finally {
     isSubmitting.value = false
   }
@@ -1187,6 +1203,7 @@ const handleQuizNextCard = async () => {
 
 const snoozeCard = async () => {
   if (!currentCard.value || isSubmitting.value) return
+  actionFailed.value = false
   isSubmitting.value = true
   try {
     if (isAnonLevelMode.value || isAnonNoLevelsMode.value) {
@@ -1196,8 +1213,8 @@ const snoozeCard = async () => {
     await snoozeFlashcard(currentCard.value.flashcard.id)
     loadNextCard()
     await checkForDueChanges()
-  } catch (error) {
-    console.error(t('flashcardStudy.snoozeError'), error)
+  } catch {
+    actionFailed.value = true
   } finally {
     isSubmitting.value = false
   }
@@ -1218,27 +1235,6 @@ const openWavesModal = () => {
   showWavesModal.value = true
 }
 
-const handleNextCard = async () => {
-  if (isSubmitting.value) return
-  isSubmitting.value = true
-  try {
-    const correct = isFillinCorrect.value
-    await commitPendingGrade(correct ? 3 : 1)
-    fillinResult.value = null
-    pendingGradeCommit.value = null
-    userAnswer.value = ''
-    wordbankSelectedIds.value = []
-    wordbankChips.value = []
-    wordbankExpectedNormalized.value = ''
-    loadNextCard()
-    if (!isAnonLevelMode.value && !isAnonNoLevelsMode.value) await checkForDueChanges()
-  } catch (error) {
-    console.error(t('flashcardStudy.submitError'), error)
-  } finally {
-    isSubmitting.value = false
-  }
-}
-
 watch(currentCard, () => {
   if (showWavesModal.value) {
     showWavesModal.value = false
@@ -1249,34 +1245,27 @@ const newCardsMessage = ref('')
 const showNewCardsMessage = ref(false)
 
 async function checkForDueChanges() {
-  // Check if we need to refresh due cards if the current queue is empty
-  if (sessionCapReached.value) return
-  if (remainingCards.value.length === 0) {
-    await loadDueCards() // This might repopulate remainingCards
-    if (remainingCards.value.length > 0) {
-      // Check again after loading
-      showNewCardsMessage.value = true
-      newCardsMessage.value = t('flashcardStudy.newCardsMessage')
-      // If new cards were loaded and the session seemed over, load the first new card
-      if (!currentCard.value) {
-        loadNextCard()
-      }
-    }
+  if (
+    currentCard.value ||
+    remainingCards.value.length ||
+    singleCardSession.value ||
+    sessionCapReached.value
+  )
+    return
+  await loadDueCards()
+  if (currentCard.value) {
+    showNewCardsMessage.value = true
+    newCardsMessage.value = t('flashcardStudy.newCardsMessage')
   }
 }
 
 // --- Focus and Keyboard Handling ---
 
-// Watch for changes in the current card: focus textarea for fill-in, rebuild wordbank, auto-play
+// Watch for changes in the current card: rebuild wordbank, auto-play
 watch(
   currentCard,
   (newCard) => {
     rebuildWordbankForCard()
-    if (newCard && isFillInMode.value && !fillinResult.value) {
-      nextTick(() => {
-        fillInTextareaRef.value?.focus()
-      })
-    }
     // Auto-play question audio when showing a direct card with sound (play runs after nextTick; AudioPlayer loads then plays)
     if (newCard?.progress?.[0]?.card_side === 'direct' && newCard?.flashcard?.sound_url) {
       nextTick(() => {
@@ -1287,41 +1276,28 @@ watch(
   { immediate: true }
 )
 
-// Watch for end of session to focus the "Return to Deck" button
 watch(
-  [currentCard, remainingCards],
-  ([newCard, newRemaining]) => {
-    if (!newCard && newRemaining.length === 0) {
-      nextTick(() => {
-        returnToDeckButtonRef.value?.focus()
-      })
-    }
+  [currentCard, isLoading, fillinResult, quizResult, showAnswer, isSubmitting],
+  () => {
+    if (isLoading.value || loadFailed.value || isSubmitting.value) return
+    if (!currentCard.value) returnToDeckButtonRef.value?.$el.focus()
+    else if (pendingGradeCommit.value) nextCardButtonRef.value?.$el.focus()
+    else if (isFillInMode.value) fillInTextareaRef.value?.focus()
+    else if (!showAnswer.value) showAnswerButtonRef.value?.$el.focus()
   },
-  { deep: true }
+  { flush: 'post' }
 )
-
-watch(showAnswer, (newValue) => {
-  if (newValue && !isFillInLikeMode.value) {
-    // Focus rating buttons container or first button? For now, just log.
-    // Consider focusing the "Forgot" button as a default.
-  } else if (!newValue && !isFillInLikeMode.value) {
-    nextTick(() => {
-      showAnswerButtonRef.value?.focus()
-    })
-  }
-})
-
-watch(fillinResult, (newValue) => {
-  if (newValue) {
-    nextTick(() => {
-      nextCardButtonRef.value?.focus()
-    })
-  }
-})
 
 const handleKeydown = (event) => {
   // Let navigation links and controls handle their own Enter and Space keys.
-  if (event.defaultPrevented || event.target?.closest?.('header, nav, dialog')) return
+  if (
+    event.defaultPrevented ||
+    isLoading.value ||
+    loadFailed.value ||
+    isSubmitting.value ||
+    event.target?.closest?.('header, nav, dialog, button, a')
+  )
+    return
   // Ignore keys typed into inputs, textareas and rich editors (comment modal, etc.)
   if (isTypingInEditable(event)) {
     return
@@ -1330,29 +1306,12 @@ const handleKeydown = (event) => {
   if (event.key === ' ' || event.key === 'Enter') {
     event.preventDefault() // Prevent default space/enter behavior
 
-    if (fillinResult.value && nextCardButtonRef.value) {
-      nextCardButtonRef.value.click()
-    } else if (!showAnswer.value && !isFillInLikeMode.value && showAnswerButtonRef.value) {
-      // For JustInformation mode, Enter/Space should act like clicking "OK"
-      if (isJustInformationMode.value) {
-        submitAnswer(4) // Rating 4 for "Easy" / "Learned"
-      } else {
-        showAnswerButtonRef.value.click()
-      }
-    } else if (isFillInLikeMode.value && !fillinResult.value) {
-      // Trigger submit for fill-in / wordbank if answer is present
-      if (userAnswer.value.trim()) {
-        submitAnswer()
-      }
-    } else if (
-      !currentCard.value &&
-      remainingCards.value.length === 0 &&
-      returnToDeckButtonRef.value &&
-      !isJustInformationMode.value
-    ) {
-      // Trigger "Return to Deck" button at the end of the session
-      returnToDeckButtonRef.value.click()
-    }
+    if (pendingGradeCommit.value) void advanceGradedCard()
+    else if (!currentCard.value) void router.push(returnToUrl.value)
+    else if (isJustInformationMode.value) void submitAnswer(4)
+    else if (isFillInLikeMode.value && userAnswer.value.trim()) void submitAnswer()
+    else if (!isQuizMode.value && !isFillInLikeMode.value && !showAnswer.value)
+      void revealAnswerAndPlayAudio()
   } else if (showAnswer.value && !isFillInLikeMode.value) {
     // Handle rating button shortcuts
     if (event.key === '1') {
@@ -1387,7 +1346,9 @@ const getStatusClass = (status: string) => {
 
 useSeoHead({ title: () => t('flashcardStudy.title') })
 
-onMounted(async () => {
+async function startStudy() {
+  loadFailed.value = false
+  isLoading.value = true
   try {
     const stored = sessionStorage.getItem(ANON_BANNER_ANSWERED_KEY)
     cardsAnsweredInSession.value = parseInt(stored || '0', 10)
@@ -1413,23 +1374,26 @@ onMounted(async () => {
     const cardIdStr = queryStr(route.query.card_id)
     const cardIdToLoad = cardIdStr ? parseInt(cardIdStr, 10) : null
     await loadDueCards(cardIdToLoad)
-  } catch (error) {
-    console.error(t('flashcardStudy.loadInitialError'), error)
+  } catch {
+    loadFailed.value = true
+    isLoading.value = false
   }
-})
+}
+
+onMounted(startStudy)
 </script>
 
 <style scoped>
 .study-session-layout {
   display: flex;
   flex-direction: column;
-  min-height: calc(100dvh - 14rem);
+  min-height: calc(100dvh - 8rem);
 }
 
 .study-session-scroll-area {
-  flex: 1;
-  min-height: 0;
-  overflow: hidden;
+  flex: 1 0 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .study-card-panel {
@@ -1437,22 +1401,16 @@ onMounted(async () => {
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.55);
 }
 
-.study-controls-placeholder {
-  min-height: 12rem;
-}
-
 .study-controls-dock {
-  position: fixed;
-  left: 0;
-  right: 0;
+  position: sticky;
   bottom: env(safe-area-inset-bottom, 0px);
   z-index: 10;
-  padding: 0 2rem 0;
+  padding-top: 0.5rem;
   box-sizing: border-box;
 }
 
 .study-controls-surface {
-  width: min(100%, calc(100vw - 2rem));
+  width: min(100%, 42rem);
   margin-inline: auto;
   border-color: #93c5fd;
   border-bottom-width: 0;
