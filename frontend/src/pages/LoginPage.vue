@@ -65,6 +65,10 @@
         </div>
       </form>
 
+      <AlertComponent v-if="formError" role="alert" type="error" class="mt-4 w-full break-words">
+        {{ formError }}
+      </AlertComponent>
+
       <p class="mt-4 w-full text-center text-sm text-gray-600">
         <RouterLink
           to="/reset-password"
@@ -100,7 +104,7 @@ import { useI18n } from 'vue-i18n'
 import { login } from '@/api'
 import { useAuth } from '@/composables/useAuth'
 import { isAuthRedirect } from '@/composables/useSocialLogin'
-import { useError } from '@/composables/useError'
+import AlertComponent from '@/components/AlertComponent.vue'
 import { useSeoHead } from '@/composables/useSeoHead'
 import SocialLoginButtons from '@/components/SocialLoginButtons.vue'
 
@@ -110,7 +114,7 @@ const showPassword = ref(false)
 const isLoading = ref(false)
 const router = useRouter()
 const auth = useAuth()
-const { showError, clearError } = useError()
+const formError = ref('')
 const { t } = useI18n()
 
 useSeoHead({ title: t('loginPage.title'), robots: 'noindex, nofollow' })
@@ -142,7 +146,7 @@ onBeforeMount(async () => {
 })
 
 const performLogin = async () => {
-  clearError()
+  formError.value = ''
   isLoading.value = true
   try {
     const response = await login({
@@ -155,13 +159,13 @@ const performLogin = async () => {
     }
   } catch (err) {
     if (err.response?.status === 429) {
-      showError(t('loginPage.rateLimitError'))
+      formError.value = t('loginPage.rateLimitError')
     } else if (err.response?.data?.error_description) {
-      showError(err.response.data.error_description)
-    } else if (err.response?.data) {
-      showError(err.response.data)
+      formError.value = err.response.data.error_description
+    } else if (typeof err.response?.data === 'string' && err.response.data) {
+      formError.value = err.response.data
     } else {
-      showError(t('loginPage.loginError'))
+      formError.value = t('loginPage.loginError')
     }
   } finally {
     isLoading.value = false

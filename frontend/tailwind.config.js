@@ -608,7 +608,7 @@ export default {
         // --- Auth & empty states ---
         /** Blue glass panel: password reset, change password, similar auth flows. */
         '.auth-glass-card': {
-          '@apply w-full max-w-md p-8 mx-auto rounded-2xl border border-blue-200 flex-shrink-0 backdrop-blur-xl bg-blue-50/90 shadow-lg transition-all duration-300 hover:shadow-xl flex flex-col items-center space-y-6':
+          '@apply w-full max-w-md px-4 py-5 sm:p-8 mx-auto rounded-2xl border border-blue-200 flex-shrink-0 backdrop-blur-xl bg-blue-50/90 shadow-lg transition-all duration-300 hover:shadow-xl flex flex-col items-center space-y-6':
             {},
         },
         /** Frosted white auth card: login, signup. */
@@ -642,7 +642,7 @@ export default {
         },
         /** Full-width primary submit under auth forms; add `ui-btn--*` separately. */
         '.auth-form-wide-submit': {
-          '@apply w-full flex justify-center items-center gap-2 py-3 rounded-full text-lg font-semibold transition-all disabled:opacity-50 disabled:cursor-not-allowed':
+          '@apply w-full !min-h-10 flex justify-center items-center gap-2 py-3 rounded-full text-lg font-semibold transition-all disabled:opacity-50 disabled:cursor-not-allowed':
             {},
         },
         /** Social login buttons under email/password auth forms. */
