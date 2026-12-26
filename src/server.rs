@@ -87,6 +87,8 @@ pub async fn start_server(
         .await
         .map_err(|e| AppError::Auth(format!("Failed to load permissions: {}", e.detail())))?;
 
+    // Import, progress and cancellation requests can land on different workers.
+    let import_jobs = web::Data::from(jbovlaste::broadcast::Broadcaster::create());
     HttpServer::new(move || {
         // Create parsers for this specific worker thread
         let mut worker_parsers = HashMap::new();
@@ -175,6 +177,7 @@ pub async fn start_server(
             .app_data(redis_cache_data.clone())
             .app_data(cloudflare_cache_purger.clone())
             .app_data(messaging_service.clone())
+            .app_data(import_jobs.clone())
             .app_data(web::Data::new(chat_server.clone()))
             .configure(auth::configure)
             .configure(users::configure)

@@ -9,8 +9,6 @@ pub mod seo;
 pub mod service;
 mod sitemap;
 
-use broadcast::Broadcaster;
-
 use actix_web::web;
 use actix_web_grants::GrantsMiddleware;
 use actix_web_httpauth::middleware::HttpAuthentication;
@@ -20,8 +18,7 @@ pub use models::*;
 use crate::auth::extractor::extract_authorities;
 
 pub fn configure(cfg: &mut web::ServiceConfig) {
-    let broadcaster = Broadcaster::create();
-    cfg.app_data(web::Data::from(broadcaster)).service(
+    cfg.service(
         web::scope("jbovlaste")
             .service(controller::get_sitemap)
             .service(controller::get_sitemap_part)

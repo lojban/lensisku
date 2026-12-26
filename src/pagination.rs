@@ -14,3 +14,19 @@ pub fn page_window(
     let offset = page.saturating_sub(1).saturating_mul(per_page);
     (page, per_page, offset)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn import_history_normalizes_extreme_page_numbers() {
+        assert_eq!(
+            page_window(Some(i64::MAX), Some(i64::MAX), 20, MAX_PER_PAGE),
+            (i64::MAX, MAX_PER_PAGE, i64::MAX)
+        );
+        assert_eq!(
+            page_window(Some(i64::MIN), Some(-1), 20, MAX_PER_PAGE),
+            (1, 1, 0)
+        );
+    }
+}

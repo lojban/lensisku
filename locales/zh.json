@@ -1,4 +1,5 @@
 {
+  "import_finished": "导入结束。成功：{success_count}，错误：{error_count}",
   "collection_default_likes": "我喜欢的定义",
   "collection_default_dislikes": "我不喜欢的定义",
   "collection_default_improve": "需要改进的定义",

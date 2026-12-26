@@ -1,4 +1,5 @@
 {
+  "import_finished": "インポート完了。成功：{success_count}、エラー：{error_count}",
   "collection_default_likes": "好きな定義",
   "collection_default_dislikes": "好きではない定義",
   "collection_default_improve": "改善が必要な定義",
