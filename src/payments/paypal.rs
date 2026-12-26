@@ -59,9 +59,58 @@ pub struct PayPalOrder {
     pub links: Vec<PayPalLink>,
 }
 
-// ELI5: We're creating a special safe (Mutex) to store our certificates, like a vault that only one person
-// can open at a time. This prevents confusion when multiple parts of our program try to add or read
-// certificates at the same time. The Lazy part means we only create this vault when we first need it.
+#[derive(Deserialize)]
+struct CaptureResponse {
+    #[serde(flatten)]
+    order: PayPalOrder,
+    status: String,
+    purchase_units: Vec<CapturedUnit>,
+}
+
+#[derive(Deserialize)]
+struct CapturedUnit {
+    payments: UnitPayments,
+}
+
+#[derive(Deserialize)]
+struct UnitPayments {
+    captures: Vec<Capture>,
+}
+
+#[derive(Deserialize)]
+struct Capture {
+    status: String,
+    amount: super::dto::PayPalMoneyDto,
+}
+
+impl CaptureResponse {
+    // Checkout creates exactly one purchase unit and requests a single full capture.
+    fn completed(
+        self,
+        expected_id: &str,
+    ) -> Result<(PayPalOrder, super::dto::PayPalMoneyDto), AppError> {
+        let [unit] = self.purchase_units.as_slice() else {
+            return Err(ext("purchase units"));
+        };
+        let [capture] = unit.payments.captures.as_slice() else {
+            return Err(ext("captures"));
+        };
+        if self.order.id != expected_id
+            || self.status != "COMPLETED"
+            || capture.status != "COMPLETED"
+        {
+            return Err(ext("unconfirmed payment"));
+        }
+        Ok((
+            self.order,
+            super::dto::PayPalMoneyDto {
+                value: capture.amount.value.clone(),
+                currency_code: capture.amount.currency_code.clone(),
+            },
+        ))
+    }
+}
+
 static CERT_CACHE: Lazy<Mutex<HashMap<String, String>>> = Lazy::new(|| Mutex::new(HashMap::new()));
 
 impl PayPalProvider {
@@ -196,7 +245,10 @@ impl PayPalProvider {
         provider_json(request).await
     }
 
-    pub async fn capture_order(&self, order_id: &str) -> Result<PayPalOrder, AppError> {
+    pub async fn capture_order(
+        &self,
+        order_id: &str,
+    ) -> Result<(PayPalOrder, super::dto::PayPalMoneyDto), AppError> {
         let request = self
             .client
             .post(format!(
@@ -204,8 +256,11 @@ impl PayPalProvider {
                 self.api_url(),
                 order_id
             ))
+            .header("prefer", "return=representation")
             .bearer_auth(self.get_access_token().await?);
-        provider_json(request).await
+        provider_json::<CaptureResponse>(request)
+            .await?
+            .completed(order_id)
     }
 
     pub async fn create_subscription(
@@ -418,6 +473,34 @@ mod tests {
                     "Payment diagnostics must be static"
                 );
             }
+        }
+    }
+
+    #[test]
+    fn only_a_completed_single_capture_for_the_requested_order_can_settle() {
+        let response = serde_json::json!({
+            "id":"fixture","links":[],"status":"COMPLETED",
+            "purchase_units":[{"payments":{"captures":[{"status":"COMPLETED","amount":{"value":"1.99","currency_code":"USD"}}]}}]
+        });
+        let parse = |value| {
+            serde_json::from_value::<CaptureResponse>(value)
+                .unwrap()
+                .completed("fixture")
+        };
+        assert_eq!(parse(response.clone()).unwrap().1.value, "1.99");
+        for (field, invalid) in [
+            ("/id", serde_json::json!("different")),
+            ("/status", serde_json::json!("APPROVED")),
+            (
+                "/purchase_units/0/payments/captures/0/status",
+                serde_json::json!("PENDING"),
+            ),
+            ("/purchase_units/0/payments/captures", serde_json::json!([])),
+            ("/purchase_units", serde_json::json!([])),
+        ] {
+            let mut other = response.clone();
+            *other.pointer_mut(field).unwrap() = invalid;
+            assert!(parse(other).is_err());
         }
     }
 

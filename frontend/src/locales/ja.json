@@ -887,6 +887,9 @@
     "loadBalanceError": "残高情報を読み込めませんでした",
     "paymentError": "決済に失敗しました",
     "paypalError": "PayPal でエラーが発生しました",
+    "retry": "再試行",
+    "invalidAmount": "1ドル以上、小数点以下2桁以内で入力してください。",
+    "unconfirmed": "お支払いを確認できませんでした。再度お支払いをする前に PayPal で状況をご確認ください。",
     "loadSDKError": "決済システムを読み込めませんでした"
   },
   "emailConfirmation": {
@@ -1838,8 +1841,8 @@
     "noBookmarks": "ブックマークしたコメントはありません。"
   },
   "paypalReturn": {
-    "title": "お支払い完了",
-    "thankYou": "お支払いありがとうございます。取引が完了し、領収書をメールでお送りしました。",
+    "title": "お支払い状況",
+    "thankYou": "次のお支払いの前に残高をご確認ください。",
     "viewDetails": "PayPal アカウントにログインすると取引の詳細を確認できます。",
     "goToProfile": "プロフィールへ"
   },

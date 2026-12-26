@@ -131,3 +131,9 @@ a scope, returning 400. Share the route parser and check both URLs with and with
 Debug logs included payment credentials and upstream responses. A webhook preview
 also sliced UTF-8 at a byte offset. Use fixed diagnostics and process the complete
 payload without building a preview.
+
+### Checkout confirmation
+
+Approval alone was shown as a completed payment. Editing the amount mounted extra
+buttons and the shared input emitted decimal strings. Parse exact cents, keep one
+button instance and wait for server confirmation before showing success.

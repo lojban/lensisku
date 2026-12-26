@@ -933,6 +933,9 @@
     "loadBalanceError": "na pu snada lo ka samymo'i lo jdini datni",
     "paymentError": "na pu snada lo ka pleji",
     "paypalError": "da pu srera tu'a la'o gy. PayPal .gy.",
+    "retry": "za'u re'u troci",
+    "invalidAmount": "ko ciska lo namcu poi na me'i li pa .i ko pilno lo su'e re namcu lerfu ba le pi",
+    "unconfirmed": "na birti lo du'u do pu pleji .i ko catlu la'o gy. PayPal .gy. pu lo nu za'u re'u troci",
     "loadSDKError": "na pu snada lo ka samymo'i lo pleji ciste"
   },
   "emailConfirmation": {
@@ -1937,8 +1940,8 @@
     "noBookmarks": "no se tcita pinka pu se zvafa'i"
   },
   "paypalReturn": {
-    "title": "pu snada lo ka pleji",
-    "thankYou": "ki'e do lo nu pleji .i ba'o canja .i mi'a pu samymri lo pleji vreji do",
+    "title": "lo pleji tcini",
+    "thankYou": "ko catlu lo do jdini se vreji pu lo nu za'u re'u pleji",
     "viewDetails": "do ka'e co'a cmisau la'o gy. PayPal .gy. tezu'e lo nu catlu lo canja datni",
     "goToProfile": "klama lo do pilno papri"
   },

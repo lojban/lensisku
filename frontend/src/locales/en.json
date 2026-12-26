@@ -933,6 +933,9 @@
     "loadBalanceError": "Failed to load balance information",
     "paymentError": "Payment processing failed",
     "paypalError": "An error occurred with PayPal",
+    "retry": "Try again",
+    "invalidAmount": "Use at least $1.00 and up to two decimal places.",
+    "unconfirmed": "We could not confirm the payment. Check PayPal before trying again.",
     "loadSDKError": "Failed to load payment system"
   },
   "emailConfirmation": {
@@ -1937,8 +1940,8 @@
     "noBookmarks": "No bookmarked comments found."
   },
   "paypalReturn": {
-    "title": "Payment successful",
-    "thankYou": "Thank you for your payment. Your transaction has been completed, and a receipt for your purchase has been emailed to you.",
+    "title": "Payment status",
+    "thankYou": "Check your balance before making another payment.",
     "viewDetails": "You can log into your PayPal account to view transaction details.",
     "goToProfile": "Go to your profile"
   },

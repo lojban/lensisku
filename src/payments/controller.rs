@@ -175,7 +175,7 @@ pub async fn cancel_paypal_subscription(
     post,
     path = "/payments/orders",
     tag = "payments",
-    request_body(content = String, description = "Order creation payload"),
+    request_body = CreatePaymentRequest,
     responses(
         (status = 200, description = "Order created", body = PayPalOrder),
         (status = 400, description = "Invalid request"),
@@ -192,6 +192,9 @@ pub async fn create_payment(
     claims: Claims,
     req: web::Json<CreatePaymentRequest>,
 ) -> Result<HttpResponse, AppError> {
+    if !req.valid_top_up() {
+        return Err(AppError::Validation("Invalid input".into()));
+    }
     let paypal_provider = paypal_client()?;
 
     match paypal_provider
@@ -249,7 +252,15 @@ pub async fn capture_order(
     }
 
     match paypal_provider.capture_order(&order_id).await {
-        Ok(order) => match service::credit_captured_paypal_payment(&pool, &[order_id]).await {
+        Ok((order, amount)) => match service::settle_paypal_capture(
+            &pool,
+            &[order_id],
+            Some(&claims.sub.to_string()),
+            &amount.value,
+            &amount.currency_code,
+        )
+        .await
+        {
             Ok(service::PaymentCredit::Credited | service::PaymentCredit::AlreadySettled) => {
                 Ok(HttpResponse::Ok().json(order))
             }

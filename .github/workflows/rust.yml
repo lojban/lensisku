@@ -140,12 +140,13 @@ jobs:
         for db in rafsi_test wiki_test feed_test lensisku_test; do
           $PSQL -c "CREATE DATABASE $db"
         done
-        # Full schema + languages/valsitypes for the collections/flashcards tests.
+        # Full schema + languages/valsitypes for the collections, flashcards and payment tests.
         # Regenerate from a migrated dev DB: pg_dump -s --no-owner --no-privileges,
         # plus pg_dump -a -t languages -t valsitypes.
         $PSQL -d lensisku_test < tests/fixtures/lensisku_schema.sql
     - name: Ignored DB tests
       run: >-
+        PAYMENTS_TEST_DATABASE_URL="$FLASHCARDS_TEST_DATABASE_URL"
         cargo test --locked --bin lensisku -- --ignored --test-threads=1
         security_boundaries rafsi_authority_database wiki_dictionary_namespace_database
         activity_feed_fixtures personal_news_paginates_without_duplicates
