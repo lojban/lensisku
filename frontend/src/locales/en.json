@@ -3,6 +3,8 @@
     "baseTitle": "Lojban Portal",
     "defaultDescription": "Search the Lojban dictionary and corpus. Find word definitions, usage examples, and community discussions in Lojban (la .lojban.).",
     "publicTitles": {
+      "Activity": "Lojban community activity",
+      "Create": "Contribute to the Lojban dictionary",
       "AprilFools": "Lojban Community Fun",
       "CollectionDetail": "Vocabulary Collection",
       "CollectionList": "Lojban Vocabulary Collections",
@@ -27,6 +29,8 @@
       "comments-thread": "Comment Thread"
     },
     "publicDescriptions": {
+      "Activity": "Follow recent dictionary edits, Wiki updates and discussions in the Lojban community.",
+      "Create": "Start a discussion, add a dictionary definition or write a new Wiki page.",
       "AprilFools": "Explore a playful Lojban community page.",
       "CollectionDetail": "Explore a Lojban vocabulary collection, its definitions, and study activities.",
       "CollectionList": "Discover community-made Lojban vocabulary collections and study sets.",

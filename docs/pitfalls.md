@@ -152,3 +152,9 @@ button instance and wait for server confirmation before showing success.
   responses without a filename, quoted names and UTF-8 filenames.
 - A floating error covered the translation export button on phones. Place retry feedback
   below the action and keep the loading icon the same size as the original.
+
+## Public page metadata
+
+- Activity and Create both rendered the site default in the initial HTML. Keep public
+  page titles and descriptions in the locale SEO catalog. Compare distinct canonical
+  URLs for duplicate content, including before hydration.

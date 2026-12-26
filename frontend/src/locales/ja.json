@@ -3,6 +3,8 @@
     "baseTitle": "ロジバン・ポータル",
     "defaultDescription": "ロジバンの辞書とコーパスを検索。語の定義、用例、コミュニティの議論（ロジバン la .lojban.）を見つけられます。",
     "publicTitles": {
+      "Activity": "ロジバンコミュニティの動向",
+      "Create": "ロジバン辞書に投稿",
       "AprilFools": "ロジバン 2025",
       "CollectionDetail": "語彙コレクション",
       "CollectionList": "ロジバン語彙コレクション",
@@ -27,6 +29,8 @@
       "comments-thread": "コメントのスレッド"
     },
     "publicDescriptions": {
+      "Activity": "ロジバン辞書やウィキの最近の更新、コミュニティの議論やお知らせを確認できます。",
+      "Create": "新しい議論を始めたり、辞書に定義を追加したり、ウィキのページを作成したりできます。",
       "AprilFools": "ロジバンのコミュニティによる遊び心のあるページです。",
       "CollectionDetail": "ロジバンの語彙コレクションにある定義と学習アクティビティを見られます。",
       "CollectionList": "コミュニティが作成したロジバンの語彙コレクションと学習セットを探せます。",

@@ -28,10 +28,8 @@ import { useI18n } from 'vue-i18n'
 import { ChevronRight } from '@lucide/vue'
 import { DefinitionCreateIcon, WaveCreateIcon, WikiCreateIcon } from '@packages/ui'
 import { useLocalePath } from '@/composables/useLocalePath'
-import { useSeoHead } from '@/composables/useSeoHead'
 const { t } = useI18n()
 const localePath = useLocalePath()
-useSeoHead({ title: () => t('creation.create') })
 const choices = computed(() => [
   {
     path: '/comments/new-thread',
