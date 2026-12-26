@@ -245,3 +245,13 @@ These are the rules the lensisku backend follows, why, and where they are (or ar
 2. `tests/fixtures/lensisku_schema.sql` must be regenerated when migrations change the tables the
    DB tests use.
 3. Background jobs (`background/*`) still have per-row loops; low priority.
+
+### Bulk import jobs
+
+One in-memory registry serves every Actix worker in the same process. Copy the event
+sender under the lock and release the lock before waiting for capacity. A reader stalled
+for 15 seconds loses the stream, while the import remains cancellable until it finishes.
+Cancellation uses a separate single-slot channel and is checked between records.
+SSE errors carry stable codes because the HTTP status has already been sent. Keep row
+contents, import IDs and internal error detail out of diagnostics. Import history uses
+bounded pagination and a definition ID tie-breaker for identical creation timestamps.

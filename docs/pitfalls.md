@@ -158,3 +158,9 @@ button instance and wait for server confirmation before showing success.
 - Activity and Create both rendered the site default in the initial HTML. Keep public
   page titles and descriptions in the locale SEO catalog. Compare distinct canonical
   URLs for duplicate content, including before hydration.
+
+## Bulk imports
+
+- A full progress queue held the registry lock across an await and each HTTP worker had
+  its own registry. Share the registry outside the worker factory. Test cancellation
+  while a reader is slow and after disconnect.

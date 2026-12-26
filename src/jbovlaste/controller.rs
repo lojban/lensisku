@@ -1546,10 +1546,14 @@ pub async fn delete_bulk_definitions(
             "deleted": deleted,
             "skipped": skipped
         })),
-        Err(e) => HttpResponse::InternalServerError().json(json!({
-            "error": format!("Failed to delete definitions: {}", e.detail())
-        })),
+        Err(_) => import_server_error(),
     }
+}
+
+fn import_server_error() -> HttpResponse {
+    let id = crate::error::new_error_id();
+    log::error!("Bulk import request failed, incident {id}");
+    crate::error::internal_error_response(actix_web::http::StatusCode::INTERNAL_SERVER_ERROR, &id)
 }
 
 #[utoipa::path(
@@ -1600,26 +1604,15 @@ pub async fn bulk_import_definitions(
     broadcaster: web::Data<Broadcaster>,
     request: web::Json<BulkImportRequest>,
 ) -> impl Responder {
-    // Get client_id, SSE stream, and cancellation receiver from the broadcaster
     let (client_id, sse, cancel_rx) = broadcaster.new_client().await;
-    let client_id_clone = client_id.clone(); // Clone client_id for the spawned task
-
-    // Send client ID as first event (used for cancellation and deletion)
-    if let Ok(json_str) = serde_json::to_string(&json!({
-        "type": "client_id",
-        "client_id": client_id
-    })) {
-        // Broadcast using the obtained client_id
-        if let Err(e) = broadcaster.broadcast(&client_id, &json_str).await {
-            log::error!(
-                "Failed to broadcast client_id event to {}: {}",
-                client_id,
-                e
-            );
-            // Consider returning an error response if initial broadcast fails
-        }
-    } else {
-        log::error!("Failed to serialize job_id event JSON");
+    let first = json!({"type":"client_id","client_id":client_id});
+    if broadcaster
+        .broadcast(&client_id, &first.to_string())
+        .await
+        .is_err()
+    {
+        broadcaster.remove_client(&client_id).await;
+        return sse;
     }
 
     // Spawn the import task
@@ -1627,7 +1620,7 @@ pub async fn bulk_import_definitions(
         let params = BulkImportParams {
             csv_data: &request.csv,
             lang_id: request.lang_id,
-            client_id: client_id_clone.clone(), // Use the cloned client_id
+            client_id: client_id.clone(),
             import_time: Utc::now(),
         };
 
@@ -1642,77 +1635,71 @@ pub async fn bulk_import_definitions(
         )
         .await;
 
-        // Send final status based on the result from the service
-        match result {
-            Ok((success_count, error_count)) => {
-                let total_processed = success_count + error_count; // Total attempted/processed
-                let final_payload = json!({
-                    "type": "complete",
-                    "success": error_count == 0, // Success if no errors
-                    "client_id": &client_id_clone,
-                    "success_count": success_count,
-                    "error_count": error_count,
-                    "total_processed": total_processed,
-                    "message": format!("Import finished. Success: {}, Errors: {}", success_count, error_count)
-                });
-                if let Ok(json_str) = serde_json::to_string(&final_payload) {
-                    log::info!(
-                        "Sending 'complete' event to client {}: {}",
-                        client_id_clone,
-                        json_str
-                    );
-                    if let Err(e) = broadcaster.broadcast(&client_id_clone, &json_str).await {
-                        log::error!(
-                            "Failed to broadcast complete event to {}: {}",
-                            client_id_clone,
-                            e
-                        );
-                    }
-                } else {
-                    log::error!("Failed to serialize complete event JSON");
-                }
-            }
-            Err(e) => {
-                // Handle errors from the service function itself (e.g., cancellation)
-                log::error!("Bulk import service returned an error: {}", e);
-                let error_payload = json!({
-                    "type": "error", // Use 'error' type for fatal service errors
-                    "success": false,
-                    "error": format!("Import process failed: {}", e.detail())
-                });
-                if let Ok(json_str) = serde_json::to_string(&error_payload) {
-                    log::info!(
-                        "Sending fatal 'error' event to client {}: {}",
-                        client_id_clone,
-                        json_str
-                    );
-                    if let Err(broadcast_err) =
-                        broadcaster.broadcast(&client_id_clone, &json_str).await
-                    {
-                        log::error!(
-                            "Failed to broadcast fatal error event to {}: {}",
-                            client_id_clone,
-                            broadcast_err
-                        );
-                    }
-                } else {
-                    log::error!(
-                        "Failed to serialize fatal error event JSON for error: {}",
-                        e
-                    );
-                }
-            }
-        }
-
-        // Ensure client removal happens after attempting to send the final message
-        log::info!(
-            "Removing client {} from broadcaster after processing.",
-            client_id_clone
-        );
-        broadcaster.remove_client(&client_id_clone).await;
+        let event = import_result_event(&client_id, result);
+        let _ = broadcaster.broadcast(&client_id, &event.to_string()).await;
+        broadcaster.remove_client(&client_id).await;
     });
-
     sse
+}
+
+// SSE has already sent a 200 response, so the HTTP error sanitizer cannot
+// handle errors reported here. Only expose counts and stable error codes.
+fn import_result_event(
+    client_id: &str,
+    result: Result<service::ImportOutcome, crate::error::AppError>,
+) -> serde_json::Value {
+    match result {
+        Ok(service::ImportOutcome::Cancelled) => {
+            json!({"type":"error","success":false,"error":"cancelled"})
+        }
+        Ok(service::ImportOutcome::Finished {
+            success_count,
+            error_count,
+        }) => json!({
+            "type":"complete", "success":error_count==0, "client_id":client_id,
+            "success_count":success_count,"error_count":error_count,
+            "total_processed":success_count.saturating_add(error_count),
+            "message": crate::utils::locales::lookup("en","import_finished").unwrap_or_default()
+                .replace("{success_count}",&success_count.to_string())
+                .replace("{error_count}",&error_count.to_string())
+        }),
+        Err(error) => json!({"type":"error","success":false,"error":error.code()}),
+    }
+}
+
+#[cfg(test)]
+mod import_event_tests {
+    use super::*;
+    #[test]
+    fn errors_do_not_echo_internal_details() {
+        let event = import_result_event(
+            "fixture",
+            Err(crate::error::AppError::Internal("fixture detail".into())),
+        );
+        assert_eq!(
+            event,
+            json!({"type":"error","success":false,"error":"internal_error"})
+        );
+    }
+    #[test]
+    fn cancellation_is_distinct_from_a_partial_import() {
+        let event = import_result_event("fixture", Ok(service::ImportOutcome::Cancelled));
+        assert_eq!(event["error"], "cancelled");
+        assert_eq!(event["success"], false);
+    }
+    #[test]
+    fn partial_import_keeps_both_counts() {
+        let event = import_result_event(
+            "fixture",
+            Ok(service::ImportOutcome::Finished {
+                success_count: 3,
+                error_count: 1,
+            }),
+        );
+        assert_eq!(event["total_processed"], 4);
+        assert_eq!(event["success"], false);
+        assert_eq!(event["client_id"], "fixture");
+    }
 }
 
 #[utoipa::path(
@@ -1932,11 +1919,7 @@ pub async fn list_bulk_import_clients_handler(
 ) -> impl Responder {
     match service::list_bulk_import_client_groups(&pool).await {
         Ok(groups) => HttpResponse::Ok().json(groups),
-        Err(e) => {
-            log::error!("Failed to list bulk import client groups: {}", e);
-            HttpResponse::InternalServerError()
-                .json(json!({"error": "Failed to retrieve client groups"}))
-        }
+        Err(_) => import_server_error(),
     }
 }
 
@@ -1970,30 +1953,30 @@ pub async fn list_client_definitions_handler(
     claims: Claims, // Needed for user_id and permission check
 ) -> impl Responder {
     let client_id = path.into_inner();
-    let page = query.page.unwrap_or(1);
-    let per_page = query
-        .per_page
-        .unwrap_or(20)
-        .clamp(1, crate::pagination::MAX_PER_PAGE as _);
+    let (page, per_page, offset) = crate::pagination::page_window(
+        query.page,
+        query.per_page,
+        20,
+        crate::pagination::MAX_PER_PAGE,
+    );
     let user_id = claims.sub; // Get user ID from claims
 
-    match service::list_definitions_by_client_id(&pool, &client_id, page, per_page, Some(user_id))
-        .await
+    match service::list_definitions_by_client_id(
+        &pool,
+        &client_id,
+        page,
+        per_page,
+        offset,
+        Some(user_id),
+    )
+    .await
     {
         Ok(response) => {
             // Consider if an empty list should be 404 or 200 OK with empty data
             // Current service implementation likely returns Ok with empty list, so 200 is appropriate.
             HttpResponse::Ok().json(response)
         }
-        Err(e) => {
-            log::error!(
-                "Failed to list definitions for client_id {}: {}",
-                client_id,
-                e
-            );
-            HttpResponse::InternalServerError()
-                .json(json!({"error": "Failed to retrieve definitions"}))
-        }
+        Err(_) => import_server_error(),
     }
 }
 

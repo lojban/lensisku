@@ -6083,6 +6083,14 @@ pub async fn list_valsi_types(pool: &Pool) -> Result<Vec<ValsiType>, AppError> {
     Ok(types)
 }
 
+pub enum ImportOutcome {
+    Finished {
+        success_count: usize,
+        error_count: usize,
+    },
+    Cancelled,
+}
+
 pub async fn bulk_import_definitions(
     pool: &Pool,
     claims: &Claims,
@@ -6091,7 +6099,7 @@ pub async fn bulk_import_definitions(
     broadcaster: &Broadcaster,
     redis_cache: &RedisCache,
     mut cancel_rx: mpsc::Receiver<bool>,
-) -> Result<(usize, usize), AppError> {
+) -> Result<ImportOutcome, AppError> {
     let mut rdr = csv::ReaderBuilder::new()
         .has_headers(true)
         .from_reader(params.csv_data.as_bytes());
@@ -6125,14 +6133,12 @@ pub async fn bulk_import_definitions(
     for (idx, result) in rdr.deserialize().enumerate() {
         // Check for cancellation before processing each record
         if let Ok(true) = cancel_rx.try_recv() {
-            log::info!("Cancellation received for job {}", params.client_id);
-            return Err(AppError::BadRequest("Import cancelled by user".into()));
+            return Ok(ImportOutcome::Cancelled);
         }
 
         let record: (String, String, Option<String>, Option<String>) = match result {
             Ok(rec) => rec,
-            Err(e) => {
-                log::error!("CSV parsing error at line {}: {}", idx + 1, e);
+            Err(_) => {
                 error_count += 1;
                 let _ = broadcaster
                     .broadcast(
@@ -6141,7 +6147,7 @@ pub async fn bulk_import_definitions(
                             "type": "progress",
                             "success": false,
                             "word": "N/A",
-                            "error": format!("CSV parsing error: {}", e),
+                            "error": "invalid_csv",
                             "current": idx + 1,
                             "total": total_records,
                             "success_count": success_count,
@@ -6164,13 +6170,14 @@ pub async fn bulk_import_definitions(
             .map(|gs| {
                 gs.split(',')
                     .filter_map(|pair| {
-                        let parts: Vec<&str> = pair.splitn(2, ';').collect();
-                        if parts.is_empty() || parts[0].trim().is_empty() {
+                        let mut parts = pair.splitn(2, ';');
+                        let word = parts.next()?.trim();
+                        if word.is_empty() {
                             None
                         } else {
                             Some(KeywordMapping {
-                                word: parts[0].trim().to_string(),
-                                meaning: parts.get(1).map(|s| s.trim().to_string()),
+                                word: word.to_string(),
+                                meaning: parts.next().map(|s| s.trim().to_string()),
                             })
                         }
                     })
@@ -6227,7 +6234,6 @@ pub async fn bulk_import_definitions(
                     .await;
             }
             Err(e) => {
-                log::error!("Failed to import definition for '{}': {}", gismu, e);
                 error_count += 1;
                 let _ = broadcaster
                     .broadcast(
@@ -6235,8 +6241,7 @@ pub async fn bulk_import_definitions(
                         &serde_json::to_string(&json!({
                             "type": "progress",
                             "success": false,
-                            "word": gismu,
-                            "error": e.detail(),
+                            "error": e.code(),
                             "current": idx + 1,
                             "total": total_records,
                             "success_count": success_count,
@@ -6252,13 +6257,11 @@ pub async fn bulk_import_definitions(
         }
     }
 
-    log::info!(
-        "Bulk import finished for client {}. Success: {}, Errors: {}",
-        params.client_id,
+    log::info!("Bulk import finished with {success_count} successes and {error_count} errors");
+    Ok(ImportOutcome::Finished {
         success_count,
-        error_count
-    );
-    Ok((success_count, error_count))
+        error_count,
+    })
 }
 
 pub async fn delete_definition(
@@ -6651,12 +6654,11 @@ pub async fn list_definitions_by_client_id(
     client_id: &str,
     page: i64,
     per_page: i64,
+    offset: i64,
     user_id: Option<i32>, // Needed for can_edit
 ) -> Result<DefinitionListResponse, AppError> {
     let mut client = pool.get().await?;
     let transaction = client.transaction().await?;
-
-    let offset = (page - 1) * per_page;
 
     // Base query - similar to list_definitions but with metadata and client_id filter
     let query_string = r#"
@@ -6675,7 +6677,7 @@ pub async fn list_definitions_by_client_id(
         JOIN users u ON d.userid = u.userid
         JOIN languages l ON d.langid = l.langid
         WHERE d.metadata->>'client_id' = $1
-        ORDER BY d.created_at DESC -- Or another sensible default order
+        ORDER BY d.created_at DESC, d.definitionid DESC
         LIMIT $2 OFFSET $3
     "#;
 

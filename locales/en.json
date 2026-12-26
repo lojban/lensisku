@@ -1,4 +1,5 @@
 {
+  "import_finished": "Import finished. Success: {success_count}, Errors: {error_count}",
   "collection_default_likes": "Definitions I like",
   "collection_default_dislikes": "Definitions I don't like",
   "collection_default_improve": "Definitions that need improvement",
