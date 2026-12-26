@@ -17,9 +17,11 @@
       <div class="p-4 bg-white rounded-lg shadow-sm border border-gray-100">
         <div class="space-y-6">
           <!-- Subject -->
-          <h2 class="text-2xl font-bold text-gray-800 mb-4 pb-4 border-b border-gray-100">
-            <MailSubject :content="message.subject || ''" :search-term="props.searchTerm" />
-          </h2>
+          <h1
+            class="text-2xl font-bold text-gray-800 mb-4 pb-4 border-b border-gray-100 [overflow-wrap:anywhere]"
+          >
+            <MailSubject eager :content="pageTitle" :search-term="props.searchTerm" />
+          </h1>
           <!-- Message Meta -->
           <div class="flex flex-col md:flex-row gap-4 md:gap-6">
             <!-- Left Column -->
