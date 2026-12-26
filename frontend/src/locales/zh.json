@@ -3,6 +3,8 @@
     "baseTitle": "逻辑语门户",
     "defaultDescription": "检索逻辑语词典与语料库。查找词义、用例与社区讨论（逻辑语 la .lojban.）。",
     "publicTitles": {
+      "Activity": "逻辑语社区动态",
+      "Create": "参与逻辑语词典建设",
       "AprilFools": "逻辑语 2025",
       "CollectionDetail": "词汇合集",
       "CollectionList": "逻辑语词汇合集",
@@ -27,6 +29,8 @@
       "comments-thread": "评论讨论串"
     },
     "publicDescriptions": {
+      "Activity": "查看逻辑语词典和维基的最新修改、社区消息和讨论。",
+      "Create": "发起讨论、为词典添加释义或创建新的维基页面。",
       "AprilFools": "探索逻辑语社区的趣味页面。",
       "CollectionDetail": "浏览逻辑语词汇合集中的释义和学习活动。",
       "CollectionList": "发现社区创建的逻辑语词汇合集与学习材料。",
@@ -807,6 +811,7 @@
     "itemSaveFailed": "无法保存该合集条目。"
   },
   "dictionaryExport": {
+    "retry": "重试",
     "title": "词典导出",
     "description": "以多种格式导出语料条目",
     "viewCached": "查看缓存导出",
@@ -1374,6 +1379,7 @@
     "canonicalFormLabel": "lowest-score:"
   },
   "cachedExports": {
+    "allScores": "全部评分",
     "title": "缓存词典导出",
     "description": "按语言与格式预生成的词典导出，可直接下载。",
     "noExports": "暂无缓存导出",

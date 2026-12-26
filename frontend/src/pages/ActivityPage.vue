@@ -38,13 +38,11 @@ import ActivityListing from '@/components/activity/ActivityListing.vue'
 import DiscussionComposer from '@/components/activity/DiscussionComposer.vue'
 import NewsActivityFeed from '@/components/activity/NewsActivityFeed.vue'
 import FeedPageBody from '@/components/layout/FeedPageBody.vue'
-import { useSeoHead } from '@/composables/useSeoHead'
 import { useFeedPaginationHost } from '@/composables/useFeedPaginationHost'
 
 const paginationHost = useFeedPaginationHost()
 const route = useRoute()
 const { t } = useI18n()
-useSeoHead({ title: () => t('activityFeed.title') })
 const news = computed(() => route.query.feed === 'news')
 const refresh = ref(0)
 function posted() {

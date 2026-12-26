@@ -144,3 +144,17 @@ button instance and wait for server confirmation before showing success.
   and invalidate both the timer and late search results when the value changes.
 - A long message extended off the left edge without widening the document. Check the
   bubble’s bounding rectangle as well as document width at phone sizes.
+
+## Export downloads
+
+- Splitting Content-Disposition on `filename=` lost valid downloads and a greedy match kept
+  a trailing quote in TSV filenames. Test the browser’s saved name and bytes, including
+  responses without a filename, quoted names and UTF-8 filenames.
+- A floating error covered the translation export button on phones. Place retry feedback
+  below the action and keep the loading icon the same size as the original.
+
+## Public page metadata
+
+- Activity and Create both rendered the site default in the initial HTML. Keep public
+  page titles and descriptions in the locale SEO catalog. Compare distinct canonical
+  URLs for duplicate content, including before hydration.

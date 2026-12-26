@@ -3,6 +3,8 @@
     "baseTitle": "lojbo vorme",
     "defaultDescription": "ko sisku fi lo'i vreji pe lo jbovlaste .e lo sorcu be lo lojbo selci'a .i ko zvafa'i lo vlavelcki .e lo pilno mupli .e lo se casnu be loi lojbo",
     "publicTitles": {
+      "Activity": "lo ca se gasnu be lo lojbo cecmu",
+      "Create": "lo nu jmina lo se ciska",
       "AprilFools": "loi lojbo cu kelci",
       "CollectionDetail": "valsi liste",
       "CollectionList": "jbovla liste",
@@ -27,6 +29,8 @@
       "comments-thread": "pinka linsi"
     },
     "publicDescriptions": {
+      "Activity": "ko catlu lo cnino se galfi be lo jbovlaste .e lo uitki ku .e lo cnino nuncasnu",
+      "Create": "ko cfari lo nuncasnu gi'a jmina lo velcki lo jbovlaste gi'a ciska lo cnino uitki papri",
       "AprilFools": "ko catlu lo kelci papri be loi lojbo",
       "CollectionDetail": "ko catlu lo jbovla liste .e lo vlavelcki .e lo cilre se gunka pe le liste",
       "CollectionList": "ko catlu lo jbovla liste .e lo tadni selcmi poi se zbasu loi pilno",
@@ -837,6 +841,7 @@
     "convertAutoError": "na pu snada lo ka bixygau ro karda lo zmiku"
   },
   "dictionaryExport": {
+    "retry": "za’u re’u troci",
     "title": "vlaste datnyvei",
     "description": "benji lo vreji se pi'o lo vrici datnyvei tarmi",
     "viewCached": "catlu lo se sorcu datnyvei",
@@ -1438,6 +1443,7 @@
     "canonicalFormLabel": "traji cmalu jvova'i"
   },
   "cachedExports": {
+    "allScores": "ro niljva",
     "title": "se sorcu vlaste datnyvei",
     "description": "lo vlaste datnyvei cu bredi lo nu se kibycpa kei gi'e se liste ma'i lo bangu .e lo tarmi",
     "noExports": "no se sorcu datnyvei pu se zvafa'i",

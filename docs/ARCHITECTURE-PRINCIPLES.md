@@ -98,6 +98,12 @@ These are the rules the lensisku backend follows, why, and where they are (or ar
 
 ### Applied
 
+- Dictionary and search exports share one format picker and extension mapping in
+  `frontend/src/utils/exportFormat.ts`. Keep it aligned with `ExportFormat::file_extension`.
+  Dictionary and search TSV exports are ZIP archives. Linked pairs are plain TSV.
+  Use the response filename only when it is a single filename with the expected extension.
+  A missing or malformed disposition must still allow the download.
+
 - Chat merges history, send responses and live events by message ID within the active
   thread. Only the current load may display history or acknowledge it. A send response
   can clear only the draft revision submitted with that request. Inactive call links

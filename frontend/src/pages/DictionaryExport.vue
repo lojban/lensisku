@@ -1,20 +1,20 @@
 <template>
-  <form class="card-base card-elevated h-auto gap-6 p-4 sm:p-6" @submit.prevent="handleExport">
+  <form class="card-base card-elevated h-auto gap-4 p-3 sm:p-6" @submit.prevent="handleExport">
     <header class="page-header-title-row">
       <div class="page-header-body sm:flex-1">
         <h1 class="page-section-title">{{ t('dictionaryExport.title') }}</h1>
         <p class="page-header-description">{{ t('dictionaryExport.description') }}</p>
       </div>
       <RouterLink
-        to="/export/cached"
-        class="inline-flex items-center gap-2 text-sm font-medium text-nav-link hover:underline focus-visible:ring-2 focus-visible:ring-nav-link"
+        :to="localePath('/export/cached')"
+        class="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-nav-link hover:underline focus-visible:ring-2 focus-visible:ring-nav-link"
       >
         <DownloadIcon class="h-4 w-4 shrink-0" aria-hidden="true" />
         {{ t('dictionaryExport.viewCached') }}
       </RouterLink>
     </header>
 
-    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
       <div class="min-w-0 space-y-2">
         <label class="block text-sm font-medium text-gray-700" for="source-language-select">{{
           t('dictionaryExport.languageFrom')
@@ -25,7 +25,7 @@
           searchable
           :search-placeholder="t('filters.searchLanguages')"
           :empty-filter-label="t('filters.noMatches')"
-          select-class="input-field !h-10"
+          select-class="input-field !h-11"
           :aria-label="t('dictionaryExport.languageFrom')"
           :options="[
             { value: '', label: t('dictionaryExport.sourceLangDefault') },
@@ -43,7 +43,7 @@
           searchable
           :search-placeholder="t('filters.searchLanguages')"
           :empty-filter-label="t('filters.noMatches')"
-          select-class="input-field !h-10"
+          select-class="input-field !h-11"
           :aria-label="t('dictionaryExport.languageTo')"
           :options="[
             { value: '', label: t('dictionaryExport.selectLanguage') },
@@ -53,40 +53,9 @@
       </div>
     </div>
 
-    <fieldset class="min-w-0">
-      <legend class="mb-2 text-sm font-medium text-gray-700">
-        {{ t('dictionaryExport.formatLabel') }}
-      </legend>
-      <div class="grid gap-2 sm:grid-cols-3 min-[864px]:grid-cols-5">
-        <label
-          v-for="format in exportFormats"
-          :key="format"
-          class="flex min-w-0 cursor-pointer flex-col gap-1 rounded-xl border p-3 text-sm transition-colors focus-within:ring-2 focus-within:ring-nav-link focus-within:ring-offset-2"
-          :class="
-            selectedFormat === format
-              ? 'border-nav-link bg-nav-link/5'
-              : 'border-gray-200 hover:border-nav-link'
-          "
-        >
-          <span class="flex items-center gap-2 font-semibold text-gray-800">
-            <input
-              v-model="selectedFormat"
-              type="radio"
-              name="format"
-              :value="format"
-              class="h-4 w-4 shrink-0 accent-nav-link"
-            />
-            {{ t(`dictionaryExport.formats.${format}.label`) }}
-          </span>
-          <span class="text-gray-600 [overflow-wrap:anywhere]">{{
-            t(`dictionaryExport.formats.${format}.description`)
-          }}</span>
-        </label>
-      </div>
-    </fieldset>
-
+    <ExportFormatPicker v-model="selectedFormat" />
     <footer
-      class="flex flex-col gap-4 border-t border-gray-200 pt-5 sm:flex-row sm:items-center sm:justify-between"
+      class="flex flex-col gap-3 border-t border-gray-200 pt-3 md:flex-row md:items-center md:justify-between"
     >
       <Checkbox
         id="positiveScoresOnly"
@@ -98,19 +67,31 @@
       <Button
         type="submit"
         variant="read"
-        size="lg"
-        class="w-full shrink-0 sm:w-auto sm:!px-6"
+        class="w-full !min-h-11 !text-sm !px-2 shrink-0 sm:w-auto sm:!px-6"
         :disabled="!canExport"
         :loading="isLoading"
         :aria-busy="isLoading"
       >
-        <template #icon><ExportIcon class="h-5 w-5" aria-hidden="true" /></template>
+        <template #icon><ExportIcon class="h-4 w-4" aria-hidden="true" /></template>
         {{ t('dictionaryExport.exportButton') }}
       </Button>
       <span role="status" class="sr-only">{{
         isLoading ? t('dictionaryExport.generating') : ''
       }}</span>
     </footer>
+    <div
+      v-if="loadFailed"
+      role="alert"
+      class="flex flex-col items-center gap-2 p-3 text-center text-sm text-red-800"
+    >
+      {{ t('languageList.loadError')
+      }}<Button type="button" class="!min-h-11" variant="neutral" @click="loadLanguages">{{
+        t('dictionaryExport.retry')
+      }}</Button>
+    </div>
+    <p v-if="failed" role="alert" class="text-sm mt-2 text-red-800">
+      {{ t('searchExport.failed') }}
+    </p>
   </form>
 </template>
 
@@ -120,12 +101,17 @@ import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { getLanguages, exportDictionary } from '@/api'
-import { useError } from '@/composables/useError'
+
+import ExportFormatPicker from '@/components/ExportFormatPicker.vue'
+import { downloadExport } from '@/utils/exportDownload'
+import { exportExtension, type ExportFormat } from '@/utils/exportFormat'
+import { useLocalePath } from '@/composables/useLocalePath'
+const localePath = useLocalePath()
 import { useSeoHead } from '@/composables/useSeoHead'
 
 const { t } = useI18n()
 
-const { showError, clearError } = useError()
+const failed = ref(false)
 const languages = ref([])
 const STORAGE_KEY = 'dictionaryExport_selectedLanguage'
 const SOURCE_LANG_STORAGE_KEY = 'dictionaryExport_selectedSourceLanguage'
@@ -153,11 +139,11 @@ const getInitialSourceLanguage = (languages) => {
 
 const selectedLanguage = ref('')
 const selectedSourceLanguage = ref('')
-const selectedFormat = ref('pdf')
+const selectedFormat = ref<ExportFormat>('pdf')
 const positiveScoresOnly = ref(true)
 const isLoading = ref(false)
 
-const exportFormats = ['pdf', 'latex', 'xml', 'json', 'tsv']
+const loadFailed = ref(false)
 
 // Update page title based on selected language and format
 useSeoHead({
@@ -176,7 +162,8 @@ const canExport = computed(() => {
 })
 
 // Load languages when component mounts
-onMounted(async () => {
+async function loadLanguages() {
+  loadFailed.value = false
   try {
     const response = await getLanguages()
     languages.value = response.data
@@ -184,10 +171,10 @@ onMounted(async () => {
     if (candidateLanguage) selectedLanguage.value = candidateLanguage
     selectedSourceLanguage.value = getInitialSourceLanguage(languages.value)
   } catch {
-    showError(t('languageList.loadError'))
+    loadFailed.value = true
   }
-})
-
+}
+onMounted(loadLanguages)
 // Watch selectedLanguage and save to localStorage
 watch(selectedLanguage, (newLang) => {
   if (typeof window === 'undefined') return
@@ -209,7 +196,7 @@ onUnmounted(() => lifetime.abort())
 const handleExport = async () => {
   if (!canExport.value) return
 
-  clearError()
+  failed.value = false
   isLoading.value = true
 
   try {
@@ -235,29 +222,13 @@ const handleExport = async () => {
       response = await request()
     }
     if (response.status !== 200) {
-      showError(t('searchExport.failed'))
+      failed.value = true
       return
     }
 
-    // Get filename from Content-Disposition header or generate default
-    const contentDisposition = response.headers?.['content-disposition']
-    const filename = contentDisposition
-      ? contentDisposition.split('filename=')[1].replace(/"/g, '')
-      : `dictionary-${sourceTag}-${target}.${format}`
-
-    // Create download from blob
-    const url = window.URL.createObjectURL(response.data)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = filename
-    document.body.appendChild(a)
-    a.click()
-    window.URL.revokeObjectURL(url)
-    a.remove()
-  } catch (err) {
-    if (lifetime.signal.aborted) return
-    const message = err.response?.data instanceof Blob ? await err.response.data.text() : ''
-    showError(message || t('searchExport.failed'))
+    downloadExport(response, `dictionary-${sourceTag}-${target}.${exportExtension(format)}`)
+  } catch {
+    if (!lifetime.signal.aborted) failed.value = true
   } finally {
     isLoading.value = false
   }
