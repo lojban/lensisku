@@ -70,6 +70,7 @@
           </span>
           <DefinitionDiff
             v-if="change.change_type === 'definition' || change.change_type === 'wiki'"
+            :eager="eager"
             :changes="change.diff?.changes"
             :source-tag="change.source_language_tag"
           />
@@ -81,6 +82,7 @@
             class="prose prose-sm max-w-none text-gray-700 mb-3"
           >
             <LazyMathJax
+              :eager="eager"
               :content="
                 typeof change.content === 'string' ? change.content : String(change.content ?? '')
               "
@@ -114,6 +116,7 @@ const router = useRouter()
 const localePath = useLocalePath()
 
 const props = defineProps({
+  eager: Boolean,
   compact: { type: Boolean, default: false },
   change: {
     type: Object,

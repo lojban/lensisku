@@ -7,7 +7,12 @@
         </h3>
 
         <div class="space-y-3">
-          <RecentChangeItem v-for="change in group.changes" :key="change.time" :change="change" />
+          <RecentChangeItem
+            v-for="(change, rowIndex) in group.changes"
+            :key="change.time"
+            :eager="index + rowIndex < 3"
+            :change="change"
+          />
         </div>
       </div>
     </div>

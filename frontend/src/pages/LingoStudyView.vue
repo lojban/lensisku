@@ -2,13 +2,15 @@
   <div class="lingo-study-root flex h-full min-h-0 flex-col overflow-hidden bg-slate-50">
     <!-- Full-bleed header stripe; inner chrome matches the lesson column width -->
     <LingoStudyHeader
-      v-if="(currentCard || showEncouragement || outOfHearts) && !isLoading"
+      v-if="isLoading || currentCard || showEncouragement || outOfHearts"
+      :class="{ invisible: isLoading }"
+      :inert="isLoading"
       :percentage="progressPercentage"
       @exit="handleExit"
     >
       <template #extra>
         <!-- Same compact chrome as the exit control (`icon-btn-header-back--compact`). -->
-        <LingoUserProgress class="icon-btn-header-back--compact !min-w-9" />
+        <LingoUserProgress v-if="!isLoading" class="icon-btn-header-back--compact !min-w-9" />
       </template>
     </LingoStudyHeader>
 
@@ -209,6 +211,7 @@
                   >
                     <div class="lingo-study-info__title">
                       <LazyMathJax
+                        eager
                         :content="
                           currentCard.flashcard.word ??
                           currentCard.flashcard.free_content_front ??
@@ -221,6 +224,7 @@
                       v-if="
                         currentCard.flashcard.definition ?? currentCard.flashcard.free_content_back
                       "
+                      eager
                       :content="
                         currentCard.flashcard.definition ?? currentCard.flashcard.free_content_back
                       "
@@ -273,7 +277,7 @@
                       @auto-opened="markStimulusHintSeen"
                       @hint-opened="hintUsed = true"
                     />
-                    <LazyMathJax v-else :content="stimulusText" />
+                    <LazyMathJax v-else eager :content="stimulusText" />
                   </div>
                 </div>
               </div>
@@ -323,6 +327,7 @@
                     <div class="lingo-study-stimulus prose prose-sm max-w-none">
                       <template v-if="currentCard.progress[0].card_side === 'direct'">
                         <LazyMathJax
+                          eager
                           :content="
                             currentCard.flashcard.definition ??
                             currentCard.flashcard.free_content_back
@@ -394,7 +399,11 @@
                       <h4 class="mb-0.5 font-medium text-gray-700">
                         {{ t('flashcardStudy.notes') }}
                       </h4>
-                      <LazyMathJax :content="currentCard.flashcard.notes" :enable-markdown="true" />
+                      <LazyMathJax
+                        eager
+                        :content="currentCard.flashcard.notes"
+                        :enable-markdown="true"
+                      />
                     </div>
                   </template>
                   <template v-else-if="isWordbankMode">
@@ -471,7 +480,7 @@
                       class="lingo-study-quiz-choice__image"
                       alt=""
                     />
-                    <LazyMathJax v-else :content="opt.label" />
+                    <LazyMathJax v-else eager :content="opt.label" />
                   </span>
                 </button>
               </div>

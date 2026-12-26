@@ -3,16 +3,16 @@
     <!-- Chat Header -->
     <header class="page-header-shell shrink-0">
       <div class="flex items-center justify-between gap-3">
-        <div class="flex items-center gap-3">
+        <div class="flex min-w-0 items-center gap-3">
           <!-- Back button on mobile -->
           <IconButtonGhost class="sm:hidden" @click="$router.back()">
             <ArrowLeft class="h-5 w-5" />
           </IconButtonGhost>
 
           <!-- Thread info -->
-          <div class="flex items-center gap-3">
+          <div class="flex min-w-0 items-center gap-3">
             <div class="relative">
-              <div class="avatar-placeholder-sm">
+              <div class="avatar-placeholder-sm shrink-0">
                 {{ getThreadInitials() }}
               </div>
               <!-- Online indicator for direct messages -->
@@ -21,11 +21,11 @@
                 class="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-white bg-green-400"
               />
             </div>
-            <div>
-              <h2 class="text-lg font-semibold text-gray-900">
+            <div class="min-w-0">
+              <h1 class="truncate text-lg font-semibold text-gray-900">
                 {{ getThreadDisplayName() }}
-              </h2>
-              <p class="text-sm text-gray-500">
+              </h1>
+              <p class="min-h-5 truncate text-sm text-gray-500">
                 {{ getThreadSubtitle() }}
               </p>
             </div>
@@ -33,7 +33,7 @@
         </div>
 
         <!-- Header actions -->
-        <div class="flex items-center gap-2">
+        <div class="flex shrink-0 items-center gap-2">
           <IconButtonGhost title="Start video call" @click="startCall">
             <Video class="h-5 w-5" />
           </IconButtonGhost>

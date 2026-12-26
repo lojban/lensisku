@@ -1,5 +1,10 @@
 <template>
-  <div v-if="loading" class="page-header-shell mb-6" aria-busy="true" aria-hidden="true">
+  <div
+    v-if="loading"
+    class="page-header-shell mb-6 min-h-screen"
+    aria-busy="true"
+    aria-hidden="true"
+  >
     <div class="flex flex-col gap-4">
       <div class="flex flex-row items-stretch gap-3 sm:gap-4">
         <div
@@ -32,7 +37,7 @@
   </div>
   <PageHeader
     v-else-if="collection"
-    title-as="h2"
+    title-as="h1"
     title-tone="secondary"
     margin="section"
     stack-gap="comfortable"
@@ -59,7 +64,7 @@
     <template #title> <slot name="title" /> </template>
     <template v-if="collection.description" #description>
       <div class="max-h-32 min-w-0 overflow-y-auto text-sm">
-        <LazyMathJax :content="collection.description" />
+        <LazyMathJax eager :content="collection.description" />
       </div>
     </template>
     <template #meta>

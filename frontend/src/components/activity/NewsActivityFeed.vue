@@ -2,7 +2,7 @@
   <div class="space-y-3">
     <div
       v-if="loading && !rows.length"
-      class="space-y-3"
+      class="min-h-screen space-y-3"
       role="status"
       :aria-label="t('activityFeed.loading')"
     >
