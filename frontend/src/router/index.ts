@@ -1,5 +1,6 @@
 import type { RouteRecordRaw, Router, RouteLocationNormalized, RouteRecord } from 'vue-router'
 
+import { discussionProps } from '../utils/discussion'
 import { checkAuthStateForGuard } from '../composables/useAuthGuard'
 
 import { supportedLocales, defaultLocale, type SupportedLocale } from '../config/locales'
@@ -207,15 +208,7 @@ const baseRoutes: Array<RouteRecordRaw> = [
       fullHeight: true,
       contentTopPaddingMainOnly: true,
     },
-    props: (route) => ({
-      valsiId: parseInt(route.query.valsi_id as string) || 0,
-      natlangWordId: parseInt(route.query.natlang_word_id as string) || 0,
-      definitionId: parseInt(route.query.definition_id as string) || 0,
-      collectionId: parseInt(route.query.collection_id as string) || 0,
-      commentId: parseInt(route.query.comment_id as string) || 0,
-      scrollTo: parseInt(route.query.scroll_to as string) || 0,
-      threadId: parseInt(route.query.thread_id as string) || 0,
-    }),
+    props: discussionProps,
   },
   {
     path: '/comments/thread',
@@ -226,13 +219,7 @@ const baseRoutes: Array<RouteRecordRaw> = [
       fullHeight: true,
       contentTopPaddingMainOnly: true,
     },
-    props: (route) => ({
-      valsiId: parseInt(route.query.valsi_id as string) || 0,
-      natlangWordId: parseInt(route.query.natlang_word_id as string) || 0,
-      definitionId: parseInt(route.query.definition_id as string) || 0,
-      collectionId: parseInt(route.query.collection_id as string) || 0,
-      commentId: parseInt(route.query.comment_id as string) || 0,
-    }),
+    props: discussionProps,
   },
   {
     path: '/comments/new-thread',

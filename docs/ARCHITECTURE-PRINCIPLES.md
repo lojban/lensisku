@@ -176,6 +176,9 @@ These are the rules the lensisku backend follows, why, and where they are (or ar
   unsanitized, and a warning printed `Some("…")`.
 - `merge_anonymous_progress` keeps a level completed once it was, and completes it when the merged
   counts reach the thresholds.
+- Both discussion URLs read the same validated identifiers. A scroll target alone
+  cannot select a thread. Empty views skip the thread request, and only the latest
+  response may populate the discussion after navigation.
 - Direct, fill-in, word-bank and quiz grading use one database connection per answer.
   Check access and commit answer history, review history and scheduling in the same
   transaction. Preview requests leave progress unchanged. Retention refresh runs after commit.
