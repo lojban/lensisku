@@ -892,6 +892,9 @@
     "loadBalanceError": "无法加载余额信息",
     "paymentError": "支付处理失败",
     "paypalError": "PayPal 出错",
+    "retry": "重试",
+    "invalidAmount": "至少输入 1 美元，最多保留两位小数。",
+    "unconfirmed": "无法确认支付结果。请先在 PayPal 中查看交易状态，再决定是否重试。",
     "loadSDKError": "无法加载支付系统"
   },
   "emailConfirmation": {
@@ -1843,8 +1846,8 @@
     "noBookmarks": "暂无收藏评论。"
   },
   "paypalReturn": {
-    "title": "支付成功",
-    "thankYou": "感谢您的付款。交易已完成，收据已发送至您的邮箱。",
+    "title": "支付状态",
+    "thankYou": "再次支付前，请先查看余额。",
     "viewDetails": "您可登录 PayPal 查看交易详情。",
     "goToProfile": "前往我的资料"
   },

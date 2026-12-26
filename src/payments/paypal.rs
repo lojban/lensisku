@@ -4,9 +4,8 @@ use super::dto::{
 use super::PaymentProvider;
 use crate::error::AppError;
 use async_trait::async_trait;
-use log::{debug, error, info};
 use once_cell::sync::Lazy;
-use reqwest::header::{HeaderMap, HeaderName, HeaderValue, AUTHORIZATION};
+use reqwest::StatusCode;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::OnceLock;
@@ -60,9 +59,58 @@ pub struct PayPalOrder {
     pub links: Vec<PayPalLink>,
 }
 
-// ELI5: We're creating a special safe (Mutex) to store our certificates, like a vault that only one person
-// can open at a time. This prevents confusion when multiple parts of our program try to add or read
-// certificates at the same time. The Lazy part means we only create this vault when we first need it.
+#[derive(Deserialize)]
+struct CaptureResponse {
+    #[serde(flatten)]
+    order: PayPalOrder,
+    status: String,
+    purchase_units: Vec<CapturedUnit>,
+}
+
+#[derive(Deserialize)]
+struct CapturedUnit {
+    payments: UnitPayments,
+}
+
+#[derive(Deserialize)]
+struct UnitPayments {
+    captures: Vec<Capture>,
+}
+
+#[derive(Deserialize)]
+struct Capture {
+    status: String,
+    amount: super::dto::PayPalMoneyDto,
+}
+
+impl CaptureResponse {
+    // Checkout creates exactly one purchase unit and requests a single full capture.
+    fn completed(
+        self,
+        expected_id: &str,
+    ) -> Result<(PayPalOrder, super::dto::PayPalMoneyDto), AppError> {
+        let [unit] = self.purchase_units.as_slice() else {
+            return Err(ext("purchase units"));
+        };
+        let [capture] = unit.payments.captures.as_slice() else {
+            return Err(ext("captures"));
+        };
+        if self.order.id != expected_id
+            || self.status != "COMPLETED"
+            || capture.status != "COMPLETED"
+        {
+            return Err(ext("unconfirmed payment"));
+        }
+        Ok((
+            self.order,
+            super::dto::PayPalMoneyDto {
+                value: capture.amount.value.clone(),
+                currency_code: capture.amount.currency_code.clone(),
+            },
+        ))
+    }
+}
+
 static CERT_CACHE: Lazy<Mutex<HashMap<String, String>>> = Lazy::new(|| Mutex::new(HashMap::new()));
 
 impl PayPalProvider {
@@ -89,6 +137,7 @@ impl PayPalProvider {
 
         let client = reqwest::Client::builder()
             .timeout(Duration::from_secs(30))
+            .redirect(reqwest::redirect::Policy::none())
             .build()?;
 
         Ok(Self {
@@ -122,7 +171,8 @@ impl PayPalProvider {
         }
 
         // Download certificate
-        let cert_pem = self.client.get(url).send().await?.text().await?;
+        let response = self.client.get(url).send().await.map_err(ext)?;
+        let cert_pem = String::from_utf8(provider_body(response).await?).map_err(ext)?;
 
         // Validate certificate
         let cert = X509::from_pem(cert_pem.as_bytes()).map_err(ext)?;
@@ -157,67 +207,17 @@ impl PayPalProvider {
     }
 
     async fn get_access_token(&self) -> Result<String, AppError> {
-        log::debug!("Getting PayPal access token");
-        let mut headers = HeaderMap::new();
-        let auth = base64::Engine::encode(
-            &base64::engine::general_purpose::STANDARD,
-            format!("{}:{}", self.client_id, self.client_secret),
-        );
-        headers.insert(
-            AUTHORIZATION,
-            HeaderValue::from_str(&format!("Basic {}", auth)).map_err(ext)?,
-        );
-
-        let params = [("grant_type", "client_credentials")];
-        let url = format!("{}/v1/oauth2/token", self.api_url());
-        log::debug!("Making PayPal token request to: {}", url);
-        log::debug!("Using client_id: {}", self.client_id);
-        log::debug!("Sandbox mode: {}", self.sandbox_mode);
-
-        let response = self
-            .client
-            .post(&url)
-            .headers(headers)
-            .form(&params)
-            .send()
-            .await
-            .map_err(|e| {
-                log::error!("PayPal token request failed: {}", e);
-                AppError::ExternalService(e.to_string())
-            })?;
-
-        let status = response.status();
-        let response_body = response.text().await.map_err(|e| {
-            log::error!("Failed to read PayPal token response: {}", e);
-            AppError::ExternalService(e.to_string())
-        })?;
-
-        log::debug!("PayPal token response: {} - {}", status, response_body);
-
-        if !status.is_success() {
-            log::error!("PayPal token request failed with status: {}", status);
-            let err_msg = format!(
-                "PayPal token request failed: {} - {}",
-                status, response_body
-            );
-            return Err(AppError::ExternalService(err_msg));
-        }
-
         #[derive(Deserialize)]
         struct TokenResponse {
             access_token: String,
         }
 
-        let token: TokenResponse = serde_json::from_str(&response_body).map_err(|e| {
-            log::error!(
-                "Failed to parse PayPal token response: {} - {}",
-                e,
-                response_body
-            );
-            AppError::ExternalService(e.to_string())
-        })?;
-
-        log::debug!("Successfully obtained PayPal access token");
+        let request = self
+            .client
+            .post(format!("{}/v1/oauth2/token", self.api_url()))
+            .basic_auth(&self.client_id, Some(&self.client_secret))
+            .form(&[("grant_type", "client_credentials")]);
+        let token: TokenResponse = provider_json(request).await?;
         Ok(token.access_token)
     }
 
@@ -227,353 +227,68 @@ impl PayPalProvider {
         currency: &str,
         user_id: i32,
     ) -> Result<PayPalOrder, AppError> {
-        // Convert amount to dollars with 2 decimal places
-        info!(
-            "Creating PayPal order for user {}: {} {}",
-            user_id,
-            amount_cents / 100,
-            currency
-        );
-        let access_token = self.get_access_token().await?;
-        let mut headers = HeaderMap::new();
-        headers.insert(
-            AUTHORIZATION,
-            HeaderValue::from_str(&format!("Bearer {}", access_token)).map_err(ext)?,
-        );
-
-        let amount = Amount {
-            currency_code: currency.to_uppercase(),
-            value: format_cents(amount_cents),
-        };
-
-        let purchase_unit = PurchaseUnit {
-            amount,
-            custom_id: user_id.to_string(),
-        };
-
         let order_request = CreateOrderRequest {
             intent: "CAPTURE",
-            purchase_units: vec![purchase_unit],
+            purchase_units: vec![PurchaseUnit {
+                amount: Amount {
+                    currency_code: currency.to_uppercase(),
+                    value: format_cents(amount_cents),
+                },
+                custom_id: user_id.to_string(),
+            }],
         };
-
-        let url = format!("{}/v2/checkout/orders", self.api_url());
-        log::debug!("Creating PayPal order at: {}", url);
-        log::debug!("Order request payload: {:?}", order_request);
-
-        let response = self
+        let request = self
             .client
-            .post(&url)
-            .headers(headers.clone())
-            .json(&order_request)
-            .send()
-            .await
-            .map_err(|e| {
-                log::error!("PayPal API request failed: {}", e);
-                log::debug!("Request headers: {:?}", headers);
-                AppError::ExternalService(e.to_string())
-            })?;
-
-        let status = response.status();
-        let response_body = response.text().await.map_err(|e| {
-            log::error!("Failed to read PayPal response: {}", e);
-            AppError::ExternalService(e.to_string())
-        })?;
-
-        log::debug!("PayPal API response: {} - {}", status, response_body);
-
-        if !status.is_success() {
-            #[derive(Debug, Deserialize)]
-            struct PayPalError {
-                name: String,
-                message: String,
-                details: Option<Vec<PayPalErrorDetail>>,
-            }
-
-            #[derive(Debug, Deserialize)]
-            struct PayPalErrorDetail {
-                field: String,
-                issue: String,
-                description: String,
-            }
-
-            let error_msg = match serde_json::from_str::<PayPalError>(&response_body) {
-                Ok(err) => {
-                    let details = err.details.map_or(String::new(), |d| {
-                        let mut result = String::with_capacity(d.len() * 64);
-                        for detail in d.iter() {
-                            result.push_str("\n- ");
-                            result.push_str(&detail.field);
-                            result.push_str(": ");
-                            result.push_str(&detail.issue);
-                            result.push_str(" (");
-                            result.push_str(&detail.description);
-                            result.push(')');
-                        }
-                        result
-                    });
-                    format!("PayPal API error: {}: {}{}", err.name, err.message, details)
-                }
-                Err(_) => format!("PayPal API error: {} - {}", status, response_body),
-            };
-
-            log::error!("{}", error_msg);
-            return Err(AppError::ExternalService(error_msg));
-        }
-
-        let order: PayPalOrder = serde_json::from_str(&response_body).map_err(|e| {
-            let err_msg = format!(
-                "Failed to parse PayPal response: {} - Response: {}",
-                e, response_body
-            );
-            log::error!("{}", err_msg);
-            AppError::ExternalService(err_msg)
-        })?;
-        Ok(order)
+            .post(format!("{}/v2/checkout/orders", self.api_url()))
+            .bearer_auth(self.get_access_token().await?)
+            .json(&order_request);
+        provider_json(request).await
     }
 
-    pub async fn capture_order(&self, order_id: &str) -> Result<PayPalOrder, AppError> {
-        let access_token = self.get_access_token().await?;
-        let mut headers = HeaderMap::new();
-        headers.insert(
-            AUTHORIZATION,
-            HeaderValue::from_str(&format!("Bearer {}", access_token)).map_err(ext)?,
-        );
-
-        let url = format!("{}/v2/checkout/orders/{}/capture", self.api_url(), order_id);
-        log::debug!("Capturing PayPal order at: {}", url);
-
-        let response = self
+    pub async fn capture_order(
+        &self,
+        order_id: &str,
+    ) -> Result<(PayPalOrder, super::dto::PayPalMoneyDto), AppError> {
+        let request = self
             .client
-            .post(&url)
-            .headers(headers)
-            .send()
-            .await
-            .map_err(|e| {
-                log::error!("PayPal capture request failed: {}", e);
-                AppError::ExternalService(e.to_string())
-            })?;
-
-        let status = response.status();
-        let response_body = response.text().await.map_err(|e| {
-            log::error!("Failed to read PayPal capture response: {}", e);
-            AppError::ExternalService(e.to_string())
-        })?;
-
-        log::debug!("PayPal capture response: {} - {}", status, response_body);
-
-        if !status.is_success() {
-            #[derive(Debug, Deserialize)]
-            struct PayPalError {
-                name: String,
-                message: String,
-                details: Option<Vec<PayPalErrorDetail>>,
-            }
-
-            #[derive(Debug, Deserialize)]
-            struct PayPalErrorDetail {
-                field: String,
-                issue: String,
-                description: String,
-            }
-
-            let error_msg = match serde_json::from_str::<PayPalError>(&response_body) {
-                Ok(err) => {
-                    let details = err.details.map_or(String::new(), |d| {
-                        let mut result = String::with_capacity(d.len() * 64);
-                        for detail in d.iter() {
-                            result.push_str("\n- ");
-                            result.push_str(&detail.field);
-                            result.push_str(": ");
-                            result.push_str(&detail.issue);
-                            result.push_str(" (");
-                            result.push_str(&detail.description);
-                            result.push(')');
-                        }
-                        result
-                    });
-                    format!(
-                        "PayPal capture error: {}: {}{}",
-                        err.name, err.message, details
-                    )
-                }
-                Err(_) => format!("PayPal capture error: {} - {}", status, response_body),
-            };
-
-            log::error!("{}", error_msg);
-            return Err(AppError::ExternalService(error_msg));
-        }
-
-        let order: PayPalOrder = serde_json::from_str(&response_body).map_err(|e| {
-            let err_msg = format!(
-                "Failed to parse PayPal capture response: {} - Response: {}",
-                e, response_body
-            );
-            log::error!("{}", err_msg);
-            AppError::ExternalService(err_msg)
-        })?;
-        Ok(order)
+            .post(format!(
+                "{}/v2/checkout/orders/{}/capture",
+                self.api_url(),
+                order_id
+            ))
+            .header("prefer", "return=representation")
+            .bearer_auth(self.get_access_token().await?);
+        provider_json::<CaptureResponse>(request)
+            .await?
+            .completed(order_id)
     }
 
     pub async fn create_subscription(
         &self,
         request: &CreateSubscriptionRequest,
     ) -> Result<PayPalSubscriptionDto, AppError> {
-        info!(
-            "Creating PayPal subscription with plan_id: {}",
-            request.plan_id
-        );
-        let access_token = self.get_access_token().await?;
-        let mut headers = HeaderMap::new();
-        headers.insert(
-            AUTHORIZATION,
-            HeaderValue::from_str(&format!("Bearer {}", access_token)).map_err(ext)?,
-        );
-        headers.insert(
-            HeaderName::from_static("prefer"),
-            HeaderValue::from_static("return=representation"),
-        );
-
-        let url = format!("{}/v1/billing/subscriptions", self.api_url());
-        debug!("Creating PayPal subscription at: {}", url);
-        debug!("Subscription request payload: {:?}", request);
-
-        let response = self
+        let request = self
             .client
-            .post(&url)
-            .headers(headers.clone())
-            .json(request)
-            .send()
-            .await
-            .map_err(|e| {
-                error!("PayPal create subscription API request failed: {}", e);
-                debug!("Request headers: {:?}", headers);
-                format!("PayPal create subscription API request failed: {}", e)
-            })
-            .map_err(ext)?;
-
-        let status = response.status();
-        let response_body = response
-            .text()
-            .await
-            .map_err(|e| {
-                error!("Failed to read PayPal create subscription response: {}", e);
-                format!("Failed to read PayPal create subscription response: {}", e)
-            })
-            .map_err(ext)?;
-
-        debug!(
-            "PayPal create subscription API response: {} - {}",
-            status, response_body
-        );
-
-        if !status.is_success() {
-            // Re-use existing error parsing logic if applicable or adapt
-            error!(
-                "PayPal create subscription request failed with status: {} and body: {}",
-                status, response_body
-            );
-            return Err(ext(format!(
-                "PayPal create subscription request failed: {} - {}",
-                status, response_body
-            )));
-        }
-
-        let subscription: PayPalSubscriptionDto = serde_json::from_str(&response_body)
-            .map_err(|e| {
-                let err_msg = format!(
-                    "Failed to parse PayPal create subscription response: {} - Response: {}",
-                    e, response_body
-                );
-                error!("{}", err_msg);
-                err_msg
-            })
-            .map_err(ext)?;
-        Ok(subscription)
+            .post(format!("{}/v1/billing/subscriptions", self.api_url()))
+            .bearer_auth(self.get_access_token().await?)
+            .header("prefer", "return=representation")
+            .json(request);
+        provider_json(request).await
     }
 
     pub async fn get_subscription_details(
         &self,
         subscription_id: &str,
     ) -> Result<PayPalSubscriptionDto, AppError> {
-        info!(
-            "Getting PayPal subscription details for ID: {}",
-            subscription_id
-        );
-        let access_token = self.get_access_token().await?;
-        let mut headers = HeaderMap::new();
-        headers.insert(
-            AUTHORIZATION,
-            HeaderValue::from_str(&format!("Bearer {}", access_token)).map_err(ext)?,
-        );
-
-        let url = format!(
-            "{}/v1/billing/subscriptions/{}",
-            self.api_url(),
-            subscription_id
-        );
-        debug!("Getting PayPal subscription details from: {}", url);
-
-        let response = self
+        let request = self
             .client
-            .get(&url)
-            .headers(headers.clone())
-            .send()
-            .await
-            .map_err(|e| {
-                error!(
-                    "PayPal get subscription details API request failed for ID {}: {}",
-                    subscription_id, e
-                );
-                debug!("Request headers: {:?}", headers);
-                format!(
-                    "PayPal get subscription details API request failed for ID {}: {}",
-                    subscription_id, e
-                )
-            })
-            .map_err(ext)?;
-
-        let status = response.status();
-        let response_body = response
-            .text()
-            .await
-            .map_err(|e| {
-                error!(
-                    "Failed to read PayPal get subscription details response for ID {}: {}",
-                    subscription_id, e
-                );
-                format!(
-                    "Failed to read PayPal get subscription details response for ID {}: {}",
-                    subscription_id, e
-                )
-            })
-            .map_err(ext)?;
-
-        debug!(
-            "PayPal get subscription details API response for ID {}: {} - {}",
-            subscription_id, status, response_body
-        );
-
-        if !status.is_success() {
-            error!(
-                "PayPal get subscription details request failed for ID {} with status: {} and body: {}",
-                subscription_id, status, response_body
-            );
-            return Err(ext(format!(
-                "PayPal get subscription details request failed for ID {}: {} - {}",
-                subscription_id, status, response_body
-            )));
-        }
-
-        let subscription: PayPalSubscriptionDto =
-            serde_json::from_str(&response_body).map_err(|e| {
-                let err_msg = format!(
-                    "Failed to parse PayPal get subscription details response for ID {}: {} - Response: {}",
-                    subscription_id, e, response_body
-                );
-                error!("{}", err_msg);
-                err_msg
-            }).map_err(ext)?;
-        Ok(subscription)
+            .get(format!(
+                "{}/v1/billing/subscriptions/{}",
+                self.api_url(),
+                subscription_id
+            ))
+            .bearer_auth(self.get_access_token().await?);
+        provider_json(request).await
     }
 
     pub async fn cancel_subscription(
@@ -581,75 +296,73 @@ impl PayPalProvider {
         subscription_id: &str,
         reason: &str,
     ) -> Result<(), AppError> {
-        info!(
-            "Cancelling PayPal subscription ID: {} with reason: {}",
-            subscription_id, reason
-        );
-        let access_token = self.get_access_token().await?;
-        let mut headers = HeaderMap::new();
-        headers.insert(
-            AUTHORIZATION,
-            HeaderValue::from_str(&format!("Bearer {}", access_token)).map_err(ext)?,
-        );
-
-        let request_body = CancelSubscriptionRequestDto {
-            reason: reason.to_string(),
-        };
-
-        let url = format!(
-            "{}/v1/billing/subscriptions/{}/cancel",
-            self.api_url(),
-            subscription_id
-        );
-        debug!("Cancelling PayPal subscription at: {}", url);
-        debug!("Cancel subscription request payload: {:?}", request_body);
-
         let response = self
             .client
-            .post(&url)
-            .headers(headers.clone())
-            .json(&request_body)
+            .post(format!(
+                "{}/v1/billing/subscriptions/{}/cancel",
+                self.api_url(),
+                subscription_id
+            ))
+            .bearer_auth(self.get_access_token().await?)
+            .json(&CancelSubscriptionRequestDto {
+                reason: reason.to_string(),
+            })
             .send()
             .await
-            .map_err(|e| {
-                error!(
-                    "PayPal cancel subscription API request failed for ID {}: {}",
-                    subscription_id, e
-                );
-                debug!("Request headers: {:?}", headers);
-                format!(
-                    "PayPal cancel subscription API request failed for ID {}: {}",
-                    subscription_id, e
-                )
-            })
             .map_err(ext)?;
-
-        let status = response.status();
-        // PayPal typically returns 204 No Content on successful cancellation.
-        if status == reqwest::StatusCode::NO_CONTENT {
-            info!(
-                "Successfully cancelled PayPal subscription ID: {}",
-                subscription_id
-            );
+        if response.status() == StatusCode::NO_CONTENT {
             Ok(())
         } else {
-            let response_body = response.text().await.unwrap_or_else(|e| {
-                error!(
-                    "Failed to read PayPal cancel subscription error response body for ID {}: {}",
-                    subscription_id, e
-                );
-                format!("Failed to read error response body: {}", e)
-            });
-            error!(
-                "PayPal cancel subscription request failed for ID {} with status: {} and body: {}",
-                subscription_id, status, response_body
-            );
-            Err(ext(format!(
-                "PayPal cancel subscription request failed for ID {}: {} - {}",
-                subscription_id, status, response_body
-            )))
+            Err(ext(response.status()))
         }
     }
+}
+
+// Never retain upstream errors or bodies in diagnostics. They can contain account
+// data, access tokens, or provider URLs with identifiers.
+const MAX_PROVIDER_BYTES: usize = 1024 * 1024;
+
+async fn provider_body(mut response: reqwest::Response) -> Result<Vec<u8>, AppError> {
+    check_status(response.status())?;
+    let mut body = Vec::new();
+    while let Some(chunk) = response.chunk().await.map_err(ext)? {
+        append_chunk(&mut body, &chunk)?;
+    }
+    Ok(body)
+}
+
+fn append_chunk(body: &mut Vec<u8>, chunk: &[u8]) -> Result<(), AppError> {
+    if chunk.len() > MAX_PROVIDER_BYTES.saturating_sub(body.len()) {
+        return Err(ext("response size"));
+    }
+    body.extend_from_slice(chunk);
+    Ok(())
+}
+
+fn check_status(status: StatusCode) -> Result<(), AppError> {
+    match status {
+        StatusCode::NOT_FOUND => Err(AppError::NotFound("Payment resource not found".into())),
+        status if status.is_success() => Ok(()),
+        _ => Err(ext(status)),
+    }
+}
+
+async fn provider_json<T: serde::de::DeserializeOwned>(
+    request: reqwest::RequestBuilder,
+) -> Result<T, AppError> {
+    let response = request.send().await.map_err(ext)?;
+    let body = provider_body(response).await?;
+    serde_json::from_slice(&body).map_err(ext)
+}
+
+fn webhook_message(
+    payload: &str,
+    transmission_id: &str,
+    timestamp: &str,
+    webhook_id: &str,
+) -> String {
+    let crc = crc32fast::hash(payload.as_bytes());
+    format!("{transmission_id}|{timestamp}|{webhook_id}|{crc}")
 }
 
 #[async_trait]
@@ -663,7 +376,6 @@ impl PaymentProvider for PayPalProvider {
         cert_url: &str,
     ) -> Result<bool, AppError> {
         use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
-        use crc32fast::hash;
         use openssl::sign::Verifier;
         use openssl::x509::X509;
 
@@ -671,40 +383,13 @@ impl PaymentProvider for PayPalProvider {
             .map_err(|_| "PAYPAL_WEBHOOK_ID environment variable not set")
             .map_err(ext)?;
 
-        log::info!("\nPayPal Webhook Validation Debug:");
-        log::info!("Raw payload length: {}", payload.len());
-        log::info!(
-            "Raw payload (first 100 chars): {}",
-            &payload[..payload.len().min(100)]
-        );
-
-        log::info!("\nHeaders:");
-        log::info!("Transmission ID: {}", transmission_id);
-        log::info!("Timestamp: {}", timestamp);
-        log::info!("Cert URL: {}", cert_url);
-        log::info!(
-            "Signature (first 50): {}",
-            &signature_b64[..50.min(signature_b64.len())]
-        );
-        log::info!("Webhook ID: {}", webhook_id);
-
-        // Calculate CRC32
-        let crc = hash(payload.as_bytes());
-        log::info!("\nCRC32 Calculation:");
-        log::info!("Raw CRC (hex): {:x}", crc);
-        log::info!("CRC (decimal): {}", crc);
-
-        // Create validation message
-        let message = format!("{transmission_id}|{timestamp}|{webhook_id}|{crc}");
-        log::info!("\nValidation message: {}", message);
+        let message = webhook_message(payload, transmission_id, timestamp, &webhook_id);
 
         // Download and validate certificate
         let cert_pem = self.download_and_cache_cert(cert_url).await?;
-        log::info!("Certificate length: {}", cert_pem.len());
 
         // Decode signature
         let signature = BASE64.decode(signature_b64).map_err(ext)?;
-        log::info!("Decoded signature length: {}", signature.len());
 
         // Load certificate and get public key
         let cert = X509::from_pem(cert_pem.as_bytes()).map_err(ext)?;
@@ -717,20 +402,107 @@ impl PaymentProvider for PayPalProvider {
 
         // Verify signature
         let result = verifier.verify(&signature).map_err(ext)?;
-        log::info!("\nSignature verification result: {}", result);
 
         Ok(result)
     }
 }
 
-/// PayPal and certificate failures are upstream errors; keeps their text as the detail.
-fn ext(e: impl std::fmt::Display) -> AppError {
-    AppError::ExternalService(e.to_string())
+fn ext<T>(_: T) -> AppError {
+    AppError::ExternalService("Payment provider request failed".into())
 }
 
 #[cfg(test)]
 mod tests {
-    use super::format_cents;
+    #![allow(clippy::unwrap_used)]
+    use super::*;
+
+    #[test]
+    fn webhook_uses_the_entire_utf8_body() {
+        let body = format!("{}語", "a".repeat(99));
+        assert!(!body.is_char_boundary(100));
+        assert_eq!(
+            webhook_message(&body, "fixture", "time", "test"),
+            format!("fixture|time|test|{}", crc32fast::hash(body.as_bytes()))
+        );
+    }
+
+    #[test]
+    fn upstream_errors_are_opaque_and_statuses_are_typed() {
+        let err = ext("synthetic private content");
+        assert!(!err.detail().contains("synthetic"));
+        assert!(matches!(
+            check_status(StatusCode::NOT_FOUND),
+            Err(AppError::NotFound(_))
+        ));
+        assert!(matches!(
+            check_status(StatusCode::BAD_GATEWAY),
+            Err(AppError::ExternalService(_))
+        ));
+        assert!(check_status(StatusCode::CREATED).is_ok());
+    }
+
+    #[test]
+    fn provider_limit_applies_across_chunks() {
+        let mut bytes = vec![0; MAX_PROVIDER_BYTES - 1];
+        append_chunk(&mut bytes, b"x").unwrap();
+        assert!(append_chunk(&mut bytes, b"y").is_err());
+        assert_eq!(bytes.len(), MAX_PROVIDER_BYTES);
+    }
+
+    #[test]
+    fn order_response_keeps_the_checkout_id_and_links() {
+        let body =
+            r#"{"id":"fixture","links":[{"href":"https://example.invalid","rel":"approve"}]}"#;
+        let order: PayPalOrder = serde_json::from_str(body).unwrap();
+        assert_eq!(order.id, "fixture");
+        assert_eq!(order.links.len(), 1);
+    }
+
+    #[test]
+    fn payment_diagnostics_have_no_interpolated_fields() {
+        let log_call =
+            fancy_regex::Regex::new(r"(?s)\b(?:error|warn|debug|info|trace)!\((.*?)\);").unwrap();
+        for src in [
+            include_str!("controller.rs"),
+            include_str!("service.rs"),
+            include_str!("paypal.rs"),
+        ] {
+            for call in log_call.captures_iter(src) {
+                assert!(
+                    !call.unwrap()[1].contains('{'),
+                    "Payment diagnostics must be static"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn only_a_completed_single_capture_for_the_requested_order_can_settle() {
+        let response = serde_json::json!({
+            "id":"fixture","links":[],"status":"COMPLETED",
+            "purchase_units":[{"payments":{"captures":[{"status":"COMPLETED","amount":{"value":"1.99","currency_code":"USD"}}]}}]
+        });
+        let parse = |value| {
+            serde_json::from_value::<CaptureResponse>(value)
+                .unwrap()
+                .completed("fixture")
+        };
+        assert_eq!(parse(response.clone()).unwrap().1.value, "1.99");
+        for (field, invalid) in [
+            ("/id", serde_json::json!("different")),
+            ("/status", serde_json::json!("APPROVED")),
+            (
+                "/purchase_units/0/payments/captures/0/status",
+                serde_json::json!("PENDING"),
+            ),
+            ("/purchase_units/0/payments/captures", serde_json::json!([])),
+            ("/purchase_units", serde_json::json!([])),
+        ] {
+            let mut other = response.clone();
+            *other.pointer_mut(field).unwrap() = invalid;
+            assert!(parse(other).is_err());
+        }
+    }
 
     #[test]
     fn formats_cents_without_binary_float_error() {

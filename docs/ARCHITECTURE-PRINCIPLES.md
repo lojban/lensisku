@@ -176,6 +176,14 @@ These are the rules the lensisku backend follows, why, and where they are (or ar
   unsanitized, and a warning printed `Some("…")`.
 - `merge_anonymous_progress` keeps a level completed once it was, and completes it when the merged
   counts reach the thresholds.
+- USD balance top-ups use one server-created order for one full capture. Both the
+  API and the signed webhook match the stored order ID, cents, currency and owner
+  when supplied. Never guess which order to settle from a user and an amount.
+  A completed capture and an atomic pending-to-succeeded transition are required
+  for a new credit. Repeated confirmations acknowledge the existing credit.
+- Payment diagnostics use fixed messages. Provider responses are bounded to 1 MiB and
+  mapped to typed errors before reaching controllers. Keep payment headers, identifiers,
+  webhook content, cancellation reasons and upstream error bodies out of logs and errors.
 - Both discussion URLs read the same validated identifiers. A scroll target alone
   cannot select a thread. Empty views skip the thread request, and only the latest
   response may populate the discussion after navigation.

@@ -10,6 +10,15 @@ pub struct CreatePaymentRequest {
     pub currency: String,
 }
 
+impl CreatePaymentRequest {
+    // The balance is a single USD ledger. Reject unrepresentable amounts before contacting the provider.
+    pub fn valid_top_up(&self) -> bool {
+        self.validate().is_ok()
+            && i64::try_from(self.amount_cents).is_ok()
+            && self.currency.eq_ignore_ascii_case("USD")
+    }
+}
+
 #[derive(Debug, Serialize, ToSchema)]
 pub struct CreatePaymentResponse {
     pub payment_id: String,
@@ -181,6 +190,24 @@ pub struct SubscriptionWebhookEventResource {
 #[cfg(test)]
 mod tests {
     use super::{PayPalCaptureResource, PayPalMoneyDto, PayPalRelatedIds, PayPalSupplementaryData};
+
+    #[test]
+    fn top_up_matches_the_usd_ledger() {
+        for (amount_cents, currency, ok) in [
+            (0, "USD", false),
+            (49, "USD", false),
+            (50, "USD", true),
+            (199, "usd", true),
+            (199, "EUR", false),
+            (u64::MAX, "USD", false),
+        ] {
+            let request = super::CreatePaymentRequest {
+                amount_cents,
+                currency: currency.into(),
+            };
+            assert_eq!(request.valid_top_up(), ok);
+        }
+    }
 
     #[test]
     fn capture_ids_prefer_checkout_order_id() {

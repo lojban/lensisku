@@ -1,14 +1,13 @@
 use actix_web::{get, post, web, HttpResponse};
 use deadpool_postgres::Pool;
-use log::info;
 
 use super::{dto::*, paypal::PayPalOrder, service, PaymentProvider};
 use crate::payments::paypal::PayPalProvider;
 use crate::{auth::Claims, AppError};
 
 fn paypal_client() -> Result<&'static PayPalProvider, AppError> {
-    PayPalProvider::shared().map_err(|e| {
-        log::error!("Failed to create PayPal provider: {}", e);
+    PayPalProvider::shared().map_err(|_| {
+        log::error!("Failed to create PayPal provider");
         AppError::Internal("Failed to initialize payment provider".into())
     })
 }
@@ -40,16 +39,16 @@ pub async fn create_paypal_subscription(
         Ok(paypal_response) => {
             match service::create_subscription_record(&pool, claims.sub, &paypal_response).await {
                 Ok(_) => Ok(HttpResponse::Ok().json(paypal_response)),
-                Err(e) => {
-                    log::error!("Failed to record subscription locally: {}", e);
+                Err(_) => {
+                    log::error!("Failed to record subscription locally");
                     Err(AppError::Internal(
                         "Failed to record subscription locally.".into(),
                     ))
                 }
             }
         }
-        Err(e) => {
-            log::error!("Failed to create PayPal subscription: {}", e);
+        Err(_) => {
+            log::error!("Failed to create PayPal subscription");
             Err(AppError::ExternalService(
                 "Failed to create PayPal subscription.".into(),
             ))
@@ -88,45 +87,19 @@ pub async fn get_paypal_subscription_details(
     match service::get_subscription_owner(&pool, &subscription_id).await {
         Ok(Some(owner_user_id)) if owner_user_id == claims.sub => {}
         Ok(Some(_)) => return Err(AppError::Auth("Forbidden".into())),
-        Ok(None) => {
-            return Err(AppError::NotFound(format!(
-                "Subscription {subscription_id} not found."
-            )))
-        }
-        Err(e) => {
-            log::error!(
-                "Failed to verify subscription ownership for {}: {}",
-                subscription_id,
-                e
-            );
+        Ok(None) => return Err(AppError::NotFound("Subscription not found.".into())),
+        Err(_) => {
+            log::error!("Failed to verify subscription ownership");
             return Err(AppError::Internal(
                 "Failed to verify subscription ownership.".into(),
             ));
         }
     }
 
-    match paypal_provider
+    let details = paypal_provider
         .get_subscription_details(&subscription_id)
-        .await
-    {
-        Ok(details) => Ok(HttpResponse::Ok().json(details)),
-        Err(e) => {
-            log::error!(
-                "Failed to get PayPal subscription details for {}: {}",
-                subscription_id,
-                e
-            );
-            if e.detail().contains("RESOURCE_NOT_FOUND") {
-                Err(AppError::NotFound(format!(
-                    "Subscription {subscription_id} not found."
-                )))
-            } else {
-                Err(AppError::ExternalService(
-                    "Failed to get PayPal subscription details.".into(),
-                ))
-            }
-        }
-    }
+        .await?;
+    Ok(HttpResponse::Ok().json(details))
 }
 
 #[utoipa::path(
@@ -163,17 +136,9 @@ pub async fn cancel_paypal_subscription(
     match service::get_subscription_owner(&pool, &subscription_id).await {
         Ok(Some(owner_user_id)) if owner_user_id == claims.sub => {}
         Ok(Some(_)) => return Err(AppError::Auth("Forbidden".into())),
-        Ok(None) => {
-            return Err(AppError::NotFound(format!(
-                "Subscription {subscription_id} not found."
-            )))
-        }
-        Err(e) => {
-            log::error!(
-                "Failed to verify subscription ownership for cancellation of {}: {}",
-                subscription_id,
-                e
-            );
+        Ok(None) => return Err(AppError::NotFound("Subscription not found.".into())),
+        Err(_) => {
+            log::error!("Failed to verify subscription ownership for cancellation");
             return Err(AppError::Internal(
                 "Failed to verify subscription ownership.".into(),
             ));
@@ -189,24 +154,16 @@ pub async fn cancel_paypal_subscription(
                 .await
             {
                 Ok(_) => Ok(HttpResponse::NoContent().finish()),
-                Err(e) => {
-                    log::error!(
-                        "Failed to update local subscription status after cancellation for {}: {}",
-                        subscription_id,
-                        e
-                    );
+                Err(_) => {
+                    log::error!("Failed to update local subscription status after cancellation");
                     Err(AppError::Internal(
                         "Failed to update local subscription status after cancellation.".into(),
                     ))
                 }
             }
         }
-        Err(e) => {
-            log::error!(
-                "Failed to cancel PayPal subscription {}: {}",
-                subscription_id,
-                e
-            );
+        Err(_) => {
+            log::error!("Failed to cancel PayPal subscription");
             Err(AppError::ExternalService(
                 "Failed to cancel PayPal subscription.".into(),
             ))
@@ -218,7 +175,7 @@ pub async fn cancel_paypal_subscription(
     post,
     path = "/payments/orders",
     tag = "payments",
-    request_body(content = String, description = "Order creation payload"),
+    request_body = CreatePaymentRequest,
     responses(
         (status = 200, description = "Order created", body = PayPalOrder),
         (status = 400, description = "Invalid request"),
@@ -235,6 +192,9 @@ pub async fn create_payment(
     claims: Claims,
     req: web::Json<CreatePaymentRequest>,
 ) -> Result<HttpResponse, AppError> {
+    if !req.valid_top_up() {
+        return Err(AppError::Validation("Invalid input".into()));
+    }
     let paypal_provider = paypal_client()?;
 
     match paypal_provider
@@ -242,15 +202,18 @@ pub async fn create_payment(
         .await
     {
         Ok(order) => {
-            if let Err(e) = service::store_payment_order(&pool, claims.sub, &order, &req).await {
-                log::error!("Failed to store payment order: {}", e);
+            if service::store_payment_order(&pool, claims.sub, &order, &req)
+                .await
+                .is_err()
+            {
+                log::error!("Failed to store payment order");
                 return Err(AppError::Internal("Failed to store payment order".into()));
             }
             Ok(HttpResponse::Ok().json(order))
         }
         Err(e) => {
-            log::error!("Failed to create PayPal order: {}", e);
-            Err(AppError::BadRequest(e.detail()))
+            log::error!("Failed to create PayPal order");
+            Err(e)
         }
     }
 }
@@ -282,14 +245,22 @@ pub async fn capture_order(
         Ok(Some(owner)) if owner == claims.sub => {}
         Ok(Some(_)) => return Err(AppError::Auth("Forbidden".into())),
         Ok(None) => return Err(AppError::NotFound("Payment order not found".into())),
-        Err(e) => {
-            log::error!("Failed to verify payment owner for {}: {}", order_id, e);
+        Err(_) => {
+            log::error!("Failed to verify payment owner");
             return Err(AppError::Internal("Failed to verify payment order".into()));
         }
     }
 
     match paypal_provider.capture_order(&order_id).await {
-        Ok(order) => match service::credit_captured_paypal_payment(&pool, &[order_id]).await {
+        Ok((order, amount)) => match service::settle_paypal_capture(
+            &pool,
+            &[order_id],
+            Some(&claims.sub.to_string()),
+            &amount.value,
+            &amount.currency_code,
+        )
+        .await
+        {
             Ok(service::PaymentCredit::Credited | service::PaymentCredit::AlreadySettled) => {
                 Ok(HttpResponse::Ok().json(order))
             }
@@ -299,16 +270,16 @@ pub async fn capture_order(
                     "Failed to record captured payment".into(),
                 ))
             }
-            Err(e) => {
-                log::error!("Failed to record captured payment: {}", e);
+            Err(_) => {
+                log::error!("Failed to record captured payment");
                 Err(AppError::Internal(
                     "Failed to record captured payment".into(),
                 ))
             }
         },
         Err(e) => {
-            log::error!("Failed to capture PayPal order: {}", e);
-            Err(AppError::BadRequest(e.detail()))
+            log::error!("Failed to capture PayPal order");
+            Err(e)
         }
     }
 }
@@ -334,8 +305,6 @@ pub async fn paypal_webhook(
     payload: web::Bytes,
     req: actix_web::HttpRequest,
 ) -> Result<HttpResponse, actix_web::Error> {
-    info!("Received PayPal webhook event");
-
     let payload_str = std::str::from_utf8(&payload)
         .map_err(|_| actix_web::error::ErrorBadRequest("Invalid payload encoding"))?;
 
@@ -362,11 +331,8 @@ pub async fn paypal_webhook(
         .ok_or_else(|| actix_web::error::ErrorBadRequest("Missing signature"))?;
 
     // Verify the webhook signature
-    let paypal_provider = PayPalProvider::shared().map_err(|e| {
-        actix_web::error::ErrorInternalServerError(format!(
-            "Failed to initialize PayPal provider: {}",
-            e
-        ))
+    let paypal_provider = PayPalProvider::shared().map_err(|_| {
+        actix_web::error::ErrorInternalServerError("Failed to initialize PayPal provider")
     })?;
 
     let is_valid = paypal_provider
@@ -378,12 +344,7 @@ pub async fn paypal_webhook(
             cert_url,
         )
         .await
-        .map_err(|e| {
-            actix_web::error::ErrorBadRequest(format!(
-                "Signature verification failed: {}",
-                e.detail()
-            ))
-        })?;
+        .map_err(|_| actix_web::error::ErrorBadRequest("Signature verification failed"))?;
 
     if !is_valid {
         return Ok(HttpResponse::BadRequest().json(WebhookResponse {
@@ -392,21 +353,14 @@ pub async fn paypal_webhook(
         }));
     }
 
-    let event: PayPalWebhookEvent = serde_json::from_str(payload_str).map_err(|e| {
-        actix_web::error::ErrorBadRequest(format!("Invalid webhook payload: {}", e))
-    })?;
-
-    info!("Received PayPal webhook event type: {}", event.event_type);
-    log::debug!("Full webhook payload: {:?}", payload_str);
+    let event: PayPalWebhookEvent = serde_json::from_str(payload_str)
+        .map_err(|_| actix_web::error::ErrorBadRequest("Invalid webhook payload"))?;
 
     match event.event_type.as_str() {
         "PAYMENT.CAPTURE.COMPLETED" => {
             match serde_json::from_value::<PayPalCaptureResource>(event.resource) {
                 Ok(resource) => {
-                    info!(
-                        "Processing PAYMENT.CAPTURE.COMPLETED for capture {} amount {}",
-                        resource.id, resource.amount.value
-                    );
+
                     let ids = resource.payment_ids();
                     match service::settle_paypal_capture(
                         &pool,
@@ -430,30 +384,23 @@ pub async fn paypal_webhook(
                             },
                         )),
                         Ok(service::PaymentCredit::NotFound) => {
-                            log::error!(
-                                "No pending PayPal payment matched capture {} ids {:?}",
-                                resource.id,
-                                ids
-                            );
+                            log::error!("No pending PayPal payment matched capture");
                             Ok(HttpResponse::BadRequest().json(WebhookResponse {
                                 success: false,
                                 message: "No matching payment order".to_string(),
                             }))
                         }
-                        Err(e) => {
-                            log::error!("Failed to handle PayPal payment success: {}", e);
+                        Err(_) => {
+                            log::error!("Failed to handle PayPal payment success");
                             Ok(HttpResponse::InternalServerError().json(WebhookResponse {
                                 success: false,
-                                message: format!("Error processing payment: {}", e),
+                                message: "Error processing payment".to_string(),
                             }))
                         }
                     }
                 }
-                Err(e) => {
-                    log::error!(
-                        "Failed to deserialize PayPal capture for PAYMENT.CAPTURE.COMPLETED: {}",
-                        e
-                    );
+                Err(_) => {
+                    log::error!("Failed to deserialize PayPal capture for PAYMENT.CAPTURE.COMPLETED");
                     Ok(HttpResponse::BadRequest().json(WebhookResponse {
                         success: false,
                         message: "Invalid resource for payment capture event".to_string(),
@@ -464,10 +411,7 @@ pub async fn paypal_webhook(
         "PAYMENT.CAPTURE.DENIED" | "PAYMENT.CAPTURE.DECLINED" => {
             match serde_json::from_value::<PayPalCaptureResource>(event.resource) {
                 Ok(resource) => {
-                    info!(
-                        "Processing PAYMENT.CAPTURE.DENIED/DECLINED for capture {}",
-                        resource.id
-                    );
+
                     match service::fail_paypal_capture(
                         &pool,
                         &resource.payment_ids(),
@@ -481,20 +425,17 @@ pub async fn paypal_webhook(
                             success: true,
                             message: "Payment failure recorded".to_string(),
                         })),
-                        Err(e) => {
-                            log::error!("Failed to handle PayPal payment failure: {}", e);
+                        Err(_) => {
+                            log::error!("Failed to handle PayPal payment failure");
                             Ok(HttpResponse::InternalServerError().json(WebhookResponse {
                                 success: false,
-                                message: format!("Error processing payment failure: {}", e),
+                                message: "Error processing payment failure".to_string(),
                             }))
                         }
                     }
                 }
-                Err(e) => {
-                    log::error!(
-                        "Failed to deserialize PayPal capture for PAYMENT.CAPTURE.DENIED/DECLINED: {}",
-                        e
-                    );
+                Err(_) => {
+                    log::error!("Failed to deserialize PayPal capture for PAYMENT.CAPTURE.DENIED/DECLINED");
                     Ok(HttpResponse::BadRequest().json(WebhookResponse {
                         success: false,
                         message: "Invalid resource for payment capture event".to_string(),
@@ -513,7 +454,7 @@ pub async fn paypal_webhook(
         | super::paypal::PAYPAL_EVENT_PAYMENT_SALE_COMPLETED // Assuming this is for subscription renewals
         // | "BILLING.SUBSCRIPTION.UPDATED" // Not explicitly listed in paypal.rs constants, but mentioned in task. Add if needed.
         => {
-            info!("Processing PayPal subscription event: {}", event.event_type);
+
             // Based on the prompt: "The event.resource field in the incoming webhook payload needs to be deserialized into dto::PayPalSubscriptionDto for subscription events."
             // And the example: "match serde_json::from_value::<dto::SubscriptionWebhookEventResource>(event.resource.clone())"
             // The example implies event.resource is SubscriptionWebhookEventResource.
@@ -524,18 +465,16 @@ pub async fn paypal_webhook(
                 Ok(sub_event_resource) => {
                     match service::update_subscription_from_webhook(&pool, &sub_event_resource).await {
                         Ok(_) => Ok(HttpResponse::Ok().json(WebhookResponse { success: true, message: "Subscription webhook processed".to_string() })),
-                        Err(e) => {
-                            log::error!("Failed to handle subscription webhook (event: {}): {}", event.event_type, e);
-                            Ok(HttpResponse::InternalServerError().json(WebhookResponse { success: false, message: format!("Error processing subscription webhook: {}", e) }))
+                        Err(_) => {
+                            log::error!("Failed to handle subscription webhook");
+                            Ok(HttpResponse::InternalServerError().json(WebhookResponse { success: false, message: "Error processing subscription webhook".to_string() }))
                         }
                     }
                 }
-                Err(e) => {
-                    log::error!("Failed to deserialize SubscriptionWebhookEventResource for event {}: {}. Raw resource: {:?}", event.event_type, e, event.resource);
+                Err(_) => {
                     // Fallback: if the above fails, it might be that event.resource is *just* the PayPalSubscriptionDto
                     match serde_json::from_value::<PayPalSubscriptionDto>(event.resource.clone()) {
                         Ok(direct_sub_dto) => {
-                            log::warn!("Deserialized event.resource as PayPalSubscriptionDto directly for event type: {}. This indicates PayPal sends the Subscription DTO directly as event.resource. Constructing SubscriptionWebhookEventResource for service.", event.event_type);
                             // We need to construct SubscriptionWebhookEventResource as the service function expects it.
                             let wrapped_resource = SubscriptionWebhookEventResource {
                                 id: direct_sub_dto.id.clone(), // Use subscription ID as the event resource ID
@@ -548,25 +487,24 @@ pub async fn paypal_webhook(
                             };
                             match service::update_subscription_from_webhook(&pool, &wrapped_resource).await {
                                 Ok(_) => Ok(HttpResponse::Ok().json(WebhookResponse { success: true, message: "Subscription webhook processed (fallback path)".to_string() })),
-                                Err(e_fallback) => {
-                                    log::error!("Failed to handle subscription webhook via fallback (event: {}): {}", event.event_type, e_fallback);
-                                    Ok(HttpResponse::InternalServerError().json(WebhookResponse { success: false, message: format!("Error processing subscription webhook (fallback): {}", e_fallback) }))
+                                Err(_) => {
+                                    log::error!("Failed to handle alternate subscription webhook");
+                                    Ok(HttpResponse::InternalServerError().json(WebhookResponse { success: false, message: "Error processing subscription webhook (fallback)".to_string() }))
                                 }
                             }
                         }
-                        Err(e_direct) => {
-                            log::error!("Also failed to deserialize event.resource as PayPalSubscriptionDto for event {}: {}. Raw resource: {:?}", event.event_type, e_direct, event.resource);
+                        Err(_) => {
+                            log::error!("Invalid subscription webhook resource");
                             Ok(HttpResponse::BadRequest().json(WebhookResponse { success: false, message: "Invalid subscription resource in webhook, and fallback also failed.".to_string() }))
                         }
                     }
                 }
             }
         }
-        unknown_event_type => {
-            log::info!("PayPal webhook event type not handled: {}", unknown_event_type);
+        _ => {
             Ok(HttpResponse::Ok().json(WebhookResponse {
                 success: true, // Successfully received, just not acted upon
-                message: format!("Event type '{}' received but not handled by this endpoint.", unknown_event_type),
+                message: "Event received but not handled by this endpoint.".to_string(),
             }))
         }
     }
@@ -589,6 +527,6 @@ pub async fn paypal_webhook(
 pub async fn get_balance(pool: web::Data<Pool>, claims: Claims) -> Result<HttpResponse, AppError> {
     match service::get_balance(&pool, claims.sub).await {
         Ok(balance) => Ok(HttpResponse::Ok().json(balance)),
-        Err(e) => Err(AppError::Internal(e.detail())),
+        Err(_) => Err(AppError::Internal("Failed to load balance".into())),
     }
 }

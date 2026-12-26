@@ -3,6 +3,8 @@ pub mod controller;
 pub mod dto;
 pub mod paypal;
 pub mod service;
+#[cfg(test)]
+mod settlement_tests;
 
 use actix_web::web;
 use async_trait::async_trait;

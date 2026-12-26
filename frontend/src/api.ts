@@ -877,6 +877,12 @@ export const answerDialogue = (
 
 export const getBalance = () => api.get('/payments/balance')
 
+export const createPaymentOrder = (amountCents: number) =>
+  api.post<{ id: string }>('/payments/orders', { amount_cents: amountCents, currency: 'USD' })
+
+export const capturePaymentOrder = (orderId: string) =>
+  api.post<{ id: string }>(`/payments/orders/${encodeURIComponent(orderId)}/capture`)
+
 export const assignRole = (user_id: number | string, role: string) =>
   api.post('/auth/assign-role', { user_id, role })
 

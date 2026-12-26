@@ -12,7 +12,6 @@ use super::{
     paypal::PayPalOrder,
 };
 use chrono::{DateTime, Utc}; // For parsing timestamps
-use log::{debug, error, info, warn}; // For logging
 
 #[derive(Debug)]
 pub enum PaymentProvider {
@@ -145,15 +144,48 @@ pub async fn paypal_payment_owner(
     Ok(row.map(|row| row.get("user_id")))
 }
 
-/// Credit the stored order amount once. Capture webhooks identify a capture id;
-/// pass the checkout order id as well. Repeated calls do not credit again.
-pub async fn credit_captured_paypal_payment(
+/// A payment is stored under its checkout ID. Never infer that ID from a
+/// matching amount, which can belong to a different attempt by the same user.
+struct PaymentMatch<'a> {
+    id: &'a str,
+    user: Option<i32>,
+    cents: i64,
+    currency: &'a str,
+}
+
+impl<'a> PaymentMatch<'a> {
+    fn new(
+        ids: &'a [String],
+        custom_id: Option<&str>,
+        amount: &str,
+        currency: &'a str,
+    ) -> Option<Self> {
+        let id = ids.first().filter(|value| !value.is_empty())?;
+        let user = match custom_id {
+            Some(value) => Some(value.parse::<i32>().ok()?),
+            None => None,
+        };
+        let cents = cents_from_decimal(amount)?;
+        (cents > 0).then_some(Self {
+            id,
+            user,
+            cents,
+            currency,
+        })
+    }
+}
+
+pub async fn settle_paypal_capture(
     pool: &Pool,
     provider_payment_ids: &[String],
+    custom_id: Option<&str>,
+    amount_value: &str,
+    currency: &str,
 ) -> Result<PaymentCredit, PaymentError> {
-    if provider_payment_ids.is_empty() {
+    let Some(payment) = PaymentMatch::new(provider_payment_ids, custom_id, amount_value, currency)
+    else {
         return Ok(PaymentCredit::NotFound);
-    }
+    };
     let mut client = pool
         .get()
         .await
@@ -170,10 +202,18 @@ pub async fn credit_captured_paypal_payment(
                  completed_at = NOW(),
                  updated_at = NOW()
              WHERE provider = 'paypal'
-               AND provider_payment_id = ANY($1)
+               AND provider_payment_id = $1
+               AND ($2::int IS NULL OR user_id = $2)
+               AND amount_cents = $3
+               AND upper(currency) = upper($4)
                AND status = 'pending'
              RETURNING id, user_id, amount_cents, currency",
-            &[&provider_payment_ids],
+            &[
+                &payment.id,
+                &payment.user,
+                &payment.cents,
+                &payment.currency,
+            ],
         )
         .await
         .map_err(|e| PaymentError::Database(e.to_string()))?;
@@ -215,9 +255,17 @@ pub async fn credit_captured_paypal_payment(
         .query_opt(
             "SELECT 1 FROM payments
              WHERE provider = 'paypal'
-               AND provider_payment_id = ANY($1)
+               AND provider_payment_id = $1
+               AND ($2::int IS NULL OR user_id = $2)
+               AND amount_cents = $3
+               AND upper(currency) = upper($4)
                AND status = 'succeeded'",
-            &[&provider_payment_ids],
+            &[
+                &payment.id,
+                &payment.user,
+                &payment.cents,
+                &payment.currency,
+            ],
         )
         .await
         .map_err(|e| PaymentError::Database(e.to_string()))?;
@@ -232,60 +280,6 @@ pub async fn credit_captured_paypal_payment(
     }
 }
 
-/// When a capture payload has no checkout order id, settle the single pending
-/// PayPal order for `custom_id` (the user id stored at checkout) and this amount.
-pub async fn settle_paypal_capture(
-    pool: &Pool,
-    provider_payment_ids: &[String],
-    custom_id: Option<&str>,
-    amount_value: &str,
-    currency: &str,
-) -> Result<PaymentCredit, PaymentError> {
-    let direct = credit_captured_paypal_payment(pool, provider_payment_ids).await?;
-    if !matches!(direct, PaymentCredit::NotFound) {
-        return Ok(direct);
-    }
-    let Some(user_id) = custom_id.and_then(|id| id.parse::<i32>().ok()) else {
-        return Ok(PaymentCredit::NotFound);
-    };
-    let Some(amount_cents) = cents_from_decimal(amount_value) else {
-        return Ok(PaymentCredit::NotFound);
-    };
-    let ids = pending_paypal_payment_ids(pool, user_id, amount_cents, currency).await?;
-    if ids.len() != 1 {
-        return Ok(PaymentCredit::NotFound);
-    }
-    credit_captured_paypal_payment(pool, &ids).await
-}
-
-async fn pending_paypal_payment_ids(
-    pool: &Pool,
-    user_id: i32,
-    amount_cents: i64,
-    currency: &str,
-) -> Result<Vec<String>, PaymentError> {
-    let client = pool
-        .get()
-        .await
-        .map_err(|e| PaymentError::Database(e.to_string()))?;
-    let rows = client
-        .query(
-            "SELECT provider_payment_id FROM payments
-             WHERE provider = 'paypal'
-               AND user_id = $1
-               AND amount_cents = $2
-               AND lower(currency) = lower($3)
-               AND status = 'pending'",
-            &[&user_id, &amount_cents, &currency],
-        )
-        .await
-        .map_err(|e| PaymentError::Database(e.to_string()))?;
-    Ok(rows
-        .into_iter()
-        .map(|row| row.get("provider_payment_id"))
-        .collect())
-}
-
 pub async fn fail_paypal_capture(
     pool: &Pool,
     provider_payment_ids: &[String],
@@ -293,30 +287,10 @@ pub async fn fail_paypal_capture(
     amount_value: &str,
     currency: &str,
 ) -> Result<u64, PaymentError> {
-    let updated = mark_paypal_payment_failed(pool, provider_payment_ids).await?;
-    if updated > 0 {
-        return Ok(updated);
-    }
-    let Some(user_id) = custom_id.and_then(|id| id.parse::<i32>().ok()) else {
+    let Some(payment) = PaymentMatch::new(provider_payment_ids, custom_id, amount_value, currency)
+    else {
         return Ok(0);
     };
-    let Some(amount_cents) = cents_from_decimal(amount_value) else {
-        return Ok(0);
-    };
-    let ids = pending_paypal_payment_ids(pool, user_id, amount_cents, currency).await?;
-    if ids.len() != 1 {
-        return Ok(0);
-    }
-    mark_paypal_payment_failed(pool, &ids).await
-}
-
-pub async fn mark_paypal_payment_failed(
-    pool: &Pool,
-    provider_payment_ids: &[String],
-) -> Result<u64, PaymentError> {
-    if provider_payment_ids.is_empty() {
-        return Ok(0);
-    }
     let client = pool
         .get()
         .await
@@ -326,9 +300,17 @@ pub async fn mark_paypal_payment_failed(
             "UPDATE payments
              SET status = 'failed', updated_at = NOW()
              WHERE provider = 'paypal'
-               AND provider_payment_id = ANY($1)
+               AND provider_payment_id = $1
+               AND ($2::int IS NULL OR user_id = $2)
+               AND amount_cents = $3
+               AND upper(currency) = upper($4)
                AND status = 'pending'",
-            &[&provider_payment_ids],
+            &[
+                &payment.id,
+                &payment.user,
+                &payment.cents,
+                &payment.currency,
+            ],
         )
         .await
         .map_err(|e| PaymentError::Database(e.to_string()))
@@ -425,10 +407,7 @@ fn map_paypal_status_to_user_status(paypal_status: &str) -> &'static str {
         "CANCELLED" => "cancelled",
         "EXPIRED" => "inactive",
         _ => {
-            warn!(
-                "Unknown PayPal subscription status received: {}",
-                paypal_status
-            );
+            log::warn!("Unknown PayPal subscription status");
             "inactive" // Default to inactive for unknown statuses
         }
     }
@@ -452,7 +431,7 @@ fn map_webhook_event_to_user_status(event_type: &str, current_paypal_status: &st
             }
         }
         _ => {
-            warn!("Unhandled webhook event type for status mapping: {}. Falling back to PayPal status.", event_type);
+            log::warn!("Unhandled webhook event type for status mapping");
             map_paypal_status_to_user_status(current_paypal_status)
         }
     }
@@ -465,10 +444,6 @@ pub async fn create_subscription_record(
     user_id: i32,
     paypal_sub_details: &dto::PayPalSubscriptionDto,
 ) -> Result<(), PaymentError> {
-    info!(
-        "Creating subscription record for user_id: {}, paypal_subscription_id: {}",
-        user_id, paypal_sub_details.id
-    );
     let mut client = pool
         .get()
         .await
@@ -529,7 +504,7 @@ pub async fn create_subscription_record(
             updated_at = NOW()
         RETURNING id";
 
-    let sub_record = transaction
+    transaction
         .query_one(
             insert_query,
             &[
@@ -552,11 +527,6 @@ pub async fn create_subscription_record(
             ))
         })?;
 
-    debug!(
-        "Inserted/Updated paypal_subscription record with id: {}",
-        sub_record.get::<_, i32>("id")
-    );
-
     // Update users table
     let user_status = map_paypal_status_to_user_status(&paypal_sub_details.status);
     let paypal_customer_id = paypal_sub_details
@@ -572,10 +542,7 @@ pub async fn create_subscription_record(
     transaction.commit().await.map_err(|e| {
         PaymentError::Transaction(format!("Failed to commit subscription creation: {}", e))
     })?;
-    info!(
-        "Successfully created/updated subscription record for user_id: {}",
-        user_id
-    );
+
     Ok(())
 }
 
@@ -606,11 +573,6 @@ pub async fn update_subscription_from_webhook(
     pool: &Pool,
     webhook_resource: &dto::SubscriptionWebhookEventResource,
 ) -> Result<(), PaymentError> {
-    info!(
-        "Processing webhook event: {}, summary: {}, for subscription_id: {}",
-        webhook_resource.event_type, webhook_resource.summary, webhook_resource.resource.id
-    );
-
     let mut client = pool
         .get()
         .await
@@ -639,10 +601,7 @@ pub async fn update_subscription_from_webhook(
     let user_id: i32 = match subscription_row {
         Some(row) => row.get("user_id"),
         None => {
-            warn!(
-                "Received webhook for unknown subscription_id: {}. Ignoring.",
-                paypal_subscription_id
-            );
+            log::warn!("Received webhook for unknown subscription_id");
             // It's possible PayPal sends webhooks for subscriptions not fully initiated or cleaned up.
             // Or if it's an old one. So, log and return Ok.
             return Ok(());
@@ -752,10 +711,7 @@ pub async fn update_subscription_from_webhook(
     transaction.commit().await.map_err(|e| {
         PaymentError::Transaction(format!("Failed to commit webhook update: {}", e))
     })?;
-    info!(
-        "Successfully processed webhook for subscription_id: {}",
-        paypal_subscription_id
-    );
+
     Ok(())
 }
 
@@ -764,10 +720,6 @@ pub async fn process_subscription_cancellation(
     paypal_subscription_id: &str,
     reason: Option<&str>,
 ) -> Result<(), PaymentError> {
-    info!(
-        "Processing manual cancellation for subscription_id: {} with reason: {:?}",
-        paypal_subscription_id, reason
-    );
     let mut client = pool
         .get()
         .await
@@ -794,10 +746,7 @@ pub async fn process_subscription_cancellation(
     let user_id: i32 = match subscription_row {
         Some(row) => row.get("user_id"),
         None => {
-            error!(
-                "Attempted to process cancellation for unknown subscription_id: {}",
-                paypal_subscription_id
-            );
+            log::error!("Attempted to process cancellation for unknown subscription_id");
             return Err(PaymentError::NotFound(format!(
                 "Subscription {} not found for cancellation.",
                 paypal_subscription_id
@@ -834,10 +783,7 @@ pub async fn process_subscription_cancellation(
 
     if updated_rows == 0 {
         // This case should ideally be caught by the query_opt above, but as a safeguard:
-        error!(
-            "Subscription {} not found during update for cancellation, though user_id was fetched.",
-            paypal_subscription_id
-        );
+        log::error!("Subscription or payment record not found");
         return Err(PaymentError::NotFound(format!(
             "Subscription {} disappeared during cancellation.",
             paypal_subscription_id
@@ -863,9 +809,6 @@ pub async fn process_subscription_cancellation(
         .commit()
         .await
         .map_err(|e| PaymentError::Transaction(format!("Failed to commit cancellation: {}", e)))?;
-    info!(
-        "Successfully processed cancellation for subscription_id: {}",
-        paypal_subscription_id
-    );
+
     Ok(())
 }
