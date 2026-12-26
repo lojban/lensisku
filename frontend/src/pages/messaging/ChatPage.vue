@@ -47,7 +47,7 @@
     <!-- Messages Area -->
     <main class="assistant-messages-pane flex flex-col flex-1 min-h-0 overflow-hidden relative">
       <!-- Loading state -->
-      <div v-if="isLoading" class="card-study-area">
+      <div v-if="isLoading" class="flex min-h-0 flex-1 items-center justify-center">
         <span
           class="inline-block h-8 w-8 animate-spin rounded-full border-b-2 border-blue-600"
           aria-hidden="true"

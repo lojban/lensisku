@@ -79,3 +79,8 @@ the learner's progress, not of the course.
 - Export only the schema and the content. The dialogue script is the single source of truth for lines and
   questions; derived structure is read-only and ignored on import. Test a round trip with a dialogue that has
   several questions.
+
+### Shared header skeletons
+
+A full-height collection header moved the flashcard stats when the summary arrived.
+Reserve page height in the overview and reveal stats together with the flashcard header.

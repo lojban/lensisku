@@ -1,10 +1,5 @@
 <template>
-  <div
-    v-if="loading"
-    class="page-header-shell mb-6 min-h-screen"
-    aria-busy="true"
-    aria-hidden="true"
-  >
+  <div v-if="loading" class="page-header-shell mb-6" aria-busy="true" aria-hidden="true">
     <div class="flex flex-col gap-4">
       <div class="flex flex-row items-stretch gap-3 sm:gap-4">
         <div

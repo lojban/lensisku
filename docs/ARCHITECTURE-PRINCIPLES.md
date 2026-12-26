@@ -112,6 +112,8 @@ These are the rules the lensisku backend follows, why, and where they are (or ar
   Wiki canonical URLs include the locale. Discussion links retain numeric subject IDs, excluding
   navigation state and fragments. The mobile header and menu share a 3rem height offset below
   1024px. Reserve space for counts and delayed content so the footer stays clear during loading.
+  Reserve the whole viewport only for a whole-page placeholder. Keep the chat composer anchored
+  by giving the loading pane and message list the same flex sizing.
 - Render the first three dictionary card bodies and notes and the first five Activity Wiki or
   definition previews at mount. Render the current lesson and collection summary, and bound
   initial News rendering to the leading rows and groups. Later cards wait for
