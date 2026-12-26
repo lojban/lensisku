@@ -1063,6 +1063,8 @@
     "wavesModalTitle": "闪卡 {id} 的讨论波",
     "thanksSession": "感谢本次学习！",
     "loadError": "加载卡片出错：",
+    "actionFailed": "保存失败，请重试。",
+    "couldNotLoad": "无法加载此课程。",
     "submitError": "提交答案出错：",
     "snoozeError": "延后卡片出错：",
     "loadInitialError": "加载初始数据出错：",

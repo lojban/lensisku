@@ -1113,6 +1113,8 @@
     "wavesModalTitle": "Wave for flashcard {id}",
     "thanksSession": "Thanks for the session",
     "loadError": "Error loading cards:",
+    "actionFailed": "Couldn’t save. Try again.",
+    "couldNotLoad": "Couldn’t load this lesson.",
     "submitError": "Error submitting answer:",
     "snoozeError": "Error snoozing card:",
     "loadInitialError": "Error loading initial data:",

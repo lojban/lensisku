@@ -13,7 +13,7 @@
       -->
       <div
         v-if="status === 'correct' || status === 'wrong'"
-        class="lingo-study-rate-row"
+        class="lingo-study-rate-row max-sm:[&_button]:!px-1"
         role="group"
       >
         <!-- Wrong answers are server-graded (stored as 1): no Too difficult / Too easy. -->
@@ -52,7 +52,7 @@
       </div>
 
       <!-- Classical rate triad / idle Check -->
-      <div v-else class="lingo-study-rate-row" role="group">
+      <div v-else class="lingo-study-rate-row max-sm:[&_button]:!px-1" role="group">
         <div class="lingo-study-footer-feedback" :class="feedbackToneClass">
           <template v-if="status === 'rate'">
             <button
@@ -61,7 +61,7 @@
               :disabled="disabled"
               @click="$emit('rate', 1)"
             >
-              <XCircle class="h-3.5 w-3.5 shrink-0" />
+              <XCircle class="hidden h-3.5 w-3.5 shrink-0 sm:block" />
               <span>{{ labelForgot || t('flashcardStudy.forgot') }}</span>
               <span class="hidden opacity-70 sm:inline">(1)</span>
             </button>
@@ -69,7 +69,7 @@
           <template v-else-if="showCardActions && status === 'none' && leftAction !== 'none'">
             <button
               type="button"
-              class="lingo-btn lingo-btn--default lingo-btn--sm !normal-case !tracking-normal"
+              class="lingo-btn lingo-btn--default lingo-btn--sm max-sm:!w-10 !normal-case !tracking-normal"
               :disabled="snoozeDisabled"
               :aria-label="leftActionLabel"
               :title="leftActionLabel"
@@ -77,7 +77,7 @@
             >
               <VolumeX v-if="leftAction === 'cant-listen'" class="h-3.5 w-3.5 shrink-0" />
               <AlarmClock v-else class="h-3.5 w-3.5 shrink-0" />
-              <span>{{ leftActionLabel }}</span>
+              <span class="hidden sm:inline">{{ leftActionLabel }}</span>
             </button>
           </template>
         </div>
@@ -90,7 +90,7 @@
             :disabled="disabled"
             @click="$emit('rate', 3)"
           >
-            <Smile class="h-3.5 w-3.5 shrink-0" />
+            <Smile class="hidden h-3.5 w-3.5 shrink-0 sm:block" />
             <span>{{ labelGood || t('flashcardStudy.good') }}</span>
             <span class="hidden opacity-70 sm:inline">(2)</span>
           </button>
@@ -104,7 +104,7 @@
             :disabled="disabled"
             @click="$emit('rate', 4)"
           >
-            <Check class="h-3.5 w-3.5 shrink-0" />
+            <Check class="hidden h-3.5 w-3.5 shrink-0 sm:block" />
             <span>{{ labelEasy || t('flashcardStudy.easy') }}</span>
             <span class="hidden opacity-70 sm:inline">(3)</span>
           </button>
@@ -139,8 +139,15 @@
         </button>
         <span v-else class="inline-block h-9 w-9 shrink-0" aria-hidden="true" />
 
+        <p
+          v-if="errorMessage"
+          role="alert"
+          class="min-w-0 flex-1 text-center text-xs font-medium leading-4 text-rose-800"
+        >
+          {{ errorMessage }}
+        </p>
         <div
-          v-if="status === 'correct' || status === 'wrong'"
+          v-else-if="status === 'correct' || status === 'wrong'"
           class="lingo-study-footer-result"
           :class="feedbackToneClass"
           role="status"
@@ -221,6 +228,7 @@ const props = defineProps({
     validator: (v: unknown) =>
       typeof v === 'string' && ['snooze', 'cant-listen', 'none'].includes(v),
   },
+  errorMessage: { type: String, default: '' },
   correctLabel: { type: String, default: '' },
   wrongLabel: { type: String, default: '' },
   /** Wrong-answer “Correct solution: …” body text. */
