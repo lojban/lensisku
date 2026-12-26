@@ -84,3 +84,13 @@ the learner's progress, not of the course.
 
 A full-height collection header moved the flashcard stats when the summary arrived.
 Reserve page height in the overview and reveal stats together with the flashcard header.
+
+### Disposable export data
+
+The score-filter test read application database settings and deleted an existing cache entry.
+Use the shared test database guard and a fresh language with its own definitions and votes.
+
+### News cursor ties
+
+Mirrored Wiki articles and native edits can share a timestamp and ID. Assign each independent
+ID sequence its own sort value in every feed and test pagination with matching IDs.

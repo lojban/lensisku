@@ -3,25 +3,12 @@
 use crate::{auth, collections, comments, flashcards};
 
 #[tokio::test]
-#[ignore = "requires disposable PostgreSQL and Redis (SECURITY_TEST_DB_PORT and SECURITY_TEST_REDIS_URL)"]
+#[ignore = "requires disposable PostgreSQL and Redis (SECURITY_TEST_DATABASE_URL and SECURITY_TEST_REDIS_URL)"]
 async fn security_boundaries_against_disposable_services() {
-    let port: u16 = std::env::var("SECURITY_TEST_DB_PORT")
-        .unwrap()
-        .parse()
-        .unwrap();
-    let redis_url = std::env::var("SECURITY_TEST_REDIS_URL").unwrap();
-    let mut config = deadpool_postgres::Config::new();
-    config.host = Some("127.0.0.1".into());
-    config.port = Some(port);
-    config.user = Some("postgres".into());
-    config.password = Some("security-test-only".into());
-    config.dbname = Some("security_fixture".into());
-    let pool = config
-        .create_pool(
-            Some(deadpool_postgres::Runtime::Tokio1),
-            tokio_postgres::NoTls,
-        )
-        .unwrap();
+    let url = crate::test_db_guard::disposable_database_url("SECURITY_TEST_DATABASE_URL");
+    let redis_url = crate::test_db_guard::disposable_redis_url("SECURITY_TEST_REDIS_URL");
+    let manager = deadpool_postgres::Manager::new(url.parse().unwrap(), tokio_postgres::NoTls);
+    let pool = deadpool_postgres::Pool::builder(manager).build().unwrap();
     let client = pool.get().await.unwrap();
     client
         .batch_execute(include_str!("security_regression_fixture.sql"))

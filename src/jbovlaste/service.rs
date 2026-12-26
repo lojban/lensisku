@@ -5789,11 +5789,11 @@ pub async fn get_recent_changes(
 
     let cache_key = match user_id {
         None => format!(
-            "recent_changes:v4:view:{feed}:source:{source}:limit:{:?}:after:{:?}:types:{:?}:home:{}",
+            "recent_changes:v5:view:{feed}:source:{source}:limit:{:?}:after:{:?}:types:{:?}:home:{}",
             limit, after, types, home
         ),
         Some(uid) => format!(
-            "recent_changes:v4:view:{feed}:source:{source}:limit:{:?}:after:{:?}:types:{:?}:home:{}:user:{}",
+            "recent_changes:v5:view:{feed}:source:{source}:limit:{:?}:after:{:?}:types:{:?}:home:{}:user:{}",
             limit, after, types, home, uid
         ),
     };
@@ -7840,17 +7840,44 @@ mod activity_feed_tests {
         assert!(decode_feed_cursor("feed-v1:invalid").is_none());
     }
 
+    #[test]
+    fn cursor_sort_must_be_a_known_branch() {
+        for sort in [i32::MIN, -1, 10, i32::MAX] {
+            assert!(
+                decode_recent_changes_cursor(&encode_recent_changes_cursor(1, sort, 1)).is_none()
+            );
+            assert!(decode_feed_cursor(&encode_feed_cursor(1, sort, 1)).is_none());
+        }
+    }
+
     #[tokio::test]
-    #[ignore = "requires LENSISKU_NEWS_TEST_DATABASE_URL and LENSISKU_NEWS_TEST_USER_ID (read-only)"]
+    #[ignore = "requires LENSISKU_FEED_TEST_DATABASE_URL pointing to a disposable PostgreSQL database"]
     async fn personal_news_paginates_without_duplicates() -> Result<(), AppError> {
-        let database_url = std::env::var("LENSISKU_NEWS_TEST_DATABASE_URL")?;
-        let user_id: i32 = std::env::var("LENSISKU_NEWS_TEST_USER_ID")?.parse()?;
+        let database_url =
+            crate::test_db_guard::disposable_database_url("LENSISKU_FEED_TEST_DATABASE_URL");
+        let user_id: i32 = 3;
         let (mut client, connection) =
             tokio_postgres::connect(&database_url, tokio_postgres::NoTls).await?;
         tokio::spawn(async move {
             let _ = connection.await;
         });
         let transaction = client.transaction().await?;
+        transaction
+            .batch_execute(include_str!("../../tests/fixtures/activity_feed.sql"))
+            .await?;
+        // Cross two page boundaries at one timestamp. Own comments must stay out.
+        transaction
+            .batch_execute(
+                "CREATE TEMP TABLE valsi_subscriptions (
+                 valsi_id integer, user_id integer, unsubscribed boolean, trigger_type text
+             );
+             INSERT INTO users VALUES (3, 'test_reader');
+             INSERT INTO valsi_subscriptions VALUES (2, 3, false, 'comment'), (2, 3, false, 'edit');
+             INSERT INTO comments
+             SELECT n, 2, 1, 1000, 'reply', '[]', n, 3, NULL FROM generate_series(10,30) AS n;
+             INSERT INTO comments VALUES (31, 2, 3, 1000, 'own reply', '[]', 31, 3, NULL);",
+            )
+            .await?;
         let username: String = transaction
             .query_one("SELECT username FROM users WHERE userid = $1", &[&user_id])
             .await?
@@ -7885,10 +7912,14 @@ mod activity_feed_tests {
                 last.get("cursor_id"),
             ));
         }
-        assert!(
-            personal_rows > 0,
-            "expected personal rows for user {user_id}"
-        );
+        // Both wiki sources use ID 10 at the same timestamp.
+        assert!(seen.contains(&(4, 10)));
+        assert!(seen.contains(&(6, 10)));
+        // One watched edit, the original comment and all 21 replies.
+        assert_eq!(personal_rows, 23);
+        assert!(seen.contains(&(7, 11)));
+        assert!(seen.contains(&(8, 3)));
+        assert!((10..=30).all(|id| seen.contains(&(8, id))));
         transaction.rollback().await?;
         Ok(())
     }

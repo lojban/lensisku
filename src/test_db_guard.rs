@@ -12,7 +12,14 @@ pub fn disposable_database_url(var: &str) -> String {
 }
 
 fn check_disposable(url: &str) -> Result<(), String> {
-    let config: tokio_postgres::Config = url.parse().map_err(|e| format!("invalid URL: {e}"))?;
+    let config: tokio_postgres::Config = url.parse().map_err(|_| "invalid database URL")?;
+    if config
+        .get_hostaddrs()
+        .iter()
+        .any(|addr| !addr.is_loopback())
+    {
+        return Err("address is not loopback".into());
+    }
     let hosts = config.get_hosts();
     if hosts.is_empty() {
         return Err("no host".into());
@@ -34,14 +41,41 @@ fn check_disposable(url: &str) -> Result<(), String> {
     }
 }
 
+fn local_redis(url: &str) -> bool {
+    use redis::{ConnectionAddr, IntoConnectionInfo};
+    let Ok(info) = url.into_connection_info() else {
+        return false;
+    };
+    matches!(info.addr(), ConnectionAddr::Tcp(host, _) | ConnectionAddr::TcpTls { host, .. }
+        if matches!(host.as_str(), "localhost" | "127.0.0.1" | "::1" | "[::1]"))
+}
+
+pub fn disposable_redis_url(var: &str) -> String {
+    let url = std::env::var(var).unwrap_or_else(|_| panic!("{var} must be set"));
+    assert!(local_redis(&url), "{var} must point to a local test Redis");
+    url
+}
+
 #[cfg(test)]
 mod tests {
-    use super::check_disposable;
+    use super::{check_disposable, local_redis};
+
+    #[test]
+    fn only_accepts_local_redis() {
+        assert!(local_redis("redis://127.0.0.1:56379"));
+        assert!(!local_redis("redis://example.invalid:56379"));
+        assert!(!local_redis("invalid"));
+    }
 
     #[test]
     fn accepts_local_test_database() {
         assert!(check_disposable("postgres://u:p@127.0.0.1:55432/rafsi_test").is_ok());
         assert!(check_disposable("postgres://u:p@localhost/wiki_test").is_ok());
+    }
+
+    #[test]
+    fn rejects_remote_address_even_when_host_is_local() {
+        assert!(check_disposable("host=localhost hostaddr=192.0.2.1 dbname=fixture_test").is_err());
     }
 
     #[test]
