@@ -97,6 +97,9 @@ These are the rules the lensisku backend follows, why, and where they are (or ar
 
 - Home Discussions pages public thread keys from all sources together in PostgreSQL.
   Count and page share one snapshot. Load previews only for the selected keys.
+  Recent changes and News assign mirrored Wiki articles and native edits separate cursor
+  branches (4 and 6). V5 cached pages use this ordering. The personal News test uses
+  temporary tables on `LENSISKU_FEED_TEST_DATABASE_URL`.
   Home and collection text searches use the ranked search endpoint with a nonblank term.
 
 - Activity Browse lists current entities, newest first. News keeps the personalized changes feed.

@@ -148,5 +148,6 @@ jobs:
       run: >-
         cargo test --locked --bin lensisku -- --ignored --test-threads=1
         security_boundaries rafsi_authority_database wiki_dictionary_namespace_database
-        activity_feed_fixtures assistant:: collections:: comments:: dialogue:: export::
+        activity_feed_fixtures personal_news_paginates_without_duplicates
+        assistant:: collections:: comments:: dialogue:: export::
         flashcards:: jbovlaste::bulk_delete_tests:: versions:: waves::

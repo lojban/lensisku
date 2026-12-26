@@ -25,7 +25,8 @@ pub(crate) fn encode_recent_changes_cursor(
 pub(crate) fn decode_recent_changes_cursor(after: &str) -> Option<(i32, i32, i64)> {
     let bytes = BASE64.decode(after.as_bytes()).ok()?;
     let c: RecentChangesCursor = serde_json::from_slice(&bytes).ok()?;
-    Some((c.t, c.s, c.i))
+    // Only the ten defined branches participate in the descending cursor comparison.
+    (0..=9).contains(&c.s).then_some((c.t, c.s, c.i))
 }
 
 /// Feed cursors deliberately cannot be mistaken for legacy cursors.
@@ -443,7 +444,9 @@ WHERE NOT wa.is_redirect AND wa.last_edited IS NOT NULL {}
         ));
 
         // Native (internal) wiki pages: valsi typeid 16 definition versions.
-        let native_sort = if feed { 6 } else { 4 };
+        // Native version IDs and mirrored article IDs occupy independent sequences.
+        // Keep them distinct even when timestamps and IDs coincide in News.
+        let native_sort = 6;
         let (native_where_extra, native_order_limit) = match cursor_condition {
             Some((ct, cs, ci)) => (
                 format!(
