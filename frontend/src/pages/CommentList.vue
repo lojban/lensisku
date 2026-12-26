@@ -245,7 +245,7 @@
             class="comment-list-feed"
             :class="{
               'comment-list-feed--embedded': embedded,
-              'min-h-screen': !embedded && isLoading,
+              'comment-list-feed--empty': !embedded && !isLoading && !comments.length,
             }"
             :role="isLoading ? 'status' : undefined"
             :aria-busy="isLoading || undefined"
@@ -370,7 +370,7 @@
 import { Button, Checkbox } from '@packages/ui'
 import { ArrowLeft, Home, MessageSquare, PanelLeft, Quote } from '@lucide/vue'
 import { useMediaQuery, onKeyStroke } from '@vueuse/core'
-import { ref, computed, onMounted, watchEffect, nextTick, watch } from 'vue'
+import { ref, computed, onMounted, nextTick, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 
@@ -391,6 +391,7 @@ import PaginationComponent from '@/components/PaginationComponent.vue'
 import { useAuth } from '@/composables/useAuth'
 import { useError } from '@/composables/useError'
 import { useSeoHead } from '@/composables/useSeoHead'
+import { hasThreadScope } from '@/utils/discussion'
 import { queryStr } from '@/utils/routeQuery'
 
 // Props
@@ -455,7 +456,7 @@ const levelMap = new Map()
 // State
 const lastBuildQuery = ref('')
 const comments = ref([])
-const isLoading = ref(true)
+const isLoading = ref(hasThreadScope(props))
 const replyToId = ref(null)
 const composerKey = ref(0)
 const isSubmitting = ref(false)
@@ -676,16 +677,27 @@ const handleReply = (commentId: number) => {
   })
 }
 
-const performFetchComments = async (isInitialLoad = false, scrollTo?: number) => {
+let fetchVersion = 0
+const performFetchComments = async (isInitialLoad = false) => {
   if (typeof window === 'undefined') return
 
-  const effectiveScroll = scrollTo ?? props.scrollTo
+  const version = ++fetchVersion
+  if (!hasThreadScope(props)) {
+    lastBuildQuery.value = ''
+    comments.value = []
+    processedComments.value = []
+    total.value = 0
+    isLoading.value = false
+    return
+  }
+  const effectiveScroll = props.scrollTo
   try {
     const buildQuery = buildQueryString(!isInitialLoad)
 
     // Only update comments if they've actually changed
     if (lastBuildQuery.value !== buildQuery) {
       const response = await fetchComments(buildQuery)
+      if (version !== fetchVersion) return
       lastBuildQuery.value = buildQuery
       comments.value = response.data.comments
       total.value = response.data.total
@@ -711,7 +723,7 @@ const performFetchComments = async (isInitialLoad = false, scrollTo?: number) =>
     if (effectiveScroll > 0) {
       // Add a small delay to ensure smooth scrolling
       setTimeout(() => {
-        scrollToComment(effectiveScroll)
+        if (version === fetchVersion) scrollToComment(effectiveScroll)
       }, 50)
     }
 
@@ -724,7 +736,7 @@ const performFetchComments = async (isInitialLoad = false, scrollTo?: number) =>
   } catch (error) {
     console.error('Error fetching comments:', error)
   } finally {
-    isLoading.value = false
+    if (version === fetchVersion) isLoading.value = false
   }
 }
 
@@ -776,6 +788,7 @@ const submitComment = async (formData: { subject: string; content: string }) => 
     })
     if (response.status === 200) {
       const newCommentId = response.data.comment_id
+      lastBuildQuery.value = ''
       await performFetchComments(false)
       resetComposerState()
       router.replace({
@@ -858,7 +871,7 @@ const useDefinitionSidebar = computed(() => !props.embedded && showDefinitionPan
 const composerInSidebar = computed(() => useDefinitionSidebar.value && isDesktop.value)
 
 /** Threaded in the body when there is no definition sidebar to host toolbar controls. */
-const showThreadedInBody = computed(() => !useDefinitionSidebar.value)
+const showThreadedInBody = computed(() => !useDefinitionSidebar.value && hasThreadScope(props))
 
 /** Parent/root / Threaded in body when sidebar is not hosting them. */
 const showBodyActionBar = computed(
@@ -930,48 +943,38 @@ const fetchDefinitionsAndDetails = async () => {
   }
 }
 
-function commentRouteNeedsRefresh() {
-  const q = route.query
-  return Boolean(
-    q.valsi_id ||
-    q.natlang_word_id ||
-    q.definition_id ||
-    q.definition_link_id ||
-    q.collection_id ||
-    q.comment_id ||
-    q.thread_id
-  )
-}
-
 onMounted(async () => {
   if (props.initialSubject && !newComment.value.subject) {
     newComment.value.subject = props.initialSubject
   }
   await fetchDefinitionsAndDetails()
-  // Route watcher already loads scoped threads; avoid a second identical request.
-  if (props.embedded || !commentRouteNeedsRefresh()) {
-    await performFetchComments(true)
-  }
+  if (props.embedded) await performFetchComments(true)
 })
 
-// Watch for route changes to refresh comments
-watchEffect(async () => {
-  if (props.embedded) return
-
-  if (commentRouteNeedsRefresh()) {
-    const st = route.query.scroll_to
-    const scrollNum = st !== undefined ? Number(queryStr(st)) || 0 : undefined
-    await performFetchComments(true, scrollNum)
-  } else if (route.query.scroll_to) {
-    // Only scroll if the data hasn't changed
-    setTimeout(() => {
-      scrollToComment(queryStr(route.query.scroll_to))
-    }, 50)
-  }
-})
+// Both standalone URLs use the same validated route props.
+if (!props.embedded) {
+  watch(
+    () => buildQueryString(false),
+    () => {
+      currentPage.value = 1
+      void performFetchComments(true)
+    },
+    { immediate: true }
+  )
+}
 </script>
 
 <style>
+/* Place the notice only once the standalone discussion has its final height. */
+.feed-page__column:has(.comment-list-feed[aria-busy='true']:not(.comment-list-feed--embedded))
+  > .public-domain-notice {
+  display: none;
+}
+
+.comment-list-feed.comment-list-feed--empty {
+  min-height: 10rem;
+}
+
 :root {
   --max-reply-margin: 8rem;
 }

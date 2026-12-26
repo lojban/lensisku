@@ -120,3 +120,8 @@ Check initial HTML for both URL forms in every locale, including the canonical a
 Grading held a connection while waiting for another to schedule the review. A failed
 review could also leave a saved quiz attempt. Pass the original transaction through
 scheduling and test both success and rollback with a one-connection pool.
+
+### Discussion deep links
+
+The thread route dropped the thread ID and empty discussion pages fetched without
+a scope, returning 400. Share the route parser and check both URLs with and without IDs.
