@@ -2,8 +2,8 @@
   <div class="flex flex-col gap-3">
     <!-- Flat mode: the caller's own order/pagination (search, filters…), no headings. -->
     <template v-if="flat">
-      <div v-for="item in items" :key="String(itemKey(item))" class="min-w-0">
-        <slot name="item" :item="item" />
+      <div v-for="(item, index) in items" :key="String(itemKey(item))" class="min-w-0">
+        <slot name="item" :item="item" :eager="index < 5" />
       </div>
     </template>
     <PageSkeleton v-else-if="!levelsReady" :rows="5" />
@@ -62,7 +62,7 @@
           </p>
         </div>
       </div>
-      <template v-for="entry in pageEntries" :key="entry.key">
+      <template v-for="(entry, index) in pageEntries" :key="entry.key">
         <LevelHeading
           v-if="entry.kind === 'heading'"
           :level="entry.level"
@@ -126,7 +126,7 @@
             class="min-w-0 flex-1"
             :class="{ 'course-row--highlight': highlightedRowKey === entry.rowKey }"
           >
-            <slot name="item" :item="entry.item" />
+            <slot name="item" :item="entry.item" :eager="index < 5" />
           </div>
         </div>
       </template>

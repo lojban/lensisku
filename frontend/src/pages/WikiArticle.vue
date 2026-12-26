@@ -133,7 +133,7 @@
           </template>
         </div>
 
-        <WikiContent :content="article.markdown" @rendered="scrollToHash" />
+        <WikiContent eager :content="article.markdown" @rendered="scrollToHash" />
       </div>
     </div>
   </div>
@@ -195,7 +195,7 @@ function scrollToHash() {
 }
 
 const wikiTitle = computed(
-  () => article.value?.title || props.title?.replace(/_/g, ' ') || 'Wiki article'
+  () => article.value?.title || props.title?.replace(/_/g, ' ') || t('seo.publicTitles.WikiArticle')
 )
 const wikiPathWithoutLocale = computed(() => {
   if (article.value?.title) {
@@ -219,7 +219,7 @@ useSeoHead({
       .replace(/[#*_`~]/g, ' ')
       .replace(/\s+/g, ' ')
       .trim()
-    return summary || 'Read a Lojban wiki article about the language and its vocabulary.'
+    return summary || t('seo.publicDescriptions.WikiArticle')
   }),
   pathWithoutLocale: wikiPathWithoutLocale,
   canonical: () => `/${locale.value}${wikiPathWithoutLocale.value}`,
