@@ -59,3 +59,10 @@ timestamps. The client rejects unknown versions. The `excerpt` string is a bound
 preview (up to 2,048 source characters plus an ellipsis). Render it according to the source.
 Mirrored wiki previews use article Markdown with local links. Mail prefers plain text and
 falls back to the HTML body. Sanitize rendered markup before displaying it.
+
+## Dictionary sitemap
+
+The public XML uses the Sitemaps 0.9 namespace. Both `/sitemap.xml` and the existing
+`/api/jbovlaste/sitemap.xml` return a sitemap index. Follow its `loc` elements to the
+`/sitemap-N.xml` URL sets. The old endpoint previously returned a single URL set.
+Consumers should read the index on each crawl because groups can appear or disappear.

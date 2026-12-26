@@ -1814,19 +1814,33 @@ pub async fn upload_definition_image(
         (status = 500, description = "Internal server error")
     ),
     summary = "Get XML sitemap",
-    description = "Generates XML sitemap with all dictionary entries for search engine indexing. Cached for 24 hours and automatically regenerated daily."
+    description = "Returns a sitemap index of localized dictionary entry files cached for up to 24 hours."
 )]
 #[get("/sitemap.xml")]
 pub async fn get_sitemap(
     pool: web::Data<Pool>,
     redis_cache: web::Data<RedisCache>,
 ) -> impl Responder {
-    match service::get_sitemap(&pool, &redis_cache).await {
+    match super::sitemap::index(&pool, &redis_cache).await {
         Ok(xml) => HttpResponse::Ok()
             .content_type(ContentType::xml())
             .body(xml),
-        Err(e) => HttpResponse::InternalServerError()
-            .body(format!("Error generating sitemap: {}", e.detail())),
+        Err(e) => HttpResponse::from_error(e),
+    }
+}
+
+#[get("/sitemap-{part:[0-9]+}.xml")]
+pub async fn get_sitemap_part(
+    pool: web::Data<Pool>,
+    redis_cache: web::Data<RedisCache>,
+    part: web::Path<i32>,
+) -> impl Responder {
+    match super::sitemap::part(&pool, &redis_cache, part.into_inner()).await {
+        Ok(Some(xml)) => HttpResponse::Ok()
+            .content_type(ContentType::xml())
+            .body(xml),
+        Ok(None) => HttpResponse::NotFound().finish(),
+        Err(e) => HttpResponse::from_error(e),
     }
 }
 

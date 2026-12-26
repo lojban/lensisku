@@ -3,7 +3,6 @@ use crate::search_helpers::{self, DictionarySearchPatterns};
 use crate::utils::remove_html_tags;
 use ammonia::Builder as AmmoniaBuilder;
 use camxes_rs::camxes::peg::grammar::Peg;
-use chrono::TimeZone;
 use once_cell::sync::Lazy;
 use serde_json::json;
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -195,7 +194,7 @@ use crate::versions::service::{
 use crate::versions::VersionDiff;
 use base64::engine::general_purpose::STANDARD as BASE64;
 use base64::Engine;
-use chrono::{DateTime, Utc};
+use chrono::Utc;
 
 pub fn sanitize_html(html: &str) -> String {
     remove_html_tags(html)
@@ -6064,65 +6063,6 @@ pub async fn get_bulk_user_votes(
     }
 
     Ok(vote_map)
-}
-
-pub async fn get_sitemap(pool: &Pool, redis_cache: &RedisCache) -> Result<String, AppError> {
-    redis_cache
-        .get_or_set(
-            "sitemap",
-            || async {
-                let words = get_all_valsi_words(pool).await?;
-                let base_url =
-                    env::var("FRONTEND_URL").unwrap_or_else(|_| "https://example.com".to_string());
-
-                let mut xml = String::new();
-                xml.push_str(r#"<?xml version="1.0" encoding="UTF-8"?>"#);
-                xml.push_str(r#"<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">"#);
-
-                for (word, lastmod) in words {
-                    xml.push_str("<url>");
-                    xml.push_str(&format!("<loc>{}/valsi/{}</loc>", base_url, word));
-                    xml.push_str(&format!("<lastmod>{}</lastmod>", lastmod.to_rfc3339()));
-                    xml.push_str("<changefreq>weekly</changefreq>");
-                    xml.push_str("</url>");
-                }
-
-                xml.push_str("</urlset>");
-                Ok(xml)
-            },
-            Some(std::time::Duration::from_secs(3600 * 24)), // Cache for 24 hours
-        )
-        .await
-}
-
-pub async fn get_all_valsi_words(pool: &Pool) -> Result<Vec<(String, DateTime<Utc>)>, AppError> {
-    let client = pool.get().await?;
-    let rows = client
-        .query(
-            "SELECT v.word, v.time as lastmod
-         FROM valsi v
-         WHERE v.typeid <> 16
-         ORDER BY v.time DESC",
-            &[],
-        )
-        .await?;
-
-    let mut words = Vec::new();
-    for row in rows {
-        let word: String = row.get("word");
-        let timestamp: i32 = row.get("lastmod");
-        let dt = match Utc.timestamp_opt(timestamp as i64, 0) {
-            chrono::LocalResult::Single(dt) => dt,
-            // Handle ambiguous times by using earliest possible instance
-            chrono::LocalResult::Ambiguous(earliest, _) => earliest,
-            // Default to UNIX epoch for invalid timestamps
-            chrono::LocalResult::None => Utc.timestamp_opt(0, 0).single().ok_or_else(|| {
-                Box::<dyn std::error::Error>::from("Invalid fallback timestamp 0")
-            })?,
-        };
-        words.push((word, dt));
-    }
-    Ok(words)
 }
 
 pub async fn list_valsi_types(pool: &Pool) -> Result<Vec<ValsiType>, AppError> {

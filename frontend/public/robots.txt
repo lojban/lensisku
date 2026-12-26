@@ -96,4 +96,4 @@ Disallow: /zh/export
 Disallow: /zh/assistant
 Disallow: /zh/tiktoknu
 
-Sitemap: https://lensisku.lojban.org/api/jbovlaste/sitemap.xml
+Sitemap: https://lensisku.lojban.org/sitemap.xml
