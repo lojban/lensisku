@@ -385,6 +385,21 @@ const fetchDefinitions = async (page: number, search = '') => {
   }
 }
 
+/**
+ * Search runs live (debounced while typing), so when results arrive drop focus from the
+ * search box (hiding the mobile keyboard) only if the user has not kept typing: the box
+ * still holds the query these results were fetched for.
+ */
+const blurSearchInputAfterResults = async (resultsQuery: string) => {
+  await nextTick()
+  if (typeof document === 'undefined') return
+  const active = document.activeElement
+  if (!(active instanceof HTMLInputElement) || !active.closest('.search-form')) return
+  const typed = String(normalizeSearchQuery(active.value) ?? '').trim()
+  if (typed !== (resultsQuery || '').trim()) return
+  active.blur()
+}
+
 const fetchData = async () => {
   if (!searchQuery.value.trim() && !hasActiveSearchFilters(filters.value)) {
     collectionMatches.value = []
@@ -516,8 +531,9 @@ onMounted(async () => {
     isInitialLoading.value = false
 
     if (
-      route.name === 'FastSearch' ||
-      (typeof route.name === 'string' && route.name.startsWith('FastSearch-'))
+      (route.name === 'FastSearch' ||
+        (typeof route.name === 'string' && route.name.startsWith('FastSearch-'))) &&
+      !(searchQuery.value.trim() || hasActiveSearchFilters(filters.value))
     ) {
       await nextTick()
       if (searchFormRef.value && !isInitialLoading.value) {
@@ -564,14 +580,15 @@ watch(
       syncFromRoute()
       await fetchData()
 
+      // Once search results are displayed, release the search box focus (see helper).
       if (
         (route.name === 'FastSearch' ||
           (typeof route.name === 'string' && route.name.startsWith('FastSearch-'))) &&
         searchFormRef.value &&
-        !isInitialLoading.value
+        !isInitialLoading.value &&
+        (searchQuery.value.trim() || hasActiveSearchFilters(filters.value))
       ) {
-        await nextTick()
-        searchFormRef.value.focusInput()
+        await blurSearchInputAfterResults(searchQuery.value)
       }
     }
   },

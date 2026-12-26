@@ -26,8 +26,25 @@
           <div class="w-full flex flex-col gap-2">
             <!-- Main Content: title + primary actions -->
             <div class="flex flex-wrap items-center justify-between gap-2">
+              <!-- Search-result collection item: the title opens the collection itself (no ?item= scroll).
+                   When the title is cut off with an ellipsis, the click shows the full text in a modal instead. -->
               <div
-                v-if="definition.definitionid"
+                v-if="isSearchCollectionItem && collectionItemTitle"
+                class="w-auto min-w-0 max-w-[14rem] sm:max-w-[18rem] md:max-w-[22rem]"
+              >
+                <h2 ref="collectionItemTitleRef" class="link-heading-primary">
+                  <RouterLink
+                    v-if="collectionItemTitleLink"
+                    :to="collectionItemTitleLink"
+                    @click="onCollectionItemTitleClick"
+                  >
+                    {{ collectionItemTitle }}
+                  </RouterLink>
+                  <span v-else>{{ collectionItemTitle }}</span>
+                </h2>
+              </div>
+              <div
+                v-else-if="definition.definitionid"
                 class="w-auto min-w-0 max-w-[14rem] sm:max-w-[18rem] md:max-w-[22rem]"
               >
                 <h2 class="link-heading-primary">
@@ -616,6 +633,21 @@
     </RouterLink>
   </ModalComponent>
   <ModalComponent
+    :show="showCollectionItemTitleModal"
+    :title="t('components.definitionCard.fullWordModalTitle')"
+    @close="showCollectionItemTitleModal = false"
+  >
+    <p class="mb-3 break-words font-medium text-gray-800">{{ collectionItemTitle }}</p>
+    <RouterLink
+      v-if="collectionItemTitleLink"
+      :to="collectionItemTitleLink"
+      class="text-blue-700 hover:text-blue-800 hover:underline"
+      @click="showCollectionItemTitleModal = false"
+    >
+      {{ t('components.definitionCard.viewCollection') }}
+    </RouterLink>
+  </ModalComponent>
+  <ModalComponent
     :show="showCanonicalModal"
     :title="t('components.definitionCard.fullWordModalTitle')"
     @close="showCanonicalModal = false"
@@ -973,6 +1005,7 @@ const collections = ref<CachedCollection[]>(props.collections)
 const showDeleteConfirm = ref(false)
 const showValsiModal = ref(false)
 const showCanonicalModal = ref(false)
+const showCollectionItemTitleModal = ref(false)
 const isDeleting = ref(false)
 
 const showSimilarityBadge = computed(() => {
@@ -1010,6 +1043,39 @@ const isCollectionItemCard = computed(
     collectionItemId.value != null &&
     (props.definition.collection_id != null || props.collectionId != null)
 )
+/**
+ * Collection-item cards in dictionary search results carry the collection name
+ * (see mapCollectionItemToDefinition); cards inside a collection page do not.
+ */
+const isSearchCollectionItem = computed(
+  () => isCollectionItemCard.value && !!props.definition.collection_name
+)
+const collectionItemTitle = computed(() =>
+  (
+    props.definition.valsiword ||
+    props.definition.word ||
+    props.definition.free_content_front ||
+    ''
+  ).trim()
+)
+/** Link to the collection page only, without item scroll. */
+const collectionItemTitleLink = computed(() => {
+  const id = props.definition.collection_id ?? props.collectionId
+  return id ? '/collections/' + id : null
+})
+const collectionItemTitleRef = ref<HTMLElement | null>(null)
+const onCollectionItemTitleClick = (event: MouseEvent) => {
+  // Let modified clicks (new tab/window) behave like a normal link.
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
+  const heading = collectionItemTitleRef.value
+  const link = event.currentTarget as HTMLElement | null
+  const overflows = (el: HTMLElement | null) =>
+    !!el && (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1)
+  if (overflows(heading) || overflows(link)) {
+    event.preventDefault()
+    showCollectionItemTitleModal.value = true
+  }
+}
 const collectionDefinitionText = computed(
   () => props.definition.definition || props.definition.free_content_back || ''
 )

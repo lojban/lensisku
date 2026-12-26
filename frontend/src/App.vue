@@ -70,9 +70,7 @@
                 ></div>
                 <!-- eslint-enable vue/no-v-html -->
               </div>
-              <span class="hidden min-[440px]:inline select-none font-medium italic leading-none">{{
-                $t('logoText')
-              }}</span>
+              <span class="select-none font-medium italic leading-none">{{ $t('logoText') }}</span>
               <kbd
                 v-if="searchHint"
                 class="hidden rounded border bg-white px-1 text-xs text-slate-600 xl:inline"

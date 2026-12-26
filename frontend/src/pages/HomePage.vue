@@ -1243,6 +1243,21 @@ const fetchWaves = async (page, search = '') => {
     }
   }
 }
+/**
+ * Search runs live (debounced while typing), so when results arrive drop focus from the
+ * search box (hiding the mobile keyboard) only if the user has not kept typing: the box
+ * still holds the query these results were fetched for.
+ */
+const blurSearchInputAfterResults = async (resultsQuery: string) => {
+  await nextTick()
+  if (typeof document === 'undefined') return
+  const active = document.activeElement
+  if (!(active instanceof HTMLInputElement) || !active.closest('.search-form')) return
+  const typed = String(normalizeSearchQuery(active.value) ?? '').trim()
+  if (typed !== (resultsQuery || '').trim()) return
+  active.blur()
+}
+
 const fetchData = async () => {
   if (searchMode.value === 'comments') {
     await fetchWaves(currentPage.value, searchQuery.value)
@@ -1574,10 +1589,11 @@ onMounted(async () => {
     await nextTick()
     isHydratingHomeFilters.value = false
 
-    // Focus search input if on home page
+    // Focus search input if on home page, unless search results are already displayed.
     if (
-      route.name === 'Home' ||
-      (typeof route.name === 'string' && route.name.startsWith('Home-'))
+      (route.name === 'Home' ||
+        (typeof route.name === 'string' && route.name.startsWith('Home-'))) &&
+      showTrendingHome.value
     ) {
       await nextTick()
       if (searchFormRef.value && !isInitialLoading.value) {
@@ -1669,14 +1685,14 @@ watch(
         else searchResultsRef.value?.scrollIntoView({ block: 'start', behavior: 'instant' })
       }
 
-      // Attempt to focus after data fetch if it's the home route and not initial load
+      // Once search results are displayed, release the search box focus (see helper).
       if (
         (route.name === 'Home' || route.name === 'Home-lang') &&
         searchFormRef.value &&
-        !isInitialLoading.value
+        !isInitialLoading.value &&
+        !showTrendingHome.value
       ) {
-        await nextTick()
-        searchFormRef.value.focusInput()
+        await blurSearchInputAfterResults(searchQuery.value)
       }
     }
   },
