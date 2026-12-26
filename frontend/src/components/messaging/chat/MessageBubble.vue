@@ -1,21 +1,20 @@
 <template>
   <div
-    class="message-bubble cursor-pointer transition-colors duration-200"
+    class="message-bubble min-w-0 max-w-[90%] [overflow-wrap:anywhere]"
     :class="{ 'ml-auto': isFromSender, 'mr-auto': !isFromSender }"
-    @click="$emit('click', message)"
   >
-    <div class="relative rounded-lg shadow-sm" :class="bubbleClasses">
+    <div class="relative rounded-lg shadow-sm !max-w-full" :class="bubbleClasses">
       <!-- Reply indicator -->
       <div
         v-if="message.reply_to_message_id"
         class="flex items-center gap-2 mb-1 text-xs opacity-70"
       >
         <Reply class="h-3 w-3" />
-        <span>Replying to a message</span>
+        <span>{{ t('messaging.reply') }}</span>
       </div>
 
       <!-- Message content -->
-      <div class="whitespace-pre-wrap break-words">
+      <div class="whitespace-pre-wrap [overflow-wrap:anywhere]">
         <span>{{ getMessagePreview() }}</span>
       </div>
 
@@ -24,7 +23,7 @@
         <span>{{ formatTime(message.created_at) }}</span>
         <div class="flex items-center gap-1">
           <!-- Edit indicator -->
-          <span v-if="message.edit_count > 0" class="italic">(edited)</span>
+          <span v-if="message.edit_count > 0" class="italic">{{ t('messaging.edited') }}</span>
 
           <!-- Delivery status for sent messages -->
           <div v-if="isFromSender" class="flex items-center gap-1">
@@ -52,6 +51,8 @@
 </template>
 
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
+const { t, locale } = useI18n()
 import { computed } from 'vue'
 import { Reply, Check, CheckCheck, Clock } from '@lucide/vue'
 import { base64ToUtf8 } from '@/utils/crypto'
@@ -64,22 +65,14 @@ interface Props {
 
 const props = defineProps<Props>()
 
-defineEmits<{
-  click: [message: Message]
-}>()
-
 // Computed properties
 const bubbleClasses = computed(() =>
-  props.message.is_from_sender ? 'assistant-bubble-user' : 'assistant-bubble-assistant'
+  props.isFromSender ? 'assistant-bubble-user' : 'assistant-bubble-assistant'
 )
 
-const metadataClasses = computed(() =>
-  props.message.is_from_sender ? 'text-white/70' : 'text-gray-500'
-)
+const metadataClasses = computed(() => (props.isFromSender ? 'text-white/70' : 'text-gray-500'))
 
-const statusIconClasses = computed(() =>
-  props.message.is_from_sender ? 'text-white/80' : 'text-gray-400'
-)
+const statusIconClasses = computed(() => (props.isFromSender ? 'text-white/80' : 'text-gray-400'))
 
 // Methods
 const getMessagePreview = (): string => {
@@ -87,53 +80,19 @@ const getMessagePreview = (): string => {
     try {
       return base64ToUtf8(props.message.encrypted_content)
     } catch {
-      return '🔒 Encrypted message'
+      return t('messaging.unavailable')
     }
   } else if (props.message.message_type === 'image') {
-    return '🖼️ Image'
+    return t('messaging.image')
   } else if (props.message.message_type === 'file') {
-    return '📎 File'
+    return t('messaging.file')
   } else {
-    return '🔒 Encrypted content'
+    return t('messaging.unavailable')
   }
 }
 
 const formatTime = (timestamp: string): string => {
   const date = new Date(timestamp)
-  const now = new Date()
-  const diffMs = now.getTime() - date.getTime()
-  const diffMins = Math.floor(diffMs / 60000)
-
-  if (diffMins < 1) {
-    return 'now'
-  } else if (diffMins < 60) {
-    return `${diffMins}m`
-  } else if (diffMins < 1440) {
-    const diffHours = Math.floor(diffMins / 60)
-    return `${diffHours}h`
-  } else {
-    return date.toLocaleTimeString('en-US', {
-      hour: 'numeric',
-      minute: '2-digit',
-      hour12: true,
-    })
-  }
+  return date.toLocaleTimeString(locale.value, { hour: '2-digit', minute: '2-digit' })
 }
 </script>
-
-<style scoped>
-.message-bubble {
-  cursor: pointer;
-  transition: transform 0.2s ease-in-out;
-}
-
-.message-bubble:hover {
-  transform: scale(1.01);
-}
-
-.message-bubble:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 2px #3b82f6;
-  outline-offset: 2px;
-}
-</style>

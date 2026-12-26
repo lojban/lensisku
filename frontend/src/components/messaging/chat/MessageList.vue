@@ -13,19 +13,17 @@
         v-for="message in group"
         :key="message.message_id"
         class="flex"
-        :class="{ 'justify-end': message.is_from_sender }"
+        :class="{ 'justify-end': message.sender_id === currentUserId }"
       >
-        <MessageBubble
-          :message="message"
-          :is-from-sender="message.is_from_sender"
-          @click="$emit('message-click', message)"
-        />
+        <MessageBubble :message="message" :is-from-sender="message.sender_id === currentUserId" />
       </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
+const { locale } = useI18n()
 import { computed } from 'vue'
 import MessageBubble from './MessageBubble.vue'
 import type { Message } from '@/types/messaging'
@@ -36,10 +34,6 @@ interface Props {
 }
 
 const props = defineProps<Props>()
-
-defineEmits<{
-  'message-click': [message: Message]
-}>()
 
 // Group messages by date
 const groupedMessages = computed(() => {
@@ -63,11 +57,11 @@ const formatDate = (dateString: string): string => {
   yesterday.setDate(yesterday.getDate() - 1)
 
   if (date.toDateString() === today.toDateString()) {
-    return 'Today'
+    return new Intl.RelativeTimeFormat(locale.value, { numeric: 'auto' }).format(0, 'day')
   } else if (date.toDateString() === yesterday.toDateString()) {
-    return 'Yesterday'
+    return new Intl.RelativeTimeFormat(locale.value, { numeric: 'auto' }).format(-1, 'day')
   } else {
-    return date.toLocaleDateString('en-US', {
+    return date.toLocaleDateString(locale.value, {
       month: 'short',
       day: 'numeric',
       year: date.getFullYear() !== today.getFullYear() ? 'numeric' : undefined,

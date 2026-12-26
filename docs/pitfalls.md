@@ -137,3 +137,10 @@ payload without building a preview.
 Approval alone was shown as a completed payment. Editing the amount mounted extra
 buttons and the shared input emitted decimal strings. Parse exact cents, keep one
 button instance and wait for server confirmation before showing success.
+
+## Messaging
+
+- The shared input fired its native event before updating the model. Watch the model
+  and invalidate both the timer and late search results when the value changes.
+- A long message extended off the left edge without widening the document. Check the
+  bubble’s bounding rectangle as well as document width at phone sizes.

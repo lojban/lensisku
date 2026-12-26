@@ -98,6 +98,11 @@ These are the rules the lensisku backend follows, why, and where they are (or ar
 
 ### Applied
 
+- Chat merges history, send responses and live events by message ID within the active
+  thread. Only the current load may display history or acknowledge it. A send response
+  can clear only the draft revision submitted with that request. Inactive call links
+  never request devices or initiate signaling.
+
 - Home Discussions pages public thread keys from all sources together in PostgreSQL.
   Count and page share one snapshot. Load previews only for the selected keys.
   Recent changes and News assign mirrored Wiki articles and native edits separate cursor

@@ -1,20 +1,17 @@
 <template>
-  <div class="message-input surface-comment-form !m-0 rounded-xl p-2 shadow-sm">
+  <div class="message-input relative surface-comment-form !m-0 rounded-xl p-2 shadow-sm">
     <form class="flex items-end gap-2" @submit.prevent="handleSubmit">
-      <!-- Attachment button -->
-      <IconButtonGhost title="Attach file" @click="handleAttachment">
-        <Paperclip class="h-5 w-5" />
-      </IconButtonGhost>
-
       <!-- Message input -->
-      <div class="flex-1 relative">
+      <div class="min-w-0 flex-1 relative">
         <Textarea
           ref="textareaRef"
           v-model="messageText"
-          :placeholder="placeholder"
+          :placeholder="placeholder || t('messaging.write')"
+          :aria-label="t('messaging.write')"
           :disabled="disabled"
-          rows="3"
-          class="textarea-field resize-none pr-12"
+          rows="1"
+          :maxlength="2000"
+          class="textarea-field !min-h-11 resize-none block !pr-3"
           @input="handleInput"
           @keydown="handleKeydown"
           @focus="handleFocus"
@@ -22,10 +19,7 @@
         />
 
         <!-- Character count for long messages -->
-        <div
-          v-if="messageText.length > 100"
-          class="absolute bottom-1 right-1 text-xs text-gray-400"
-        >
+        <div v-if="messageText.length > 100" class="text-right text-xs text-gray-400">
           {{ messageText.length }}/2000
         </div>
       </div>
@@ -35,7 +29,9 @@
         variant="primary"
         type="submit"
         :disabled="!canSend || isSending"
-        title="Send message"
+        :title="t('messaging.send')"
+        :aria-label="t('messaging.send')"
+        class="!min-w-11 !px-3 !h-11"
       >
         <span
           v-if="isSending"
@@ -46,21 +42,31 @@
       </Button>
     </form>
 
-    <!-- File input (hidden) -->
-    <FileInput
-      ref="fileInputRef"
-      type="file"
-      class="hidden"
-      accept="image/*,application/pdf,.doc,.docx,.txt"
-      @change="handleFileSelect"
-    />
+    <p
+      v-if="failed"
+      role="alert"
+      class="absolute inset-x-0 bottom-full mb-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800 shadow-sm"
+    >
+      {{ t('messaging.failed') }}
+    </p>
   </div>
 </template>
 
 <script setup lang="ts">
-import { Button, FileInput, IconButtonGhost, Textarea } from '@packages/ui'
-import { ref, computed, nextTick, onMounted, onUnmounted, type ComponentPublicInstance } from 'vue'
-import { Paperclip, Send } from '@lucide/vue'
+import { useI18n } from 'vue-i18n'
+const { t } = useI18n()
+import { Button, Textarea } from '@packages/ui'
+import { submitsMessage } from '@/utils/chat'
+import {
+  watch,
+  ref,
+  computed,
+  nextTick,
+  onMounted,
+  onUnmounted,
+  type ComponentPublicInstance,
+} from 'vue'
+import { Send } from '@lucide/vue'
 import { sendMessage } from '@/services/messaging/messagingApi'
 import { utf8ToBase64, generateNonce } from '@/utils/crypto'
 import type { Message, SendMessageRequest } from '@/types/messaging'
@@ -73,7 +79,7 @@ interface Props {
 
 const props = withDefaults(defineProps<Props>(), {
   disabled: false,
-  placeholder: 'Type a message...',
+  placeholder: '',
 })
 
 const emit = defineEmits<{
@@ -88,7 +94,15 @@ type TextareaInstance = ComponentPublicInstance & { focus: () => void; blur: () 
 const messageText = ref('')
 const isSending = ref(false)
 const textareaRef = ref<TextareaInstance | null>(null)
-const fileInputRef = ref<HTMLInputElement>()
+const failed = ref(false)
+let revision = 0
+watch(
+  messageText,
+  () => {
+    revision++
+  },
+  { flush: 'sync' }
+)
 const typingTimeout = ref<number>()
 
 // Computed properties
@@ -103,6 +117,8 @@ const handleSubmit = async () => {
   const content = messageText.value.trim()
   if (!content) return
 
+  failed.value = false
+  const submitted = revision
   isSending.value = true
 
   try {
@@ -115,15 +131,15 @@ const handleSubmit = async () => {
 
     const response = await sendMessage(request)
 
-    // Clear input
-    messageText.value = ''
-    resizeTextarea()
-
+    if (submitted === revision) {
+      messageText.value = ''
+      await nextTick()
+      resizeTextarea()
+    }
     // Emit the sent message
     emit('message-sent', response)
-  } catch (error) {
-    console.error('Failed to send message:', error)
-    // Show error to user (could add toast notification)
+  } catch {
+    failed.value = true
   } finally {
     isSending.value = false
   }
@@ -147,7 +163,7 @@ const handleInput = () => {
 }
 
 const handleKeydown = (event: KeyboardEvent) => {
-  if (event.key === 'Enter' && !event.shiftKey) {
+  if (submitsMessage(event)) {
     event.preventDefault()
     handleSubmit()
   }
@@ -159,19 +175,6 @@ const handleFocus = () => {
 
 const handleBlur = () => {
   emit('typing-stop')
-}
-
-const handleAttachment = () => {
-  fileInputRef.value?.click()
-}
-
-const handleFileSelect = (event: Event) => {
-  const file = (event.target as HTMLInputElement).files?.[0]
-  if (file) {
-    // Handle file attachment
-    console.log('File selected:', file)
-    // In real implementation, you would upload the file and send as message
-  }
 }
 
 const resizeTextarea = () => {

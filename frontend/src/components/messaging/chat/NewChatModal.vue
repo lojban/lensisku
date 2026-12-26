@@ -1,17 +1,113 @@
 <template>
-  <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
-    <!-- Background overlay -->
-    <div class="absolute inset-0 bg-black/50" @click="$emit('close')"></div>
-
-    <!-- Modal panel -->
+  <div
+    :class="
+      isFullPage
+        ? 'h-full'
+        : 'fixed inset-0 z-[100] flex items-start justify-center p-2 pt-[8dvh] bg-black/50'
+    "
+    :role="isFullPage ? undefined : 'dialog'"
+    :aria-modal="isFullPage ? undefined : true"
+    :aria-label="t('messaging.new')"
+    @click.self="!isFullPage && $emit('close')"
+    @keydown.esc="$emit('close')"
+  >
     <div
-      class="card-base card-elevated relative w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden"
+      class="mx-auto w-full max-w-lg flex flex-col overflow-hidden bg-white"
+      :class="isFullPage ? 'h-full' : 'rounded-xl shadow-xl max-h-full'"
     >
-      <div class="px-5 pt-5 pb-2 shrink-0">
-        <h3 class="text-lg font-semibold text-gray-900">Start New Conversation</h3>
-      </div>
+      <h2 v-if="!isFullPage" class="px-4 pt-4 text-lg font-semibold">{{ t('messaging.new') }}</h2>
+      <div class="min-h-0 overflow-y-auto p-4" :class="{ 'flex-1': isFullPage }">
+        <!-- Chat Type Selection -->
+        <div class="mb-4">
+          <div class="flex gap-3">
+            <label class="flex min-h-11 items-center gap-2">
+              <Radio v-model="chatType" type="radio" value="direct" class="checkbox-toggle" />
+              <span class="text-sm text-gray-700">{{ t('messaging.direct') }}</span>
+            </label>
+            <label class="flex min-h-11 items-center gap-2">
+              <Radio v-model="chatType" type="radio" value="group" class="checkbox-toggle" />
+              <span class="text-sm text-gray-700">{{ t('messaging.group') }}</span>
+            </label>
+          </div>
+        </div>
 
-      <div class="modal-scroll-body px-4 pt-2 pb-6">
+        <!-- Thread Name (for group chats) -->
+        <div v-if="chatType === 'group'" class="mb-4">
+          <label for="thread-name" class="filters-field-label">{{ t('messaging.name') }}</label>
+          <Input
+            id="thread-name"
+            v-model="threadName"
+            type="text"
+            :placeholder="t('messaging.name')"
+            class="input-field w-full"
+          />
+        </div>
+
+        <!-- Participants Search -->
+        <div class="mb-4">
+          <label for="participants" class="filters-field-label">{{ t('messaging.people') }}</label>
+          <Input
+            id="participants"
+            v-model="searchQuery"
+            type="text"
+            search-icon
+            :placeholder="t('messaging.find')"
+            class="input-field w-full"
+          />
+        </div>
+
+        <!-- Selected Participants -->
+        <div v-if="selectedParticipants.length > 0" class="mb-4 flex flex-wrap gap-2">
+          <div
+            v-for="participant in selectedParticipants"
+            :key="participant.user_id"
+            class="badge max-w-full bg-blue-100 text-blue-800 inline-flex items-center gap-1"
+          >
+            <span class="truncate">{{ participant.username }}</span>
+            <IconButtonGhost
+              class="--compact"
+              :aria-label="t('messaging.remove')"
+              @click="removeParticipant(participant.user_id)"
+            >
+              <X class="h-3 w-3" />
+            </IconButtonGhost>
+          </div>
+        </div>
+
+        <!-- User Search Results -->
+        <div v-if="searchResults.length > 0" class="mb-4">
+          <div class="max-h-48 overflow-y-auto rounded-lg border border-gray-200 p-2 space-y-1">
+            <button
+              v-for="user in searchResults"
+              :key="user.user_id"
+              type="button"
+              :disabled="isCreating"
+              class="flex w-full min-h-11 items-center gap-3 rounded-lg px-2 hover:bg-blue-50"
+              :class="isParticipantSelected(user.user_id) ? 'bg-blue-100' : 'bg-white'"
+              :aria-pressed="chatType === 'group' ? isParticipantSelected(user.user_id) : undefined"
+              :aria-label="user.username"
+              @click="handleUserClick(user)"
+            >
+              <Check
+                v-if="chatType === 'group' && isParticipantSelected(user.user_id)"
+                class="w-4 shrink-0"
+                aria-hidden="true"
+              />
+              <span class="avatar-placeholder-sm !h-8 !w-8 shrink-0 text-xs">
+                {{ user.username[0]?.toUpperCase() }}
+              </span>
+              <span class="min-w-0 flex-1 text-left">
+                <span class="block truncate text-sm font-medium text-gray-900">{{
+                  user.username
+                }}</span>
+                <span v-if="user.realname" class="block truncate text-xs text-gray-500">
+                  {{ user.realname }}
+                </span>
+              </span>
+            </button>
+          </div>
+        </div>
+
         <!-- Error Message -->
         <div
           v-if="errorMessage"
@@ -21,119 +117,24 @@
           {{ errorMessage }}
         </div>
 
-        <!-- Chat Type Selection -->
-        <div class="mb-4">
-          <label class="filters-field-label">Chat Type</label>
-          <div class="flex gap-4">
-            <label class="flex items-center gap-2">
-              <Radio v-model="chatType" type="radio" value="direct" class="checkbox-toggle" />
-              <span class="text-sm text-gray-700">Direct Message</span>
-            </label>
-            <label class="flex items-center gap-2">
-              <Radio v-model="chatType" type="radio" value="group" class="checkbox-toggle" />
-              <span class="text-sm text-gray-700">Group Chat</span>
-            </label>
-          </div>
-        </div>
-
-        <!-- Thread Name (for group chats) -->
-        <div v-if="chatType === 'group'" class="mb-4">
-          <label for="thread-name" class="filters-field-label">Group Name</label>
-          <Input
-            id="thread-name"
-            v-model="threadName"
-            type="text"
-            placeholder="Enter group name"
-            class="input-field w-full"
-          />
-        </div>
-
-        <!-- Participants Search -->
-        <div class="mb-4">
-          <label for="participants" class="filters-field-label">Participants</label>
-          <Input
-            id="participants"
-            v-model="searchQuery"
-            type="text"
-            search-icon
-            placeholder="Search users..."
-            class="input-field w-full"
-            @input="handleSearch"
-          />
-        </div>
-
-        <!-- Selected Participants -->
-        <div v-if="selectedParticipants.length > 0" class="mb-4 flex flex-wrap gap-2">
-          <div
-            v-for="participant in selectedParticipants"
-            :key="participant.user_id"
-            class="badge bg-blue-100 text-blue-800 inline-flex items-center gap-1"
-          >
-            {{ participant.username }}
-            <IconButtonGhost class="--compact" @click="removeParticipant(participant.user_id)">
-              <X class="h-3 w-3" />
-            </IconButtonGhost>
-          </div>
-        </div>
-
-        <!-- User Search Results -->
-        <div v-if="searchResults.length > 0" class="mb-4">
-          <div
-            role="list"
-            class="max-h-48 overflow-y-auto rounded-lg border border-gray-200 p-2 space-y-1"
-          >
-            <Button
-              v-for="user in searchResults"
-              :key="user.user_id"
-              variant="neutral"
-              type="button"
-              role="listitem"
-              class="group assistant-session-row flex w-full items-center gap-3"
-              :class="
-                isParticipantSelected(user.user_id)
-                  ? 'assistant-session-row--active'
-                  : 'assistant-session-row--idle'
-              "
-              :aria-pressed="
-                chatType === 'direct' ? isParticipantSelected(user.user_id) : undefined
-              "
-              :aria-label="user.username"
-              @click="handleUserClick(user)"
-            >
-              <Checkbox
-                v-if="chatType === 'group'"
-                :checked="isParticipantSelected(user.user_id)"
-                class="checkbox-toggle shrink-0"
-                @click.stop
-                @change="toggleParticipant(user)"
-              />
-              <div class="avatar-placeholder-sm !h-8 !w-8 shrink-0 text-xs">
-                {{ user.username[0]?.toUpperCase() }}
-              </div>
-              <div class="min-w-0 flex-1 text-left">
-                <p class="truncate text-sm font-medium text-gray-900">{{ user.username }}</p>
-                <p v-if="user.realname" class="truncate text-xs text-gray-500">
-                  {{ user.realname }}
-                </p>
-              </div>
-            </Button>
-          </div>
-        </div>
-
         <!-- No Results -->
         <div
-          v-if="searchQuery && searchResults.length === 0 && !isSearching"
+          v-if="!errorMessage && searchQuery.trim() && searchResults.length === 0 && !isSearching"
           class="text-center py-4 text-gray-500"
         >
-          No users found
+          {{ t('messaging.none') }}
         </div>
       </div>
 
       <!-- Modal Actions -->
-      <div class="px-5 pb-5 pt-3 border-t border-gray-100 flex justify-end gap-3 shrink-0">
-        <Button variant="cancel" type="button" @click="$emit('close')">Cancel</Button>
+      <div class="p-3 border-t border-gray-100 flex justify-end gap-3 shrink-0">
+        <Button variant="cancel" class="!min-h-11" type="button" @click="$emit('close')">{{
+          t('messaging.cancel')
+        }}</Button>
         <Button
+          v-if="chatType === 'group'"
           variant="create"
+          class="!min-h-11"
           type="button"
           :disabled="!canCreate || isCreating"
           @click="createThread"
@@ -143,7 +144,7 @@
             class="inline-block h-4 w-4 animate-spin rounded-full border-b-2 border-current"
             aria-hidden="true"
           />
-          {{ isCreating ? 'Creating...' : 'Create Chat' }}
+          {{ t('messaging.create') }}
         </Button>
       </div>
     </div>
@@ -151,9 +152,11 @@
 </template>
 
 <script setup lang="ts">
-import { Button, Checkbox, IconButtonGhost, Input, Radio } from '@packages/ui'
+import { useI18n } from 'vue-i18n'
+const { t } = useI18n()
+import { Button, IconButtonGhost, Input, Radio } from '@packages/ui'
 import { ref, computed, watch } from 'vue'
-import { X } from '@lucide/vue'
+import { Check, X } from '@lucide/vue'
 import { useAuth } from '@/composables/useAuth'
 import { createThread as createThreadApi } from '@/services/messaging/messagingApi'
 import { listUsers } from '@/api'
@@ -194,8 +197,6 @@ const isSearching = ref(false)
 const isCreating = ref(false)
 const errorMessage = ref('')
 
-let searchTimeout: ReturnType<typeof setTimeout> | null = null
-
 // Computed properties
 const canCreate = computed(() => {
   if (chatType.value === 'direct') {
@@ -206,36 +207,31 @@ const canCreate = computed(() => {
 })
 
 // Methods
-const handleSearch = async () => {
-  const query = searchQuery.value.trim()
-  if (!query) {
-    searchResults.value = []
-    isSearching.value = false
-    return
-  }
-
-  if (searchTimeout) {
-    clearTimeout(searchTimeout)
-  }
-
-  isSearching.value = true
-  errorMessage.value = ''
+watch(searchQuery, (value, _, onCleanup) => {
+  const query = value.trim()
   searchResults.value = []
-  searchTimeout = setTimeout(async () => {
+  errorMessage.value = ''
+  isSearching.value = !!query
+  if (!query) return
+  let active = true
+  const timer = setTimeout(async () => {
     try {
       const response = await listUsers({ search: query, per_page: 20 })
-      const users = (response.data.users ?? []) as UserSearchResult[]
-      searchResults.value = users.filter((user) => user.user_id !== auth.state.userId)
-    } catch (error) {
-      errorMessage.value = 'Failed to search users. Please try again.'
-      console.error('Failed to search users:', error)
-      searchResults.value = []
+      if (active)
+        searchResults.value = (response.data.users ?? []).filter(
+          (user: UserSearchResult) => user.user_id !== auth.state.userId
+        )
+    } catch {
+      if (active) errorMessage.value = t('messaging.error')
     } finally {
-      isSearching.value = false
+      if (active) isSearching.value = false
     }
   }, 300)
-}
-
+  onCleanup(() => {
+    active = false
+    clearTimeout(timer)
+  })
+})
 const handleUserClick = (user: UserSearchResult) => {
   errorMessage.value = ''
   if (chatType.value === 'direct') {
@@ -289,9 +285,8 @@ const createThread = async () => {
 
     const response = await createThreadApi(request)
     emit('thread-created', response)
-  } catch (error) {
-    errorMessage.value = 'Failed to create chat. Please try again.'
-    console.error('Failed to create thread:', error)
+  } catch {
+    errorMessage.value = t('messaging.error')
   } finally {
     isCreating.value = false
   }
