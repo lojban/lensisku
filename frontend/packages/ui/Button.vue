@@ -3,10 +3,9 @@
     :is="tagComputed"
     :type="isNativeButton ? type || 'button' : undefined"
     :to="isRouterLink ? to : undefined"
-    :href="isAnchor ? href : undefined"
+    v-bind="isAnchor ? { href } : {}"
     :disabled="disabled || loading"
     :class="buttonClasses"
-    v-bind="$attrs"
     @click="handleClick"
     ><template v-if="isTopbar"
       ><slot v-if="!loading" name="icon" /><span
