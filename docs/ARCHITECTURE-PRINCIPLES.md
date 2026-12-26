@@ -176,6 +176,9 @@ These are the rules the lensisku backend follows, why, and where they are (or ar
   unsanitized, and a warning printed `Some("…")`.
 - `merge_anonymous_progress` keeps a level completed once it was, and completes it when the merged
   counts reach the thresholds.
+- Payment diagnostics use fixed messages. Provider responses are bounded to 1 MiB and
+  mapped to typed errors before reaching controllers. Keep payment headers, identifiers,
+  webhook content, cancellation reasons and upstream error bodies out of logs and errors.
 - Both discussion URLs read the same validated identifiers. A scroll target alone
   cannot select a thread. Empty views skip the thread request, and only the latest
   response may populate the discussion after navigation.

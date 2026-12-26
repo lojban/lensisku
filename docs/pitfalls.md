@@ -125,3 +125,9 @@ scheduling and test both success and rollback with a one-connection pool.
 
 The thread route dropped the thread ID and empty discussion pages fetched without
 a scope, returning 400. Share the route parser and check both URLs with and without IDs.
+
+### Payment diagnostics
+
+Debug logs included payment credentials and upstream responses. A webhook preview
+also sliced UTF-8 at a byte offset. Use fixed diagnostics and process the complete
+payload without building a preview.

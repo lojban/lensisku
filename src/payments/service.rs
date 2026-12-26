@@ -12,7 +12,6 @@ use super::{
     paypal::PayPalOrder,
 };
 use chrono::{DateTime, Utc}; // For parsing timestamps
-use log::{debug, error, info, warn}; // For logging
 
 #[derive(Debug)]
 pub enum PaymentProvider {
@@ -425,10 +424,7 @@ fn map_paypal_status_to_user_status(paypal_status: &str) -> &'static str {
         "CANCELLED" => "cancelled",
         "EXPIRED" => "inactive",
         _ => {
-            warn!(
-                "Unknown PayPal subscription status received: {}",
-                paypal_status
-            );
+            log::warn!("Unknown PayPal subscription status");
             "inactive" // Default to inactive for unknown statuses
         }
     }
@@ -452,7 +448,7 @@ fn map_webhook_event_to_user_status(event_type: &str, current_paypal_status: &st
             }
         }
         _ => {
-            warn!("Unhandled webhook event type for status mapping: {}. Falling back to PayPal status.", event_type);
+            log::warn!("Unhandled webhook event type for status mapping");
             map_paypal_status_to_user_status(current_paypal_status)
         }
     }
@@ -465,10 +461,6 @@ pub async fn create_subscription_record(
     user_id: i32,
     paypal_sub_details: &dto::PayPalSubscriptionDto,
 ) -> Result<(), PaymentError> {
-    info!(
-        "Creating subscription record for user_id: {}, paypal_subscription_id: {}",
-        user_id, paypal_sub_details.id
-    );
     let mut client = pool
         .get()
         .await
@@ -529,7 +521,7 @@ pub async fn create_subscription_record(
             updated_at = NOW()
         RETURNING id";
 
-    let sub_record = transaction
+    transaction
         .query_one(
             insert_query,
             &[
@@ -552,11 +544,6 @@ pub async fn create_subscription_record(
             ))
         })?;
 
-    debug!(
-        "Inserted/Updated paypal_subscription record with id: {}",
-        sub_record.get::<_, i32>("id")
-    );
-
     // Update users table
     let user_status = map_paypal_status_to_user_status(&paypal_sub_details.status);
     let paypal_customer_id = paypal_sub_details
@@ -572,10 +559,7 @@ pub async fn create_subscription_record(
     transaction.commit().await.map_err(|e| {
         PaymentError::Transaction(format!("Failed to commit subscription creation: {}", e))
     })?;
-    info!(
-        "Successfully created/updated subscription record for user_id: {}",
-        user_id
-    );
+
     Ok(())
 }
 
@@ -606,11 +590,6 @@ pub async fn update_subscription_from_webhook(
     pool: &Pool,
     webhook_resource: &dto::SubscriptionWebhookEventResource,
 ) -> Result<(), PaymentError> {
-    info!(
-        "Processing webhook event: {}, summary: {}, for subscription_id: {}",
-        webhook_resource.event_type, webhook_resource.summary, webhook_resource.resource.id
-    );
-
     let mut client = pool
         .get()
         .await
@@ -639,10 +618,7 @@ pub async fn update_subscription_from_webhook(
     let user_id: i32 = match subscription_row {
         Some(row) => row.get("user_id"),
         None => {
-            warn!(
-                "Received webhook for unknown subscription_id: {}. Ignoring.",
-                paypal_subscription_id
-            );
+            log::warn!("Received webhook for unknown subscription_id");
             // It's possible PayPal sends webhooks for subscriptions not fully initiated or cleaned up.
             // Or if it's an old one. So, log and return Ok.
             return Ok(());
@@ -752,10 +728,7 @@ pub async fn update_subscription_from_webhook(
     transaction.commit().await.map_err(|e| {
         PaymentError::Transaction(format!("Failed to commit webhook update: {}", e))
     })?;
-    info!(
-        "Successfully processed webhook for subscription_id: {}",
-        paypal_subscription_id
-    );
+
     Ok(())
 }
 
@@ -764,10 +737,6 @@ pub async fn process_subscription_cancellation(
     paypal_subscription_id: &str,
     reason: Option<&str>,
 ) -> Result<(), PaymentError> {
-    info!(
-        "Processing manual cancellation for subscription_id: {} with reason: {:?}",
-        paypal_subscription_id, reason
-    );
     let mut client = pool
         .get()
         .await
@@ -794,10 +763,7 @@ pub async fn process_subscription_cancellation(
     let user_id: i32 = match subscription_row {
         Some(row) => row.get("user_id"),
         None => {
-            error!(
-                "Attempted to process cancellation for unknown subscription_id: {}",
-                paypal_subscription_id
-            );
+            log::error!("Attempted to process cancellation for unknown subscription_id");
             return Err(PaymentError::NotFound(format!(
                 "Subscription {} not found for cancellation.",
                 paypal_subscription_id
@@ -834,10 +800,7 @@ pub async fn process_subscription_cancellation(
 
     if updated_rows == 0 {
         // This case should ideally be caught by the query_opt above, but as a safeguard:
-        error!(
-            "Subscription {} not found during update for cancellation, though user_id was fetched.",
-            paypal_subscription_id
-        );
+        log::error!("Subscription or payment record not found");
         return Err(PaymentError::NotFound(format!(
             "Subscription {} disappeared during cancellation.",
             paypal_subscription_id
@@ -863,9 +826,6 @@ pub async fn process_subscription_cancellation(
         .commit()
         .await
         .map_err(|e| PaymentError::Transaction(format!("Failed to commit cancellation: {}", e)))?;
-    info!(
-        "Successfully processed cancellation for subscription_id: {}",
-        paypal_subscription_id
-    );
+
     Ok(())
 }
