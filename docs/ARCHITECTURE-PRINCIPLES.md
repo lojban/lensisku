@@ -34,6 +34,9 @@ These are the rules the lensisku backend follows, why, and where they are (or ar
   The hosting proxy sets nosniff, same-origin framing and strict-origin-when-cross-origin referrers.
 - Logging goes through the `log` crate; no `println!`/`eprintln!` outside tests.
 
+- Signup returns only an access token. Keep it until expiry and clear any previous refresh token.
+  Login and OAuth sessions can refresh early when the server issued a refresh token.
+
 ## 3. Performance
 
 - Hosting frontend builds stage outside the served `frontend/dist`, publish assets before

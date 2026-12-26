@@ -1,4 +1,5 @@
 import { jwtDecode } from 'jwt-decode'
+import { readRefreshToken, storeRefreshToken } from '@/utils/refreshToken'
 import { reactive, provide, inject, type InjectionKey } from 'vue'
 import { useRouter } from 'vue-router'
 import {
@@ -45,7 +46,7 @@ export interface AuthState {
 
 export interface AuthApi {
   state: AuthState
-  login: (accessToken: string, refreshToken: string, username: string) => void
+  login: (accessToken: string, refreshToken: string | undefined, username: string) => void
   logout: () => void
   checkAuthStatus: () => Promise<boolean | undefined>
   refreshAccessToken: () => Promise<boolean | undefined>
@@ -98,6 +99,7 @@ export function provideAuth(): AuthApi {
       const decoded = jwtDecode<DecodedAccessToken>(accessToken)
       const now = Math.floor(Date.now() / 1000)
 
+      if (!readRefreshToken(localStorage)) return decoded.exp > now
       if (decoded.exp - now < REFRESH_MARGIN) {
         return (await refreshAccessToken()) ?? false
       }
@@ -124,7 +126,7 @@ export function provideAuth(): AuthApi {
     isRefreshing = true
 
     try {
-      const refreshToken = localStorage.getItem('refreshToken')
+      const refreshToken = readRefreshToken(localStorage)
       if (!refreshToken) {
         logout()
         return false
@@ -143,7 +145,7 @@ export function provideAuth(): AuthApi {
 
         if (response.data.refresh_token) {
           state.refreshToken = response.data.refresh_token
-          localStorage.setItem('refreshToken', response.data.refresh_token)
+          storeRefreshToken(localStorage, response.data.refresh_token)
         }
 
         state.refreshAttempts = 0
@@ -162,9 +164,9 @@ export function provideAuth(): AuthApi {
         scheduleTokenRefresh(decoded.exp)
         return true
       }
-    } catch (error) {
+    } catch {
       state.refreshAttempts++
-      console.error(`Token refresh failed (attempt ${state.refreshAttempts}):`, error)
+      console.error(`Token refresh failed (attempt ${state.refreshAttempts})`)
 
       refreshSubscribers.forEach((callback) => callback(false))
       refreshSubscribers = []
@@ -233,7 +235,8 @@ export function provideAuth(): AuthApi {
     }
 
     const now = Math.floor(Date.now() / 1000)
-    const timeUntilRefresh = Math.max(0, expiryTime - REFRESH_MARGIN - now)
+    const margin = state.refreshToken ? REFRESH_MARGIN : 0
+    const timeUntilRefresh = Math.max(0, expiryTime - margin - now)
 
     refreshTimer = setTimeout(() => {
       void refreshAccessToken()
@@ -261,15 +264,15 @@ export function provideAuth(): AuthApi {
     document.addEventListener('visibilitychange', visibilityHandler)
   }
 
-  function login(accessToken: string, refreshToken: string, username: string): void {
+  function login(accessToken: string, refreshToken: string | undefined, username: string): void {
     localStorage.setItem('accessToken', accessToken)
-    localStorage.setItem('refreshToken', refreshToken)
+    storeRefreshToken(localStorage, refreshToken)
     localStorage.setItem('username', username)
 
     state.isLoggedIn = true
     state.username = username
     state.accessToken = accessToken
-    state.refreshToken = refreshToken
+    state.refreshToken = refreshToken ?? ''
     state.refreshAttempts = 0
 
     const decoded = parseToken(accessToken)
@@ -373,9 +376,9 @@ export function provideAuth(): AuthApi {
     state.isLoading = true
     try {
       const accessToken = localStorage.getItem('accessToken')
-      const refreshToken = localStorage.getItem('refreshToken')
+      const refreshToken = readRefreshToken(localStorage)
 
-      if (!accessToken || !refreshToken) {
+      if (!accessToken) {
         state.isLoggedIn = false
         return false
       }
