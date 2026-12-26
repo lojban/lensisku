@@ -191,6 +191,7 @@
             </p>
             <CourseOrderedList
               v-if="!isLoading && !isLoadingItems && paginatedItems.items.length"
+              ref="courseListRef"
               :focus-level-id="focusLevelId"
               :collection-id="props.collectionId"
               :is-owner="isOwner"
@@ -201,7 +202,10 @@
               @changed="loadItemLevels"
             >
               <template #item="{ item }">
-                <div class="relative w-full max-w-full overflow-visible">
+                <div
+                  class="relative w-full max-w-full overflow-visible"
+                  :data-item-id="item.item_id"
+                >
                   <DefinitionCard
                     :show-edit-button="isOwner"
                     :show-reorder-controls="false"
@@ -2098,6 +2102,91 @@ const {
   clear: clearUserCollections,
 } = useCollectionsCache()
 
+const courseListRef = ref<{
+  focusItem: (match: (item: CollectionDetailListItem) => boolean) => Promise<boolean>
+  isLoaded: boolean
+} | null>(null)
+
+/** `?item=<itemId>`: open the page holding that item, scroll to it and highlight it. */
+const requestedItemId = computed((): number | null => {
+  const n = parseInt(queryStr(route.query.item), 10)
+  return Number.isFinite(n) && n > 0 ? n : null
+})
+let focusedRequestedItem: number | null = null
+let itemHighlightTimer: number | null = null
+
+const sleep = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms))
+
+/** Same look as a scrolled-to comment (`.highlight-comment`), held for 2900 ms. */
+function highlightCollectionItem(el: HTMLElement) {
+  el.classList.remove('collection-item--highlight')
+  // Restart the animation if the same item is targeted again.
+  void el.offsetWidth
+  el.classList.add('collection-item--highlight')
+  if (itemHighlightTimer !== null) window.clearTimeout(itemHighlightTimer)
+  itemHighlightTimer = window.setTimeout(() => {
+    el.classList.remove('collection-item--highlight')
+    itemHighlightTimer = null
+  }, 2900)
+}
+
+async function scrollToAndHighlightItem(itemId: number) {
+  await nextTick()
+  await nextTick()
+  const el = document.querySelector<HTMLElement>(`[data-item-id="${itemId}"]`)
+  if (!el) return
+  el.scrollIntoView({ behavior: 'instant', block: 'center', inline: 'nearest' })
+  // Course rows also get their own short highlight from focusItem; keep only the comment-style one.
+  el.closest('.course-row')
+    ?.querySelector('.course-row--highlight')
+    ?.classList.remove('course-row--highlight')
+  highlightCollectionItem(el)
+}
+
+/** Flat mode (server pagination): find the page holding the item, like the flashcards `?item=`. */
+async function findFlatItemPage(itemId: number): Promise<number | null> {
+  const scanSize = 100
+  for (let p = 1; p <= 50; p++) {
+    const { data } = await listCollectionItems(props.collectionId, { page: p, per_page: scanSize })
+    const idx = ((data.items ?? []) as CollectionDetailListItem[]).findIndex(
+      (i) => i.item_id === itemId
+    )
+    if (idx >= 0) return Math.floor(((p - 1) * scanSize + idx) / itemsPerPage) + 1
+    if (p * scanSize >= (Number(data.total) || 0)) return null
+  }
+  return null
+}
+
+async function focusRequestedItem() {
+  const itemId = requestedItemId.value
+  if (!itemId || focusedRequestedItem === itemId) return
+  if (activeTab.value === 'discussion') return
+  focusedRequestedItem = itemId
+  try {
+    if (isCourseMode.value) {
+      // Course order loads every item and paginates client-side; wait for it to render.
+      for (let i = 0; i < 100; i++) {
+        const list = courseListRef.value
+        if (list?.isLoaded) {
+          await list.focusItem((it) => it.item_id === itemId)
+          break
+        }
+        await sleep(100)
+      }
+    } else if (!paginatedItems.value.items.some((i) => i.item_id === itemId)) {
+      const page = await findFlatItemPage(itemId)
+      if (page && page !== currentPage.value) {
+        currentPage.value = page
+        await router.replace({ query: { ...route.query, page: page > 1 ? page : undefined } })
+        await fetchItems()
+      }
+    }
+    await scrollToAndHighlightItem(itemId)
+  } catch (error) {
+    console.error('Error locating collection item:', error)
+  }
+}
+
 const editItemId = computed((): number | null => {
   const s = queryStr(route.query.editItem)
   if (!s) return null
@@ -2246,6 +2335,7 @@ const fetchItems = async () => {
     }
 
     paginatedItems.value = data
+    void focusRequestedItem()
 
     // Check if we need to open edit modal from query param
     if (editItemId.value) {
@@ -2732,6 +2822,27 @@ watch(
 </script>
 
 <style scoped>
+/* Mirrors CommentItem `.highlight-comment`, shown for 2900 ms after scrolling to the item. */
+.collection-item--highlight {
+  border-radius: 0.5rem;
+  animation: collection-item-highlight 2.9s ease-out;
+}
+
+@keyframes collection-item-highlight {
+  0%,
+  95% {
+    outline-style: solid;
+    outline-width: 2px;
+    outline-color: #ea580c;
+    background-color: #fff7ed;
+  }
+
+  100% {
+    outline-color: transparent;
+    background-color: transparent;
+  }
+}
+
 /* Both tab panels reserve a full viewport of height so switching tabs (or content still
    loading) never collapses the scroll area and drops the scrollbar (CLS). */
 .collection-tabpanel {

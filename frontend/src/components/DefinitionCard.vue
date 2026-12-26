@@ -26,7 +26,7 @@
           <div class="w-full flex flex-col gap-2">
             <!-- Main Content: title + primary actions -->
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <!-- Search-result collection item: the title opens the collection itself (no ?item= scroll).
+              <!-- Search-result collection item: the title opens the collection at this item (?item= scrolls to it and highlights it).
                    When the title is cut off with an ellipsis, the click shows the full text in a modal instead. -->
               <div
                 v-if="isSearchCollectionItem && collectionItemTitle"
@@ -1058,10 +1058,17 @@ const collectionItemTitle = computed(() =>
     ''
   ).trim()
 )
-/** Link to the collection page only, without item scroll. */
+/**
+ * Link to the collection page, targeting this item: the collection opens on the page
+ * holding it, scrolls to it and highlights it (see CollectionDetail `?item=`).
+ */
 const collectionItemTitleLink = computed(() => {
   const id = props.definition.collection_id ?? props.collectionId
-  return id ? '/collections/' + id : null
+  if (!id) return null
+  const itemId = collectionItemId.value
+  return itemId != null
+    ? { path: '/collections/' + id, query: { item: String(itemId) } }
+    : '/collections/' + id
 })
 const collectionItemTitleRef = ref<HTMLElement | null>(null)
 const onCollectionItemTitleClick = (event: MouseEvent) => {
