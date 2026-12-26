@@ -42,7 +42,9 @@ test('unknown paths keep the error status when rendering the application shell',
 })
 
 test('dictionary and article links reach the metadata handler, editors stay in Vue', () => {
-  const block = config.match(/location ~ (\S+) \{\s+([^}]*proxy_pass http:\/\/127\.0\.0\.1:8080;)/)
+  const block = config.match(
+    /location ~ (\S+valsi\S+) \{\s+([^}]*proxy_pass http:\/\/127\.0\.0\.1:8080;)/
+  )
   assert.ok(block)
   const dynamic = new RegExp(block[1])
   for (const locale of supportedLocales) {
@@ -66,4 +68,17 @@ test('dictionary and article links reach the metadata handler, editors stay in V
     }
   }
   assert.ok(block[2].includes('rewrite ^(.+)/$ $1 break;'))
+})
+
+test('robots and root sitemap paths point at the dictionary sitemap handler', () => {
+  const robots = readFileSync(new URL('../public/robots.txt', import.meta.url), 'utf8')
+  assert.ok(robots.includes('Sitemap: https://lensisku.lojban.org/sitemap.xml'))
+  const routes = [...config.matchAll(/location ~ (\S+) \{([^}]+)\}/g)]
+  const sitemap = routes.find(([, pattern]) => new RegExp(pattern).test('/sitemap.xml'))
+  assert.ok(sitemap)
+  const pattern = new RegExp(sitemap[1])
+  assert.ok(pattern.test('/sitemap-0.xml'))
+  assert.ok(pattern.test('/sitemap-123.xml'))
+  assert.ok(!pattern.test('/sitemap-extra.xml'))
+  assert.ok(sitemap[2].includes('rewrite ^ /jbovlaste$uri break;'))
 })

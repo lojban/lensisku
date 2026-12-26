@@ -8,6 +8,15 @@ fn is_reserved_valsi_path(word: &str) -> bool {
     word.eq_ignore_ascii_case("add")
 }
 
+pub(super) fn entry_path(locale: &str, tag: Option<&str>, word: &str) -> String {
+    let slug = word.replace(' ', "_");
+    let encoded = urlencoding::encode(&slug);
+    match tag {
+        Some(tag) => format!("/{locale}/valsi/{}/{encoded}", urlencoding::encode(tag)),
+        None => format!("/{locale}/valsi/{encoded}"),
+    }
+}
+
 async fn render_entry(
     pool: &Pool,
     locale: &str,
@@ -33,26 +42,23 @@ async fn render_entry(
         Ok(None) => return HttpResponse::NotFound().finish(),
         Err(e) => return HttpResponse::from_error(e),
     };
-    let slug = entries.word.replace(' ', "_");
-    let encoded = urlencoding::encode(&slug);
     let (path, title, description) = match entries
         .sources
         .iter()
         .find(|s| Some(s.valsiid) == entries.selected_id)
     {
         Some(source) => {
-            let tag = urlencoding::encode(&source.tag);
             let title = format!("{} — {}", entries.word, source.name);
             let description =
                 seo::plain_preview(source.preview.as_deref().unwrap_or_default(), 155);
             (
-                format!("/{locale}/valsi/{tag}/{encoded}"),
+                entry_path(locale, Some(&source.tag), &entries.word),
                 title,
                 description,
             )
         }
         None => (
-            format!("/{locale}/valsi/{encoded}"),
+            entry_path(locale, None, &entries.word),
             entries.word,
             entries
                 .sources

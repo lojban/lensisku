@@ -142,6 +142,11 @@ These are the rules the lensisku backend follows, why, and where they are (or ar
   entry. On success, return to that entry or replace login with the requested protected
   route, keeping its query and fragment. Direct login falls back to home.
 
+- The root sitemap index and the legacy API endpoint share a v2 cache. Parts group 4,000
+  dictionary IDs, so adding a word cannot shift later groups. Publish all five UI locales
+  using the same tagged path builder as the page canonical. Omit Wiki rows, entries without
+  definitions and spellings the router cannot represent. Keep the index and parts at the
+  site root, with the production origin also used on dev. Each cache entry lives for one day.
 - Dictionary URLs use `/{locale}/valsi/{source_tag}/{word}`. The locale controls the UI,
   the source tag identifies the headword language, and `langid` remains a translation preference.
   Nginx forwards both tagged and legacy entries to Actix for initial HTML metadata.

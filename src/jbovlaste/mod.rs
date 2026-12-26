@@ -7,6 +7,7 @@ pub mod dto;
 pub mod models;
 pub mod seo;
 pub mod service;
+mod sitemap;
 
 use broadcast::Broadcaster;
 
@@ -23,6 +24,7 @@ pub fn configure(cfg: &mut web::ServiceConfig) {
     cfg.app_data(web::Data::from(broadcaster)).service(
         web::scope("jbovlaste")
             .service(controller::get_sitemap)
+            .service(controller::get_sitemap_part)
             .service(controller::get_valsi_sound)
             .service(controller::get_definitions_by_entry)
             .service(controller::get_wiki_by_word)
