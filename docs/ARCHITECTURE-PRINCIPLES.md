@@ -176,6 +176,9 @@ These are the rules the lensisku backend follows, why, and where they are (or ar
   unsanitized, and a warning printed `Some("…")`.
 - `merge_anonymous_progress` keeps a level completed once it was, and completes it when the merged
   counts reach the thresholds.
+- Count lesson credit after a review succeeds. A grade preview can play feedback, but hearts
+  and points for graded cards change only on commit. Restored anonymous attempts count toward
+  lesson completion without earning XP again. Failed loads offer retry instead of completion.
 - Lingo exercise mix: `utils/challenge_mix.rs` is the single assigner (quiz → word bank → listen when
   the card has audio, else a flip card). Full import applies it to levels whose items carry no
   `direction` and seeds quiz answers; owners re-run it per level/collection with

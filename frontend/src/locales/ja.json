@@ -1058,6 +1058,8 @@
     "wavesModalTitle": "フラッシュカード {id} のウェーブ",
     "thanksSession": "お疲れさまでした！",
     "loadError": "カードの読み込みエラー：",
+    "actionFailed": "保存できませんでした。もう一度お試しください。",
+    "couldNotLoad": "レッスンを読み込めませんでした。",
     "submitError": "解答送信エラー：",
     "snoozeError": "スヌーズエラー：",
     "loadInitialError": "初期データの読み込みエラー：",

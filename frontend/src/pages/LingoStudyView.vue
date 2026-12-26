@@ -2,7 +2,7 @@
   <div class="lingo-study-root flex h-full min-h-0 flex-col overflow-hidden bg-slate-50">
     <!-- Full-bleed header stripe; inner chrome matches the lesson column width -->
     <LingoStudyHeader
-      v-if="isLoading || currentCard || showEncouragement || outOfHearts"
+      v-if="isLoading || failedLoad || currentCard || showEncouragement || outOfHearts"
       :class="{ invisible: isLoading }"
       :inert="isLoading"
       :percentage="progressPercentage"
@@ -21,6 +21,16 @@
       <!-- Loading State -->
       <div v-if="isLoading" class="flex flex-1 items-center justify-center min-h-0 py-4">
         <LoadingSpinner variant="inline" size="sm" />
+      </div>
+      <div
+        v-else-if="failedLoad"
+        role="alert"
+        class="flex flex-1 flex-col items-center justify-center gap-3 text-center"
+      >
+        <p>{{ t('flashcardStudy.couldNotLoad') }}</p>
+        <button type="button" class="lingo-btn lingo-btn--primary" @click="retryLoad">
+          {{ t('flashcardStudy.retry') }}
+        </button>
       </div>
       <!-- Out of hearts -->
       <div
@@ -63,7 +73,7 @@
       </div>
       <!-- Lesson finish (clone quiz.tsx: finish art + XP/hearts + continue to path) -->
       <div
-        v-else-if="!currentCard && remainingCards.length === 0"
+        v-else-if="lessonFinished"
         class="flex flex-1 flex-col items-center justify-center gap-3 min-h-0 py-4 text-center sm:gap-4"
       >
         <PartyPopper class="h-14 w-14 text-amber-500 sm:h-16 sm:w-16" aria-hidden="true" />
@@ -505,6 +515,7 @@
         !(isDialogueMode && !showEncouragement && !showNoListening)
       "
       :status="studyFooterStatus"
+      :error-message="actionFailed ? t('flashcardStudy.actionFailed') : ''"
       :disabled="studyFooterDisabled"
       :compact="true"
       :show-card-actions="!showEncouragement && !showNoListening"
@@ -601,13 +612,23 @@ import { clearGuestSession, ensureGuestSession } from '@/composables/useGuestSes
 import { queryStr, paramStr } from '@/utils/routeQuery'
 import { STUDY_SESSION_MAX_CARDS, studySessionRoom } from '@/config/studyConstants'
 
-const ANON_BANNER_ANSWERED_KEY = 'lensisku_study_cards_answered'
+import { useStudyCredit } from '@/composables/useStudyCredit'
+
 /** Show login-to-save after this many answers in the current study visit (guests only). */
 const GUEST_SAVE_ALERT_AFTER = 5
 
-const cardsAnsweredInSession = ref(0)
-/** Answers counted this study mount only — not restored from storage. */
-const guestAnswersThisVisit = ref(0)
+const credit = useStudyCredit()
+const cardsAnsweredInSession = credit.answered
+const failedLoad = ref<'start' | 'batch' | 'practice' | null>(null)
+
+function retryLoad() {
+  const request = failedLoad.value
+  failedLoad.value = null
+  if (request === 'batch') return checkForDueChanges()
+  if (request === 'practice') return practiceLevelAgain()
+  return startLesson()
+}
+const actionFailed = ref(false)
 const sessionXpAwarded = ref(0)
 const sessionXpClaimed = ref(false)
 
@@ -646,9 +667,13 @@ const studyAnswerIdleSrc = ref(initialStudyCharacters.answer)
 
 const outOfHearts = computed(() => !hasUnlimitedHearts.value && hearts.value <= 0)
 
-function registerWrongAnswer() {
+function playGradedMistake() {
   lastAnswerWasCorrect.value = false
   playIncorrect()
+}
+
+function registerWrongAnswer() {
+  playGradedMistake()
   loseHeart()
 }
 
@@ -699,7 +724,7 @@ function continueFromEncouragement() {
 function claimSessionXpOnce() {
   if (sessionXpClaimed.value) return
   sessionXpClaimed.value = true
-  sessionXpAwarded.value = awardSessionXp(cardsAnsweredInSession.value)
+  sessionXpAwarded.value = awardSessionXp(credit.committed.value)
   playFinish()
 }
 
@@ -868,12 +893,7 @@ function onDialogueAnswered(correct: boolean) {
 
 /** Dialogue finished: the card already committed its single FSRS review server-side. */
 async function onDialogueDone(rating: number) {
-  const next = cardsAnsweredInSession.value + 1
-  cardsAnsweredInSession.value = next
-  bumpGuestAnswersThisVisit()
-  try {
-    sessionStorage.setItem(ANON_BANNER_ANSWERED_KEY, String(next))
-  } catch (_) {}
+  credit.record()
   if (isAnonStudy.value) applyAnonLevelProgress(rating >= 3)
   lastAnswerWasCorrect.value = rating >= 2
   await handleNextCard()
@@ -1062,13 +1082,8 @@ const progressPercentage = computed(() => {
 })
 
 const showGuestSaveAlert = computed(
-  () => !auth.state.isLoggedIn && guestAnswersThisVisit.value >= GUEST_SAVE_ALERT_AFTER
+  () => !auth.state.isLoggedIn && credit.committed.value >= GUEST_SAVE_ALERT_AFTER
 )
-
-function bumpGuestAnswersThisVisit() {
-  if (auth.state.isLoggedIn) return
-  guestAnswersThisVisit.value += 1
-}
 
 /** After Check reveals the answer on a classical card, footer shows Forgot/Good/Easy. */
 const footerShowsRate = computed(
@@ -1124,7 +1139,7 @@ const studyFooterDisabled = computed(() => {
   if (studyFooterStatus.value === 'correct' || studyFooterStatus.value === 'wrong') {
     return isSubmitting.value
   }
-  if (studyFooterStatus.value !== 'none') return false
+  if (studyFooterStatus.value !== 'none') return isSubmitting.value
   if (isQuizMode.value) return !selectedQuizOption.value || isSubmitting.value
   if (isFillInLikeMode.value) return !userAnswer.value.trim() || isSubmitting.value
   return isSubmitting.value
@@ -1189,35 +1204,41 @@ function onFooterCheck() {
 async function commitGradedAndAdvance(rating: number) {
   if (!currentCard.value || isSubmitting.value) return
   const pending = pendingGradeCommit.value
+  if (!pending) return
   const wasCorrect =
     quizResult.value?.correct === true || (fillinResult.value != null && isFillinCorrect.value)
+  actionFailed.value = false
   isSubmitting.value = true
   try {
     if (isAnonStudy.value) {
       applyAnonLevelProgress(rating >= 3)
-    } else if (pending?.kind === 'fillin') {
-      await submitFillinAnswer({
-        flashcard_id: currentCard.value.flashcard.id,
-        card_side: currentCard.value.progress[0].card_side,
-        answer: pending.answer,
-        answer_tokens: pending.answerTokens,
-        rating,
-        hint_used: hintUsed.value,
-        presented_type: currentCard.value.flashcard.presented_type,
-      })
-      await checkForDueChanges()
-    } else if (pending?.kind === 'quiz') {
-      await submitQuizAnswer({
-        flashcard_id: currentCard.value.flashcard.id,
-        card_side: currentCard.value.progress[0].card_side,
-        selected_answer_text: pending.selectedOption,
-        presented_options: pending.options,
-        rating,
-        hint_used: hintUsed.value,
-        presented_type: currentCard.value.flashcard.presented_type,
-      })
-      await checkForDueChanges()
+      credit.record()
+    } else if (pending.kind === 'fillin') {
+      await credit.save(() =>
+        submitFillinAnswer({
+          flashcard_id: currentCard.value.flashcard.id,
+          card_side: currentCard.value.progress[0].card_side,
+          answer: pending.answer,
+          answer_tokens: pending.answerTokens,
+          rating,
+          hint_used: hintUsed.value,
+          presented_type: currentCard.value.flashcard.presented_type,
+        })
+      )
+    } else {
+      await credit.save(() =>
+        submitQuizAnswer({
+          flashcard_id: currentCard.value.flashcard.id,
+          card_side: currentCard.value.progress[0].card_side,
+          selected_answer_text: pending.selectedOption,
+          presented_options: pending.options,
+          rating,
+          hint_used: hintUsed.value,
+          presented_type: currentCard.value.flashcard.presented_type,
+        })
+      )
     }
+    if (!wasCorrect) loseHeart()
     pendingGradeCommit.value = null
     if (wasCorrect && rating >= 3 && shouldOfferEncouragement()) {
       // Clear chrome before pep-talk so footer shows encouragement Continue.
@@ -1228,8 +1249,8 @@ async function commitGradedAndAdvance(rating: number) {
     }
     if (quizResult.value) await handleQuizNextCard()
     else await handleNextCard()
-  } catch (error) {
-    console.error(t('flashcardStudy.submitError'), error)
+  } catch {
+    actionFailed.value = true
   } finally {
     isSubmitting.value = false
   }
@@ -1330,7 +1351,6 @@ const loadDueCards = async (singleCardId = null) => {
     }
     loadNextCard()
   } catch (error) {
-    console.error(t('flashcardStudy.loadError'), error)
     // A guest session left over from an earlier deploy can be revoked: the token refresh
     // fails and every due fetch 401s, which used to look like "no due cards". Start a fresh
     // guest session once and reload instead of showing an empty lesson.
@@ -1345,6 +1365,7 @@ const loadDueCards = async (singleCardId = null) => {
         return
       }
     }
+    failedLoad.value = 'start'
   } finally {
     isLoading.value = false
   }
@@ -1374,6 +1395,8 @@ async function practiceLevelAgain() {
     remainingCards.value = all
     sessionTotal.value = all.length
     loadNextCard()
+  } catch {
+    failedLoad.value = 'practice'
   } finally {
     isLoading.value = false
   }
@@ -1458,8 +1481,6 @@ const loadLevelCardsForAnon = async () => {
       page++
     } while (all.length < total)
     restoreAnonQueue(cid, lid, all)
-  } catch (error) {
-    console.error(t('flashcardStudy.loadError'), error)
   } finally {
     isLoading.value = false
   }
@@ -1488,9 +1509,6 @@ const loadCollectionCardsForAnon = async () => {
     anonLevelMeta.value = null
     restoreAnonQueue(cid, 0, all)
     return true
-  } catch (error) {
-    console.error(t('flashcardStudy.loadError'), error)
-    return false
   } finally {
     isLoading.value = false
   }
@@ -1509,10 +1527,7 @@ function restoreAnonQueue(cid: string | number, lid: string | number, all: unkno
   })
   sessionTotal.value = all.length
   const answered = Math.max(done.size, local?.total_answers ?? 0)
-  cardsAnsweredInSession.value = answered
-  try {
-    sessionStorage.setItem(ANON_BANNER_ANSWERED_KEY, String(answered))
-  } catch (_) {}
+  credit.restore(answered)
   remainingCards.value = remaining
   currentCard.value = null
   if (remaining.length === 0) {
@@ -1722,15 +1737,10 @@ function quizChoiceClass(optionId) {
 
 const submitAnswer = async (rating?: number) => {
   if (!currentCard.value || isSubmitting.value) return
+  actionFailed.value = false
   isSubmitting.value = true
 
   try {
-    const next = cardsAnsweredInSession.value + 1
-    cardsAnsweredInSession.value = next
-    bumpGuestAnswersThisVisit()
-    try {
-      sessionStorage.setItem(ANON_BANNER_ANSWERED_KEY, String(next))
-    } catch (_) {}
     if (isAnonStudy.value) {
       let correct
       if (isFillInLikeMode.value) {
@@ -1742,14 +1752,15 @@ const submitAnswer = async (rating?: number) => {
           answer: userAnswer.value.trim(),
           correct,
         }
-        // SFX now; anon XP/hearts defer to Continue / Too easy / Too difficult.
+        // Play feedback now. Charge the heart only once the review is saved.
         if (correct) registerCorrectAnswer()
-        else registerWrongAnswer()
+        else playGradedMistake()
         await nextTick()
         if (!isJustInformationMode.value) answerAudioPlayerRef.value?.play()
       } else {
         correct = typeof rating === 'number' ? rating >= 3 : true
         applyAnonLevelProgress(correct)
+        credit.record()
         if (correct) registerCorrectAnswer()
         else registerWrongAnswer()
         // SFX already played on Check; advance after rate (maybe pep-talk first).
@@ -1785,27 +1796,28 @@ const submitAnswer = async (rating?: number) => {
         suggestedRating: response.data?.suggested_rating,
       }
       if (ok) registerCorrectAnswer()
-      else registerWrongAnswer()
+      else playGradedMistake()
       await nextTick()
       if (!isJustInformationMode.value) answerAudioPlayerRef.value?.play()
     } else if (!isQuizMode.value) {
       if (rating === undefined) return
-      // Play SFX on tap — do not wait for the review network round-trip.
+      await credit.save(() =>
+        reviewFlashcard({
+          flashcard_id: currentCard.value.flashcard.id,
+          rating,
+          card_side: currentCard.value.progress[0].card_side,
+          hint_used: hintUsed.value,
+          presented_type: currentCard.value.flashcard.presented_type,
+        })
+      )
       if (rating < 3) registerWrongAnswer()
       else registerCorrectAnswer()
-      await reviewFlashcard({
-        flashcard_id: currentCard.value.flashcard.id,
-        rating,
-        card_side: currentCard.value.progress[0].card_side,
-        hint_used: hintUsed.value,
-        presented_type: currentCard.value.flashcard.presented_type,
-      })
       if (rating >= 3 && shouldOfferEncouragement()) openEncouragement()
       else loadNextCard()
       await checkForDueChanges()
     }
-  } catch (error) {
-    console.error(t('flashcardStudy.submitError'), error)
+  } catch {
+    actionFailed.value = true
   } finally {
     isSubmitting.value = false
   }
@@ -1817,14 +1829,9 @@ const submitQuizOption = async (selectedOption) => {
   const options = quizImageOptions.value?.length
     ? quizImageOptions.value.map((o) => o.id)
     : fc.quiz_options || []
+  actionFailed.value = false
   isSubmitting.value = true
   try {
-    const next = cardsAnsweredInSession.value + 1
-    cardsAnsweredInSession.value = next
-    bumpGuestAnswersThisVisit()
-    try {
-      sessionStorage.setItem(ANON_BANNER_ANSWERED_KEY, String(next))
-    } catch (_) {}
     if (isAnonStudy.value) {
       const correct =
         String(selectedOption).trim().toLowerCase() ===
@@ -1839,7 +1846,7 @@ const submitQuizOption = async (selectedOption) => {
         correct,
       }
       if (correct) registerCorrectAnswer()
-      else registerWrongAnswer()
+      else playGradedMistake()
     } else {
       // Check: grade only (no `rating` → no FSRS commit).
       const response = await submitQuizAnswer({
@@ -1858,12 +1865,12 @@ const submitQuizOption = async (selectedOption) => {
         suggestedRating: response.data?.suggested_rating,
       }
       if (response.data?.correct) registerCorrectAnswer()
-      else registerWrongAnswer()
+      else playGradedMistake()
     }
     await nextTick()
     if (quizResult.value?.correct && fc.sound_url) answerAudioPlayerRef.value?.play()
-  } catch (error) {
-    console.error(t('flashcardStudy.submitError'), error)
+  } catch {
+    actionFailed.value = true
   } finally {
     isSubmitting.value = false
   }
@@ -1879,6 +1886,7 @@ const handleQuizNextCard = async () => {
 
 const snoozeCard = async () => {
   if (!currentCard.value || isSubmitting.value) return
+  actionFailed.value = false
   isSubmitting.value = true
   try {
     if (isAnonStudy.value) {
@@ -1888,8 +1896,8 @@ const snoozeCard = async () => {
     await snoozeFlashcard(currentCard.value.flashcard.id)
     loadNextCard()
     await checkForDueChanges()
-  } catch (error) {
-    console.error(t('flashcardStudy.snoozeError'), error)
+  } catch {
+    actionFailed.value = true
   } finally {
     isSubmitting.value = false
   }
@@ -1932,6 +1940,8 @@ async function checkForDueChanges() {
   const room = studySessionRoom(cardsShown.value)
   if (room <= 0) return
 
+  // Keep the finish screen and XP award pending until the next batch is known.
+  isLoading.value = true
   try {
     const response = await getDueCards({
       collection_id: collectionId.value,
@@ -1945,8 +1955,10 @@ async function checkForDueChanges() {
     showNewCardsMessage.value = true
     newCardsMessage.value = t('flashcardStudy.newCardsMessage')
     loadNextCard()
-  } catch (e) {
-    console.error(e)
+  } catch {
+    failedLoad.value = 'batch'
+  } finally {
+    isLoading.value = false
   }
 }
 
@@ -1978,17 +1990,9 @@ watch(
   { immediate: true }
 )
 
-// Watch for end of session to focus the "Return to Deck" button
-watch(
-  [currentCard, remainingCards],
-  ([newCard, newRemaining]) => {
-    if (!newCard && newRemaining.length === 0) {
-      nextTick(() => {
-        returnToDeckButtonRef.value?.focus()
-      })
-    }
-  },
-  { deep: true }
+const lessonFinished = computed(
+  () =>
+    !isLoading.value && !failedLoad.value && !currentCard.value && remainingCards.value.length === 0
 )
 
 watch(showAnswer, (newValue) => {
@@ -2003,12 +2007,15 @@ watch(showAnswer, (newValue) => {
 })
 
 watch(
-  () => !isLoading.value && !currentCard.value && remainingCards.value.length === 0,
+  lessonFinished,
   async (finished) => {
-    if (!finished || cardsAnsweredInSession.value <= 0) return
-    if (levelIdParam.value != null) await resolveReturnFocusLevel()
+    if (!finished) return
+    returnToDeckButtonRef.value?.focus()
+    if (credit.committed.value <= 0) return
     claimSessionXpOnce()
-  }
+    if (levelIdParam.value != null) await resolveReturnFocusLevel()
+  },
+  { flush: 'post' }
 )
 
 watch(fillinResult, (newValue) => {
@@ -2021,7 +2028,13 @@ watch(fillinResult, (newValue) => {
 
 const handleKeydown = (event) => {
   // Let navigation links and controls handle their own Enter and Space keys.
-  if (event.defaultPrevented || event.target?.closest?.('header, nav, dialog')) return
+  if (
+    isLoading.value ||
+    failedLoad.value ||
+    event.defaultPrevented ||
+    event.target?.closest?.('header, nav, dialog')
+  )
+    return
   if (isTypingInEditable(event)) return
   // Dialogue cards drive their own buttons; keep native Space/Enter on them.
   if (isDialogueMode.value && !showEncouragement.value && !showNoListening.value) return
@@ -2079,12 +2092,11 @@ onBeforeUnmount(() => {
 const flashcardStudySeoTitle = computed(() => t('flashcardStudy.title'))
 useSeoHead({ title: flashcardStudySeoTitle })
 
-onMounted(async () => {
-  void unlockStudySfx()
-  try {
-    const stored = sessionStorage.getItem(ANON_BANNER_ANSWERED_KEY)
-    cardsAnsweredInSession.value = parseInt(stored || '0', 10)
-  } catch (_) {}
+async function startLesson() {
+  isLoading.value = true
+  guestRetryDone = false
+  levelUnlockedBySchedule.value = false
+  nextLevelId.value = null
   try {
     const langsResponse = await getLanguages()
     languages.value = langsResponse.data
@@ -2112,9 +2124,15 @@ onMounted(async () => {
     if (!loaded) {
       router.replace(`/collections/${cid}/lingo/levels`)
     }
-  } catch (error) {
-    console.error(t('flashcardStudy.loadInitialError'), error)
+  } catch {
+    failedLoad.value = 'start'
+    isLoading.value = false
   }
+}
+
+onMounted(() => {
+  void unlockStudySfx()
+  void startLesson()
 })
 </script>
 
