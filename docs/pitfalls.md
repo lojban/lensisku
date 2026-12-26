@@ -94,3 +94,13 @@ Use the shared test database guard and a fresh language with its own definitions
 
 Mirrored Wiki articles and native edits can share a timestamp and ID. Assign each independent
 ID sequence its own sort value in every feed and test pagination with matching IDs.
+
+### Signup storage
+
+Web Storage converted the missing signup refresh token to the string `undefined`.
+Remove absent values and clean up placeholders left by older clients.
+
+### Router button destinations
+
+An undefined href on the shared Button overwrote Vue Router’s generated link on the payment
+return page. Pass href only to native anchors and verify router buttons expose a working link.

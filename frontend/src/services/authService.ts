@@ -1,4 +1,5 @@
 import { jwtDecode } from 'jwt-decode'
+import { readRefreshToken, storeRefreshToken } from '@/utils/refreshToken'
 
 import { api } from '../api'
 
@@ -32,7 +33,7 @@ class AuthService {
     if (typeof window === 'undefined') return
 
     try {
-      const refreshToken = localStorage.getItem('refreshToken')
+      const refreshToken = readRefreshToken(localStorage)
       if (!refreshToken) return false
 
       const response = await api.post<{
@@ -45,12 +46,12 @@ class AuthService {
       if (response.data.access_token) {
         localStorage.setItem('accessToken', response.data.access_token)
         if (response.data.refresh_token) {
-          localStorage.setItem('refreshToken', response.data.refresh_token)
+          storeRefreshToken(localStorage, response.data.refresh_token)
         }
         return true
       }
-    } catch (error) {
-      console.error('Token refresh failed:', error)
+    } catch {
+      console.error('Token refresh failed')
       localStorage.removeItem('accessToken')
       localStorage.removeItem('refreshToken')
       return false
