@@ -55,6 +55,7 @@ const baseRoutes: Array<RouteRecordRaw> = [
     name: 'SemanticGraph',
     component: () => import('../pages/SemanticGraphPage.vue'),
     meta: {
+      hideFab: true,
       hideFooter: true,
       contentTopPaddingMainOnly: true,
     },

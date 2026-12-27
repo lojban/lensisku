@@ -7,6 +7,7 @@ refuse newer ones with a clear message, then turn the document into typed values
 | Format | Owner | Current version | Older files | Newer files |
 |---|---|---|---|---|
 | Full collection export, `format: "lensisku.collection"` | `src/collections/dto.rs` (`COLLECTION_EXPORT_FORMAT_VERSION`), `src/collections/service.rs` (`check_import_format`), `frontend/src/utils/collectionExport.ts` | 2 (`format_version`; missing means 1) | accepted; every version 2 field is optional | refused with 400: "Export format_version N is newer than supported" |
+| Semantic graph, `semantic-graph.json` | `frontend/src/pages/SemanticGraphPage.vue` | 1 (`v`, missing means 1) | Keep Cytoscape model positions, zoom and pan. Recompute which labels fit. Files are limited to 8 MiB, 200 nodes and 6,400 elements. | Reject with a localized import error. |
 
 ## What a collection export contains
 

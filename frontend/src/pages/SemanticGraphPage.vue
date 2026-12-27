@@ -1,159 +1,151 @@
 <template>
-  <div
-    class="semantic-graph-root flex min-h-0 min-w-0 w-full flex-1 flex-col gap-3 px-2 pb-3 pt-2 md:px-4"
-  >
-    <div class="shrink-0 space-y-3">
-      <h1 class="text-lg font-semibold text-gray-900 md:text-xl">
+  <div class="semantic-graph-root flex min-w-0 w-full flex-col gap-2 p-2 sm:p-3">
+    <div class="flex items-center justify-between gap-2">
+      <h1 class="text-lg font-semibold leading-tight text-gray-900 sm:text-xl">
         {{ t('semanticGraph.title') }}
       </h1>
-
-      <p class="text-sm text-gray-600">{{ t('semanticGraph.description') }}</p>
-
-      <form class="flex flex-col gap-2 sm:flex-row sm:items-center" @submit.prevent="onSearchEnter">
-        <div class="sg-search-group flex min-w-0 flex-1 items-center gap-2">
-          <Input
-            id="semantic-graph-search"
-            v-model="searchQuery"
-            type="search"
-            data-live-search
-            class="input-field sg-search-input w-full min-w-0 max-w-full"
-            :placeholder="t('semanticGraph.anchorPlaceholder')"
-            :aria-label="t('semanticGraph.anchorPlaceholder')"
-            autocomplete="off"
-          />
-          <Button
-            type="button"
-            variant="ui-btn--empty"
-            class="shrink-0"
-            :disabled="isResetDisabled"
-            :title="t('semanticGraph.reset')"
-            @click="onResetClick"
-          >
-            <template #icon> <RotateCcw :size="14" aria-hidden="true" /> </template>
-            {{ t('semanticGraph.reset') }}
-          </Button>
-        </div>
-
-        <div
-          class="btn-group flex items-stretch"
-          role="group"
-          :aria-label="t('semanticGraph.ioGroupLabel')"
+      <div
+        class="flex shrink-0 items-center gap-1"
+        role="group"
+        :aria-label="t('semanticGraph.ioGroupLabel')"
+      >
+        <button
+          class="map-button"
+          :disabled="!totalNodes"
+          :title="t('semanticGraph.export')"
+          :aria-label="t('semanticGraph.export')"
+          @click="exportGraphFile"
         >
-          <Button
-            type="button"
-            variant="read"
-            :disabled="!cyReady"
-            :title="t('semanticGraph.export')"
-            @click="exportGraphFile"
-          >
-            <template #icon> <ExportIcon :size="14" aria-hidden="true" /> </template>
-            {{ t('semanticGraph.export') }}
-          </Button>
-          <Button
-            type="button"
-            variant="insert"
-            y
-            :title="t('semanticGraph.import')"
-            @click="triggerImport"
-          >
-            <template #icon> <ImportIcon :size="14" aria-hidden="true" /> </template>
-            {{ t('semanticGraph.import') }}
-          </Button>
-          <FileInput
-            ref="importInputRef"
-            type="file"
-            accept="application/json,.json"
-            class="sr-only"
-            @change="onImportFile"
-          />
-        </div>
-      </form>
+          <ExportIcon :size="18" /><span class="hidden sm:inline">{{
+            t('semanticGraph.export')
+          }}</span>
+        </button>
+        <button
+          class="map-button"
+          :disabled="!cyReady"
+          :title="t('semanticGraph.import')"
+          :aria-label="t('semanticGraph.import')"
+          @click="triggerImport"
+        >
+          <ImportIcon :size="18" /><span class="hidden sm:inline">{{
+            t('semanticGraph.import')
+          }}</span>
+        </button>
+        <FileInput
+          ref="importInputRef"
+          accept="application/json,.json"
+          class="hidden"
+          @change="onImportFile"
+        />
+      </div>
+    </div>
+    <form class="flex items-center gap-1.5" @submit.prevent="onSearchEnter">
+      <div class="min-w-0 flex-1">
+        <Input
+          id="semantic-graph-search"
+          v-model="searchQuery"
+          type="search"
+          data-live-search
+          class="input-field sg-search-input w-full min-w-0"
+          :placeholder="t('semanticGraph.anchorPlaceholder')"
+          :aria-label="t('semanticGraph.anchorPlaceholder')"
+          autocomplete="off"
+        />
+      </div>
+      <button
+        type="button"
+        class="map-button"
+        :disabled="isResetDisabled"
+        :aria-label="t('semanticGraph.reset')"
+        :title="t('semanticGraph.reset')"
+        @click="onResetClick"
+      >
+        <RotateCcw :size="17" />
+      </button>
+      <button
+        type="button"
+        class="map-button"
+        aria-controls="graph-options"
+        :aria-expanded="optionsOpen"
+        :aria-label="t(optionsOpen ? 'filters.collapse' : 'filters.expand')"
+        :title="t(optionsOpen ? 'filters.collapse' : 'filters.expand')"
+        @click="optionsOpen = !optionsOpen"
+      >
+        <SlidersHorizontal :size="18" />
+      </button>
+    </form>
+    <section v-show="optionsOpen" id="graph-options" class="space-y-2">
       <CombinedFilters
         v-model="combinedFiltersModel"
         v-model:graph-build-params="graphBuildParams"
         :languages="languages"
         languages-in-expanded-panel
-        hide-semantic-graph-metrics
         :show-collection-filter="false"
         :semantic-graph-max-nodes="GRAPH_METRICS_MAX"
         class="w-full"
       />
-      <div
-        v-if="graphError"
-        class="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800"
-        role="alert"
-      >
-        {{ graphError }}
-      </div>
-    </div>
-
+      <Button variant="read" class="w-full !min-h-10" :disabled="!cyReady" @click="onSearchEnter">{{
+        t('semanticGraph.build')
+      }}</Button>
+    </section>
     <div
-      ref="cyContainerRef"
-      class="cy-shell min-h-[min(60dvh,22rem)] w-full shrink-0 rounded-lg border border-gray-200 bg-gradient-to-br from-slate-50 via-white to-slate-100/90 sm:min-h-[min(50vh,28rem)] md:min-h-[min(55vh,34rem)]"
-      aria-label="Semantic similarity graph"
-    />
-
-    <div
-      v-if="graphBuildParams"
-      class="shrink-0 grid grid-cols-2 gap-3 rounded-lg bg-white p-3 shadow-sm sm:grid-cols-3 md:grid-cols-5"
+      class="graph-frame relative flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-slate-50"
     >
-      <div class="flex min-w-0 flex-col">
-        <label class="filters-field-label" for="cf-sg-min-vote">{{
-          t('semanticGraph.minVote')
-        }}</label>
-        <Input
-          id="cf-sg-min-vote"
-          v-model.number="graphBuildParams.minVote"
-          type="number"
-          class="input-field h-8 w-full"
-          min="-999"
-          step="1"
+      <div class="relative min-h-0 flex-1">
+        <div
+          ref="cyContainerRef"
+          tabindex="0"
+          role="group"
+          :aria-label="t('semanticGraph.title')"
+          aria-describedby="graph-hint"
+          class="cy-shell absolute inset-0 focus-visible:outline focus-visible:-outline-offset-2 focus-visible:outline-blue-500"
+          @keydown="graphKey"
         />
+        <div
+          v-if="graphLoading"
+          class="absolute inset-0 flex items-center justify-center bg-white/50"
+          role="status"
+          :aria-label="t('semanticGraph.loading')"
+        >
+          <LoadingSpinner variant="inline" />
+        </div>
+        <div
+          v-else-if="graphError || !totalNodes"
+          class="absolute inset-x-3 top-3 rounded-lg bg-white p-3 text-center text-sm shadow-sm"
+          :class="graphError ? 'text-red-700' : 'text-slate-600'"
+          :role="graphError ? 'alert' : 'status'"
+        >
+          {{ graphError || t('semanticGraph.empty') }}
+        </div>
       </div>
-
-      <div class="flex min-w-0 flex-col">
-        <label class="filters-field-label" for="cf-sg-limit">{{
-          t('semanticGraph.nodeLimit')
-        }}</label>
-        <Input
-          id="cf-sg-limit"
-          v-model.number="graphBuildParams.graphLimit"
-          type="number"
-          class="input-field h-8 w-full"
-          min="1"
-          :max="GRAPH_METRICS_MAX"
-          step="1"
-        />
-      </div>
-
-      <div class="flex min-w-0 flex-col">
-        <label class="filters-field-label" for="cf-sg-k">{{ t('semanticGraph.kNeighbors') }}</label>
-        <Input
-          id="cf-sg-k"
-          v-model.number="graphBuildParams.kNeighbors"
-          type="number"
-          class="input-field h-8 w-full"
-          min="1"
-          max="30"
-          step="1"
-        />
-      </div>
-
-      <div class="flex min-w-0 flex-col">
-        <label class="filters-field-label" for="cf-sg-min-sim">{{
-          t('semanticGraph.minPairwiseSim')
-        }}</label>
-        <Input
-          id="cf-sg-min-sim"
-          v-model.number="graphBuildParams.minPairwiseSim"
-          type="number"
-          class="input-field h-8 w-full"
-          min="0"
-          max="1"
-          step="0.05"
-        />
+      <div
+        class="flex items-center justify-between gap-1 border-t border-slate-200 bg-white px-2 py-1"
+      >
+        <span class="min-w-0 text-xs tabular-nums text-slate-600">{{
+          t('semanticGraph.nodes', { visible: visibleNodes, total: totalNodes })
+        }}</span>
+        <div class="flex shrink-0 gap-1">
+          <button
+            v-for="tool in zoomTools"
+            :key="tool.label"
+            class="map-button"
+            :title="t(tool.label)"
+            :aria-label="t(tool.label)"
+            :disabled="
+              !totalNodes ||
+              (tool.factor < 1 && tool.factor > 0 && atMin) ||
+              (tool.factor > 1 && atMax)
+            "
+            @click="changeZoom(tool.factor)"
+          >
+            <component :is="tool.icon" :size="18" />
+          </button>
+        </div>
       </div>
     </div>
+    <p id="graph-hint" class="text-xs leading-snug text-slate-600">
+      {{ t('semanticGraph.description') }}
+    </p>
     <ModalComponent :show="!!previewDef" :title="previewModalTitle" @close="previewDef = null">
       <p v-if="previewDef?.type_name" class="mb-2 text-xs text-gray-500">
         {{ previewDef.type_name }}
@@ -172,14 +164,6 @@
         {{ t('semanticGraph.openEntry') }}
       </a>
     </ModalComponent>
-    <div
-      v-if="graphLoading"
-      class="pointer-events-none fixed inset-0 z-30 flex items-center justify-center bg-white/40"
-      aria-busy="true"
-      :aria-label="t('semanticGraph.loading')"
-    >
-      <LoadingSpinner variant="inline" />
-    </div>
   </div>
 </template>
 
@@ -187,7 +171,8 @@
 import LoadingSpinner from '@/components/LoadingSpinner.vue'
 import { blurLiveSearchAfterResults } from '@/utils/liveSearchBlur'
 import { Button, FileInput, Input, ExportIcon, ImportIcon } from '@packages/ui'
-import { RotateCcw } from '@lucide/vue'
+import { graphLevels, frameGraph, edgeLevels } from '@/utils/graphDetail'
+import { RotateCcw, Plus, Minus, Maximize2, SlidersHorizontal } from '@lucide/vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
@@ -249,44 +234,222 @@ const combinedFiltersModel = ref({
 
 const graphBuildParams = ref<SemanticGraphBuildParams>({
   minVote: 1,
-  graphLimit: 80,
+  graphLimit: GRAPH_METRICS_MAX,
   kNeighbors: 6,
   minPairwiseSim: 0.15,
 })
 
 const cyContainerRef = ref<HTMLDivElement | null>(null)
-const importInputRef = ref<HTMLInputElement | null>(null)
+const importInputRef = ref<{ input: HTMLInputElement | null } | null>(null)
 const cyReady = ref(false)
 let cy: Core | null = null
 
-const graphLoading = ref(false)
+const graphLoading = ref(true)
 const graphError = ref<string | null>(null)
 
 const graphMode = ref<'preview' | 'anchor'>('preview')
-const anchorNodeId = ref<string | null>(null)
+const optionsOpen = ref(false)
+const totalNodes = ref(0)
+const visibleNodes = ref(0)
+const atMin = ref(true)
+const atMax = ref(false)
+const zoomTools = [
+  { factor: 1 / 1.5, icon: Minus, label: 'semanticGraph.zoomOut' },
+  { factor: 0, icon: Maximize2, label: 'semanticGraph.fit' },
+  { factor: 1.5, icon: Plus, label: 'semanticGraph.zoomIn' },
+]
+let request: AbortController | undefined
+let levels: ReturnType<typeof graphLevels> = []
+let frame = 0
+let resizeObserver: ResizeObserver | undefined
+let disposed = false
+let linkZoom: number[] = []
+let paintedZoom = 0
+const paintedKinds = new Map<string, number>()
+let previewSeq = 0
 
-/**
- * Zoom level when the current LOD mode was entered (overview fit, or focus-neighborhood fit).
- * Compared only within the same mode — never across overview↔focus swaps.
- */
-let modeEntryZoom = 1
-/** Last focus valsi fetched for a zoom neighborhood (skip duplicate requests). */
-let activeFocusWord: string | null = null
-/** In-flight graph request id (drop stale responses). */
-let graphFetchSeq = 0
-let graphRenderInProgress = false
-/** Blocks zoom-triggered refetches while layout/fit runs; queues one follow-up. */
-let suppressZoomRefetch = false
-let pendingViewportRefetch = false
-let zoomRefetchTimer: ReturnType<typeof setTimeout> | null = null
-let suppressClearTimer: ReturnType<typeof setTimeout> | null = null
-let cyZoomPanHandler: (() => void) | null = null
+function paintLevel(core: Core) {
+  const z = core.zoom()
+  atMin.value = z <= core.minZoom() + 0.00001
+  atMax.value = z >= core.maxZoom() - 0.00001
+  const { x, y } = core.pan()
+  const w = core.width(),
+    h = core.height()
+  let count = 0
+  core.batch(() => {
+    for (const p of levels) {
+      const px = x + p.x * z,
+        py = y + p.y * z
+      const inside = px >= 8 && py >= 8 && px <= w - 8 && py <= h - 8
+      const label =
+        z >= p.labelAt && Math.min(px, w - px) >= p.width / 2 + 2 && Math.min(py, h - py) >= 17
+      const kind = z < p.dotAt ? 0 : label ? 2 : 1
+      if (inside && kind) count++
+      if (paintedKinds.get(p.id) === kind && (z === paintedZoom || !kind)) continue
+      paintedKinds.set(p.id, kind)
+      const node = core.getElementById(p.id)
+      // Keep true edge endpoints in the background without making suppressed
+      // nodes selectable or drawing a link between unrelated representatives.
+      if (!kind) {
+        node.style({ opacity: 0, events: 'no', width: 1, height: 1, 'border-width': 0 })
+        continue
+      }
+      const anchor = node.data('isAnchor') === 'yes'
+      node.style({
+        opacity: 1,
+        events: 'yes',
+        'corner-radius': 10 / z,
+        width: (label ? p.width : 14) / z,
+        height: (label ? 30 : 14) / z,
+        shape: label ? 'round-rectangle' : 'ellipse',
+        'text-opacity': label ? 1 : 0,
+        'font-size': (anchor ? 14 : 12) / z,
+        'text-max-width': (p.width - 14) / z,
+        'border-width': (anchor ? 2 : 1.4) / z,
+        'background-color': anchor ? '#0f766e' : label ? '#ffffff' : node.data('bgColor'),
+        'border-color': anchor ? '#115e59' : node.data('borderColor'),
+        color: anchor ? '#ffffff' : '#172534',
+      })
+    }
+    if (z !== paintedZoom) {
+      core.edges().forEach((edge, i) => {
+        const threshold = linkZoom[i]
+        if (z < threshold) {
+          if (!paintedZoom || paintedZoom >= threshold) edge.style('display', 'none')
+          return
+        }
+        edge.style({
+          display: 'element',
+          width: (edge.data('isAnchorEdge') === 'yes' ? 1.7 : 1.15) / z,
+        })
+      })
+    }
+    paintedZoom = z
+  })
+  visibleNodes.value = count
+}
 
-/** Zoom-in past this factor of mode-entry zoom → leave overview for a focus neighborhood. */
-const ZOOM_IN_FACTOR = 1.08
-/** Zoom-out below this factor of mode-entry zoom → leave focus and restore overview. */
-const ZOOM_OUT_FACTOR = 0.78
-const ZOOM_REFETCH_DEBOUNCE_MS = 200
+function schedulePaint() {
+  if (frame) return
+  frame = requestAnimationFrame(() => {
+    frame = 0
+    if (cy && levels.length) paintLevel(cy)
+  })
+}
+
+function fitMap(core: Core, initial = false) {
+  const bounds = frameGraph(levels, core.width(), core.height())
+  core.minZoom(bounds.zoom)
+  const center = levels.find((p) => core.getElementById(p.id).data('isAnchor') === 'yes')
+  const factor = initial && levels.length > 20 ? 1.55 : 1
+  const zoom = bounds.zoom * factor
+  const pan = { x: core.width() / 2, y: core.height() / 2 }
+  pan.x -= center && initial ? center.x * zoom : (pan.x - bounds.pan.x) * factor
+  pan.y -= center && initial ? center.y * zoom : (pan.y - bounds.pan.y) * factor
+  core.viewport({ zoom, pan })
+  schedulePaint()
+}
+
+function changeZoom(factor: number) {
+  if (!cy || !levels.length) return
+  if (!factor) {
+    fitMap(cy)
+    return
+  }
+  cy.zoom({
+    level: Math.max(cy.minZoom(), Math.min(cy.maxZoom(), cy.zoom() * factor)),
+    renderedPosition: { x: cy.width() / 2, y: cy.height() / 2 },
+  })
+}
+
+function graphKey(e: KeyboardEvent) {
+  if (!cy || e.metaKey || e.ctrlKey || e.altKey) return
+  switch (e.key) {
+    case '+':
+    case '=':
+      changeZoom(1.5)
+      break
+    case '-':
+      changeZoom(1 / 1.5)
+      break
+    case '0':
+    case 'Home':
+      changeZoom(0)
+      break
+    case 'ArrowRight':
+      cy.panBy({ x: -48, y: 0 })
+      break
+    case 'ArrowLeft':
+      cy.panBy({ x: 48, y: 0 })
+      break
+    case 'ArrowDown':
+      cy.panBy({ x: 0, y: -48 })
+      break
+    case 'ArrowUp':
+      cy.panBy({ x: 0, y: 48 })
+      break
+    default:
+      return
+  }
+  e.preventDefault()
+}
+
+function prepareMap(core: Core) {
+  const ctx = document.createElement('canvas').getContext('2d')
+  paintedKinds.clear()
+  paintedZoom = 0
+  const points = core.nodes().map((n) => {
+    const anchor = n.data('isAnchor') === 'yes'
+    if (ctx) ctx.font = anchor ? 'bold 14px sans-serif' : '600 12px sans-serif'
+    const width = Math.min(
+      142,
+      Math.max(46, Math.ceil(ctx?.measureText(String(n.data('label'))).width ?? 72) + 24)
+    )
+    return { id: n.id(), x: n.position('x'), y: n.position('y'), width }
+  })
+  const anchor = core.nodes('[isAnchor = "yes"]').first().id() ?? null
+  levels = graphLevels(points, anchor)
+  linkZoom = edgeLevels(
+    levels,
+    core.edges().map((e) => ({
+      source: e.source().id(),
+      target: e.target().id(),
+      similarity: Number(e.data('similarity')) || 0,
+    }))
+  )
+  totalNodes.value = levels.length
+  visibleNodes.value = 0
+  if (!levels.length) return
+  fitMap(core, true)
+  paintLevel(core)
+}
+
+async function loadGraph() {
+  if (!cy) return
+  const q = normalizeSearchQuery(searchQuery.value).trim()
+  request?.abort()
+  previewSeq++
+  previewDef.value = null
+  const current = new AbortController()
+  request = current
+  graphError.value = null
+  graphLoading.value = true
+  try {
+    const res = await fetchSemanticGraph(buildGraphParams({ preview: !q }), current.signal)
+    if (current.signal.aborted || !cy) return
+    graphMode.value = q ? 'anchor' : 'preview'
+    renderGraph(res.data, q)
+    if (q) void blurLiveSearchAfterResults(q)
+  } catch (e: unknown) {
+    if (current.signal.aborted) return
+    const err = e as { response?: { status?: number } }
+    graphError.value = t(
+      err.response?.status === 503 ? 'semanticGraph.errorDisabled' : 'semanticGraph.errorLoad'
+    )
+  } finally {
+    if (request === current) graphLoading.value = false
+  }
+}
 
 type PreviewDefinition = {
   valsiword?: string
@@ -317,20 +480,17 @@ const previewEntryHref = computed(() => {
   }).href
 })
 
-function buildGraphParams(opts?: { preview?: boolean; focus?: string }): Record<string, unknown> {
+function buildGraphParams(opts?: { preview?: boolean }): Record<string, unknown> {
   const f = combinedFiltersModel.value
   const preview = opts?.preview === true
   const g = graphBuildParams.value
-  const focus = opts?.focus?.trim() || ''
   const params: Record<string, unknown> = {
     min_vote: g.minVote,
     limit: Math.max(1, Math.min(GRAPH_METRICS_MAX, g.graphLimit)),
     k_neighbors: g.kNeighbors,
     min_similarity: g.minPairwiseSim,
   }
-  if (focus) {
-    params.focus = focus
-  } else if (preview) {
+  if (preview) {
     params.preview = true
   } else {
     params.search = normalizeSearchQuery(searchQuery.value).trim()
@@ -349,265 +509,10 @@ function buildGraphParams(opts?: { preview?: boolean; focus?: string }): Record<
   if (f.searchInPhrases === false) {
     params.search_in_phrases = false
   }
-  if (!preview && !focus && f.isSemantic === false) {
+  if (!preview && f.isSemantic === false) {
     params.semantic = false
   }
   return params
-}
-
-function detachCyZoomHandlers() {
-  if (cy && cyZoomPanHandler) {
-    cy.off('zoom', cyZoomPanHandler)
-    cy.off('pan', cyZoomPanHandler)
-    cyZoomPanHandler = null
-  }
-}
-
-function clearZoomRefetch() {
-  if (zoomRefetchTimer != null) {
-    clearTimeout(zoomRefetchTimer)
-    zoomRefetchTimer = null
-  }
-  if (suppressClearTimer != null) {
-    clearTimeout(suppressClearTimer)
-    suppressClearTimer = null
-  }
-  detachCyZoomHandlers()
-  anchorNodeId.value = null
-  activeFocusWord = null
-  modeEntryZoom = 1
-  pendingViewportRefetch = false
-  suppressZoomRefetch = false
-}
-
-function attachViewportHandlers(core: Core) {
-  detachCyZoomHandlers()
-  cyZoomPanHandler = () => {
-    if (!cy) return
-    applyZoomStabilizedNodeSizes(cy)
-    scheduleViewportRefetch()
-  }
-  core.on('zoom', cyZoomPanHandler)
-  core.on('pan', cyZoomPanHandler)
-}
-
-function beginZoomSuppress() {
-  suppressZoomRefetch = true
-  if (suppressClearTimer != null) {
-    clearTimeout(suppressClearTimer)
-    suppressClearTimer = null
-  }
-}
-
-function endZoomSuppress() {
-  suppressZoomRefetch = false
-  if (cy) modeEntryZoom = cy.zoom() || 1
-  if (pendingViewportRefetch) {
-    pendingViewportRefetch = false
-    scheduleViewportRefetch()
-  }
-}
-
-/** Valsi (word) on the node closest to the current viewport center. */
-function wordAtViewportCenter(core: Core): string | null {
-  const ext = core.extent()
-  const cx = (ext.x1 + ext.x2) / 2
-  const cy_ = (ext.y1 + ext.y2) / 2
-  let best: { word: string; d2: number } | null = null
-  core.nodes().forEach((n) => {
-    const p = n.position()
-    const dx = p.x - cx
-    const dy = p.y - cy_
-    const d2 = dx * dx + dy * dy
-    const word = String(n.data('word') ?? '').trim()
-    if (!word) return
-    if (!best || d2 < best.d2) best = { word, d2 }
-  })
-  return best?.word ?? null
-}
-
-function applyZoomStabilizedNodeSizes(core: Core) {
-  const z = Math.max(0.12, Math.min(core.zoom(), 6))
-  const inv = 1 / z
-  const base = 28 * inv
-  const anchorBase = 78 * inv
-  const fs = 10 * inv
-  const afs = 14 * inv
-  const anchorBorder = 5 * inv
-  core
-    .style()
-    .selector('node')
-    .style({ width: base, height: base, 'font-size': fs })
-    .selector('node[isAnchor = "yes"]')
-    .style({
-      width: anchorBase,
-      height: anchorBase,
-      'font-size': afs,
-      'font-weight': 700,
-      'border-width': anchorBorder,
-    })
-    .update()
-}
-
-async function restoreBaseGraph(seq: number) {
-  if (graphMode.value === 'preview' || !normalizeSearchQuery(searchQuery.value).trim()) {
-    graphMode.value = 'preview'
-    const res = await fetchSemanticGraph(buildGraphParams({ preview: true }))
-    if (seq !== graphFetchSeq || !cy) return
-    await renderGraph(res.data, 'preview')
-  } else {
-    const q = normalizeSearchQuery(searchQuery.value).trim()
-    const res = await fetchSemanticGraph(buildGraphParams({ preview: false }))
-    if (seq !== graphFetchSeq || !cy) return
-    await renderGraph(res.data, 'anchor', q)
-  }
-}
-
-/** After zoom/pan settles: neighborhood of the center word, or restore overview when zoomed out. */
-async function refetchForViewport() {
-  if (!cy || graphRenderInProgress) return
-  if (suppressZoomRefetch) {
-    pendingViewportRefetch = true
-    return
-  }
-
-  const z = cy.zoom() || 1
-  const entry = modeEntryZoom || 1
-  const focus = wordAtViewportCenter(cy)
-
-  // --- Focus mode: zoom out → overview; pan/zoom to a new center → new neighborhood ---
-  if (activeFocusWord != null) {
-    if (z <= entry * ZOOM_OUT_FACTOR) {
-      activeFocusWord = null
-      const seq = ++graphFetchSeq
-      graphRenderInProgress = true
-      graphLoading.value = true
-      try {
-        await restoreBaseGraph(seq)
-      } catch {
-        /* keep previous graph */
-      } finally {
-        if (seq === graphFetchSeq) graphLoading.value = false
-        graphRenderInProgress = false
-      }
-      return
-    }
-
-    if (!focus) return
-    if (activeFocusWord.toLowerCase() === focus.toLowerCase()) return
-
-    const seq = ++graphFetchSeq
-    graphRenderInProgress = true
-    activeFocusWord = focus
-    graphLoading.value = true
-    try {
-      const res = await fetchSemanticGraph(buildGraphParams({ focus }))
-      if (seq !== graphFetchSeq || !cy) return
-      await renderGraph(res.data, 'anchor', focus)
-    } catch (e: unknown) {
-      activeFocusWord = null
-      const err = e as { response?: { data?: { error?: string } } }
-      const msg = err.response?.data?.error
-      if (typeof msg === 'string' && msg.trim()) graphError.value = msg
-    } finally {
-      if (seq === graphFetchSeq) graphLoading.value = false
-      graphRenderInProgress = false
-    }
-    return
-  }
-
-  // --- Overview mode: zoom in past threshold → focus neighborhood of center word ---
-  if (z < entry * ZOOM_IN_FACTOR) return
-  if (!focus) return
-
-  const seq = ++graphFetchSeq
-  graphRenderInProgress = true
-  activeFocusWord = focus
-  graphLoading.value = true
-  try {
-    const res = await fetchSemanticGraph(buildGraphParams({ focus }))
-    if (seq !== graphFetchSeq || !cy) return
-    await renderGraph(res.data, 'anchor', focus)
-  } catch (e: unknown) {
-    activeFocusWord = null
-    const err = e as { response?: { data?: { error?: string } } }
-    const msg = err.response?.data?.error
-    if (typeof msg === 'string' && msg.trim()) graphError.value = msg
-  } finally {
-    if (seq === graphFetchSeq) graphLoading.value = false
-    graphRenderInProgress = false
-  }
-}
-
-function scheduleViewportRefetch() {
-  if (!cy) return
-  if (suppressZoomRefetch) {
-    pendingViewportRefetch = true
-    return
-  }
-  if (zoomRefetchTimer != null) clearTimeout(zoomRefetchTimer)
-  zoomRefetchTimer = setTimeout(() => {
-    zoomRefetchTimer = null
-    void refetchForViewport()
-  }, ZOOM_REFETCH_DEBOUNCE_MS)
-}
-
-async function loadPreviewGraph() {
-  if (!cyReady.value || !cy) {
-    graphError.value = t('semanticGraph.errorNotReady')
-    return
-  }
-  graphError.value = null
-  graphLoading.value = true
-  try {
-    clearZoomRefetch()
-    graphMode.value = 'preview'
-    graphFetchSeq++
-    const res = await fetchSemanticGraph(buildGraphParams({ preview: true }))
-    await renderGraph(res.data, 'preview')
-  } catch (e: unknown) {
-    const err = e as { response?: { data?: { error?: string }; status?: number } }
-    const msg =
-      err.response?.data?.error ??
-      (err.response?.status === 503 ? t('semanticGraph.errorDisabled') : null) ??
-      t('semanticGraph.errorLoad')
-    graphError.value = typeof msg === 'string' ? msg : t('semanticGraph.errorLoad')
-  } finally {
-    graphLoading.value = false
-  }
-}
-
-async function buildGraph() {
-  if (!cyReady.value || !cy) {
-    graphError.value = t('semanticGraph.errorNotReady')
-    return
-  }
-  const q = normalizeSearchQuery(searchQuery.value).trim()
-  if (!q) {
-    graphError.value = t('semanticGraph.errorNeedSearch')
-    return
-  }
-  graphError.value = null
-  graphLoading.value = true
-  try {
-    clearZoomRefetch()
-    graphMode.value = 'anchor'
-    const seq = ++graphFetchSeq
-    graphRenderInProgress = true
-    const res = await fetchSemanticGraph(buildGraphParams({ preview: false }))
-    if (seq !== graphFetchSeq) return
-    await renderGraph(res.data, 'anchor', q)
-  } catch (e: unknown) {
-    const err = e as { response?: { data?: { error?: string }; status?: number } }
-    const msg =
-      err.response?.data?.error ??
-      (err.response?.status === 503 ? t('semanticGraph.errorDisabled') : null) ??
-      t('semanticGraph.errorLoad')
-    graphError.value = typeof msg === 'string' ? msg : t('semanticGraph.errorLoad')
-  } finally {
-    graphLoading.value = false
-    graphRenderInProgress = false
-  }
 }
 
 const SEARCH_DEBOUNCE_MS = 450
@@ -621,24 +526,11 @@ function cancelSearchDebounce() {
   }
 }
 
-async function runDebouncedSearchBuild() {
-  if (!cyReady.value || !cy) return
-  const q = normalizeSearchQuery(searchQuery.value).trim()
-  if (!q) {
-    graphError.value = null
-    await loadPreviewGraph()
-    return
-  }
-  await buildGraph()
-  // Graph for this query is displayed: release the search box focus (closes the mobile keyboard).
-  void blurLiveSearchAfterResults(q)
-}
-
 function scheduleSearchBuild() {
   cancelSearchDebounce()
   searchDebounceTimer = setTimeout(() => {
     searchDebounceTimer = null
-    void runDebouncedSearchBuild()
+    void loadGraph()
     syncSearchQueryToRoute()
   }, SEARCH_DEBOUNCE_MS)
 }
@@ -672,6 +564,7 @@ watch(
 )
 
 watch(searchQuery, () => {
+  request?.abort()
   scheduleSearchBuild()
 })
 
@@ -688,7 +581,8 @@ watch(
 
 function onSearchEnter() {
   cancelSearchDebounce()
-  void buildGraph()
+  optionsOpen.value = false
+  void loadGraph()
   syncSearchQueryToRoute()
 }
 
@@ -697,7 +591,7 @@ async function onResetClick() {
   await nextTick()
   cancelSearchDebounce()
   syncSearchQueryToRoute()
-  await loadPreviewGraph()
+  await loadGraph()
 }
 
 const isResetDisabled = computed(() => graphMode.value === 'preview' && !searchQuery.value.trim())
@@ -826,95 +720,31 @@ function elementsFromApi(data: SemanticGraphApiPayload, anchorId: string | null)
   return [...nodes, ...edges]
 }
 
-async function renderGraph(
-  apiData: SemanticGraphApiPayload,
-  mode: 'preview' | 'anchor',
-  anchorSearchTrim = ''
-) {
-  if (!cy || !cyContainerRef.value) return
-  detachCyZoomHandlers()
+function renderGraph(data: SemanticGraphApiPayload, q: string) {
+  if (!cy) return
+  const anchor = q ? pickAnchorNodeId(data.nodes, q) : null
+  levels = []
   cy.elements().remove()
-  const anchorId = mode === 'anchor' ? pickAnchorNodeId(apiData.nodes, anchorSearchTrim) : null
-  anchorNodeId.value = anchorId
-  const els = elementsFromApi(apiData, anchorId)
-  if (els.length === 0) {
-    // Keep interaction alive even on empty responses.
-    attachViewportHandlers(cy)
-    endZoomSuppress()
-    return
-  }
-  cy.add(els)
-  ensureNodePaletteColors(cy)
-
-  beginZoomSuppress()
-
-  let finished = false
-  const finishLayout = () => {
-    if (finished || !cy) return
-    finished = true
-    cy.fit(undefined, 32)
-    modeEntryZoom = cy.zoom() || 1
-    applyZoomStabilizedNodeSizes(cy)
-    attachViewportHandlers(cy)
-    // Layout animation / fit can still emit zoom briefly — clear suppress after a short settle.
-    if (suppressClearTimer != null) clearTimeout(suppressClearTimer)
-    suppressClearTimer = setTimeout(() => {
-      suppressClearTimer = null
-      endZoomSuppress()
-    }, 120)
-  }
-
-  // fcose/layoutstop can fail to fire in edge cases — never leave suppress stuck on.
-  if (suppressClearTimer != null) clearTimeout(suppressClearTimer)
-  suppressClearTimer = setTimeout(() => {
-    finishLayout()
-  }, 2000)
-
-  try {
-    if (mode === 'anchor' && anchorId) {
-      const layoutOpts = {
-        name: 'fcose',
-        quality: 'proof',
-        randomize: true,
-        animate: true,
-        animationDuration: 450,
-        fit: false,
-        padding: 32,
-        nodeRepulsion: () => 18000,
-        idealEdgeLength: (edge: { data: (k: string) => unknown }) => {
-          const s = Number(edge.data('similarity')) || 0
-          const isAnchorEdge = edge.data('isAnchorEdge') === 'yes'
-          const base = 70 + 250 * (1 - Math.max(0, Math.min(1, s)))
-          return isAnchorEdge ? base * 0.78 : base
-        },
-        edgeElasticity: 0.2,
-        gravity: 0.25,
-        gravityRangeCompound: 1.5,
-        nodeSeparation: 90,
-        nestingFactor: 0.9,
-        numIter: 3500,
-        tile: false,
-        fixedNodeConstraint: [{ nodeId: anchorId, position: { x: 0, y: 0 } }],
-      } as unknown as LayoutOptions
-      const layout = cy.layout(layoutOpts)
-      layout.one('layoutstop', finishLayout)
-      layout.run()
-    } else {
-      const layout = cy.layout({
-        name: 'fcose',
-        quality: 'default',
-        randomize: true,
-        animate: true,
-        animationDuration: 350,
-        fit: false,
-        padding: 16,
-      } as LayoutOptions)
-      layout.one('layoutstop', finishLayout)
-      layout.run()
+  cy.add(elementsFromApi(data, anchor))
+  if (cy.nodes().length > 1) {
+    const layout = {
+      name: 'fcose',
+      quality: 'default',
+      randomize: true,
+      animate: false,
+      fit: false,
+      nodeRepulsion: () => 11000,
+      idealEdgeLength: (edge: { data: (key: string) => unknown }) =>
+        60 + 220 * (1 - Math.max(0, Math.min(1, Number(edge.data('similarity')) || 0))),
+      ...(anchor ? { fixedNodeConstraint: [{ nodeId: anchor, position: { x: 0, y: 0 } }] } : {}),
+    } as unknown as LayoutOptions
+    try {
+      cy.layout(layout).run()
+    } catch {
+      cy.layout({ name: 'grid', fit: false, spacingFactor: 2 }).run()
     }
-  } catch {
-    finishLayout()
   }
+  prepareMap(cy)
 }
 
 async function initCy() {
@@ -922,12 +752,13 @@ async function initCy() {
   if (!container) return
   const cytoscape = (await import('cytoscape')).default
   const fcose = (await import('cytoscape-fcose')).default
+  if (disposed) return
   cytoscape.use(fcose)
 
   cy = cytoscape({
     container,
-    wheelSensitivity: 0.45,
-    minZoom: 0.05,
+    autoungrabify: true,
+    minZoom: 0.001,
     maxZoom: 10,
     userZoomingEnabled: true,
     userPanningEnabled: true,
@@ -942,10 +773,12 @@ async function initCy() {
           label: 'data(label)',
           'font-size': '10px',
           'font-weight': 500,
-          'text-wrap': 'wrap',
+          'font-family': 'sans-serif',
+          'text-valign': 'center',
+          'text-wrap': 'ellipsis',
           'text-max-width': '80px',
           color: '#0f172a',
-          'text-outline-width': 3,
+          'text-outline-width': 0,
           'text-outline-color': '#ffffff',
           'text-outline-opacity': 0.95,
           width: 26,
@@ -955,16 +788,16 @@ async function initCy() {
       {
         selector: 'edge',
         style: {
-          'curve-style': 'bezier',
-          'line-color': '#c7d2e0',
-          opacity: 0.88,
+          'curve-style': 'straight',
+          'line-color': '#94a9c2',
+          opacity: 0.43,
           width: 'mapData(similarity, 0.15, 1, 1, 4.5)',
         },
       },
       {
         selector: 'edge[isAnchorEdge = "yes"]',
         style: {
-          'line-color': '#94a3b8',
+          'line-color': '#0d9488',
           opacity: 0.95,
           width: 'mapData(similarity, 0.15, 1, 2.5, 7)',
         },
@@ -980,7 +813,7 @@ async function initCy() {
       {
         selector: 'node[isAnchor = "yes"]',
         style: {
-          'border-width': 4,
+          'font-weight': 700,
           'border-color': '#15803d',
         },
       },
@@ -988,22 +821,60 @@ async function initCy() {
     elements: [],
   })
 
-  cy.on('tap', 'node', async (evt) => {
-    const n = evt.target
+  cy.on('zoom pan', schedulePaint)
+  let previousWidth = cy.width(),
+    previousHeight = cy.height()
+  resizeObserver = new ResizeObserver(() => {
+    if (!cy || !container.clientWidth || !container.clientHeight) return
+    cy.resize()
+    const width = cy.width(),
+      height = cy.height()
+    if (width === previousWidth && height === previousHeight) return
+    if (levels.length) {
+      if (atMin.value) fitMap(cy)
+      else {
+        const bounds = frameGraph(levels, width, height)
+        cy.minZoom(bounds.zoom)
+        cy.panBy({ x: (width - previousWidth) / 2, y: (height - previousHeight) / 2 })
+        if (cy.zoom() < bounds.zoom) fitMap(cy)
+      }
+    }
+    previousWidth = width
+    previousHeight = height
+  })
+  resizeObserver.observe(container)
+
+  cy.on('tap', async (evt) => {
+    if (!cy) return
+    let n = evt.target
+    if (n === cy) {
+      // A 14px dot gets a larger touch target, resolving overlaps by distance.
+      const { x, y } = evt.renderedPosition
+      const pan = cy.pan(),
+        z = cy.zoom()
+      let nearest = 15
+      for (const p of levels) {
+        if (paintedKinds.get(p.id) !== 1) continue
+        const d = Math.hypot(x - pan.x - p.x * z, y - pan.y - p.y * z)
+        if (d < nearest) {
+          nearest = d
+          n = cy.getElementById(p.id)
+        }
+      }
+    }
+    if (n === cy || !n.isNode()) return
+    const seq = ++previewSeq
     const defId = n.data('definitionid') as number | undefined
     if (defId == null) return
     previewDef.value = { valsiword: n.data('word'), definition: '', langid: undefined }
     try {
       const res = await getDefinition(defId)
-      previewDef.value = res.data
+      if (seq === previewSeq && previewDef.value) previewDef.value = res.data
     } catch {
-      graphError.value = t('semanticGraph.errorPreview')
-    }
-  })
-
-  cy.on('tap', (evt) => {
-    if (evt.target === cy) {
-      previewDef.value = null
+      if (seq === previewSeq && previewDef.value) {
+        previewDef.value = null
+        graphError.value = t('semanticGraph.errorPreview')
+      }
     }
   })
 
@@ -1027,7 +898,7 @@ function exportGraphFile() {
 }
 
 function triggerImport() {
-  importInputRef.value?.click()
+  importInputRef.value?.input?.click()
 }
 
 function onImportFile(ev: Event) {
@@ -1035,7 +906,14 @@ function onImportFile(ev: Event) {
   const file = input.files?.[0]
   input.value = ''
   if (!file || !cy) return
+  if (file.size > 8 * 1024 * 1024) {
+    graphError.value = t('semanticGraph.errorImport')
+    return
+  }
   const reader = new FileReader()
+  reader.onerror = () => {
+    graphError.value = t('semanticGraph.errorImport')
+  }
   reader.onload = () => {
     try {
       const parsed = JSON.parse(String(reader.result)) as {
@@ -1044,16 +922,55 @@ function onImportFile(ev: Event) {
         zoom?: number
         pan?: { x: number; y: number }
       }
-      if (!parsed.elements?.length) return
-      clearZoomRefetch()
+      if (!cy) return
+      if (parsed.v != null && parsed.v !== 1) throw new TypeError()
+      if (
+        !Array.isArray(parsed.elements) ||
+        !parsed.elements.length ||
+        parsed.elements.length > 6400
+      )
+        throw new TypeError()
+      const nodes = parsed.elements.filter((el) => el.data.source == null)
+      if (
+        !nodes.length ||
+        nodes.length > GRAPH_METRICS_MAX ||
+        nodes.some(
+          (n) =>
+            typeof n.data.id !== 'string' ||
+            !Number.isFinite(n.position?.x) ||
+            !Number.isFinite(n.position?.y)
+        )
+      )
+        throw new TypeError()
+      const ids = new Set(nodes.map((n) => n.data.id))
+      if (
+        ids.size !== nodes.length ||
+        parsed.elements.some(
+          ({ data }) => data.source != null && (!ids.has(data.source) || !ids.has(data.target))
+        )
+      )
+        throw new TypeError()
+      cancelSearchDebounce()
+      request?.abort()
+      graphError.value = null
+      graphLoading.value = false
       graphMode.value = 'preview'
-      cy!.elements().remove()
-      cy!.add(parsed.elements as ElementDefinition[])
-      ensureNodePaletteColors(cy!)
-      cy!.layout({ name: 'preset', fit: true, padding: 16 }).run()
-      if (typeof parsed.zoom === 'number') cy!.zoom(parsed.zoom)
-      if (parsed.pan && typeof parsed.pan.x === 'number' && typeof parsed.pan.y === 'number') {
-        cy!.pan(parsed.pan)
+      levels = []
+      cy.elements().remove()
+      cy.add(parsed.elements.map(({ data, position }) => ({ data, position })))
+      ensureNodePaletteColors(cy)
+      prepareMap(cy)
+      if (
+        parsed.zoom &&
+        Number.isFinite(parsed.zoom) &&
+        parsed.pan &&
+        Number.isFinite(parsed.pan.x) &&
+        Number.isFinite(parsed.pan.y)
+      ) {
+        cy.viewport({
+          zoom: Math.min(cy.maxZoom(), Math.max(cy.minZoom(), parsed.zoom)),
+          pan: parsed.pan,
+        })
       }
     } catch {
       graphError.value = t('semanticGraph.errorImport')
@@ -1070,17 +987,15 @@ onMounted(async () => {
     graphError.value = t('semanticGraph.errorLanguages')
   }
   await initCy()
-  const initialQ = normalizeSearchQuery(searchQuery.value).trim()
-  if (initialQ) {
-    await buildGraph()
-  } else {
-    await loadPreviewGraph()
-  }
+  await loadGraph()
 })
 
 onBeforeUnmount(() => {
+  disposed = true
   cancelSearchDebounce()
-  clearZoomRefetch()
+  request?.abort()
+  resizeObserver?.disconnect()
+  if (frame) cancelAnimationFrame(frame)
   if (cy) {
     cy.destroy()
     cy = null
@@ -1090,44 +1005,48 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-.cy-shell :deep(canvas[data-id='layer0-selectbox']) {
-  left: unset !important;
-  top: unset !important;
-}
-
-.cy-shell :deep(canvas) {
-  border-radius: 0.5rem;
-}
-
 .semantic-graph-root {
   position: relative;
+  background: #fff;
 }
-
+.graph-frame {
+  height: clamp(320px, calc(100dvh - 224px), 960px);
+  background:
+    radial-gradient(circle, #dce5ef 0.8px, transparent 1px) 0 0/18px 18px,
+    #f8fafc;
+}
+.cy-shell {
+  touch-action: none;
+}
+.map-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid #d5dfe9;
+  background: white;
+  border-radius: 12px;
+  font-size: 13px;
+  color: #254461;
+}
+.map-button:hover:not(:disabled),
+.map-button[aria-expanded='true'] {
+  background: #e6f4fa;
+  color: #035b78;
+  border-color: #94cbd9;
+}
+.map-button:disabled {
+  opacity: 0.42;
+}
+.map-button:focus-visible {
+  outline: 2px solid #0284c7;
+}
 .sg-search-input::-webkit-search-cancel-button,
 .sg-search-input::-webkit-search-decoration {
   -webkit-appearance: none;
   appearance: none;
-}
-
-/** Join Export/Import as a forced segmented pair while preserving each button's semantic palette
- *  (brandbook §6.3: distinct roles `read` vs `insert`; stock `.btn-group-forced` rule only targets
- *  `.ui-btn--group-item`, so geometry is applied locally to non-group-item segments). */
-.sg-io-group .sg-io-segment {
-  position: relative;
-  border-radius: 0;
-  margin-left: -1px;
-}
-.sg-io-group .sg-io-segment:first-child {
-  margin-left: 0;
-  border-top-left-radius: 9999px;
-  border-bottom-left-radius: 9999px;
-}
-.sg-io-group .sg-io-segment:last-of-type {
-  border-top-right-radius: 9999px;
-  border-bottom-right-radius: 9999px;
-}
-.sg-io-group .sg-io-segment:hover,
-.sg-io-group .sg-io-segment:focus-visible {
-  z-index: 1;
 }
 </style>

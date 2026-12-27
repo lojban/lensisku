@@ -75,7 +75,12 @@
   },
   "semanticGraph": {
     "title": "语义图",
-    "description": "探索在嵌入空间中定义相近的词。打开页面会自动加载概览图：按词类选取高票样本并以相似度连边；输入词或短语。可缩放、平移；点按节点查看简要释义。",
+    "description": "缩小查看全图，放大显示相邻词语。点按词语查看释义。",
+    "zoomIn": "放大",
+    "zoomOut": "缩小",
+    "fit": "显示全图",
+    "nodes": "节点 {visible} / {total}",
+    "empty": "没有符合这些条件的词语。",
     "overview": "概览图",
     "reset": "重置",
     "anchorPlaceholder": "输入词或短语…",

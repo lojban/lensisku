@@ -75,7 +75,12 @@
   },
   "semanticGraph": {
     "title": "smuni grafu",
-    "description": "ko catlu lo valsi poi lo smuni nacmei pe lo vlavelcki be ke'a cu jibni lo drata smuni nacmei .i le samtci cu zmiku samymo'i lo cfari grafu .i lo mokca cu sinxa lo se cuxna vreji poi so'i pilno cu zanru ke'a .i lo valsi cu cmima lo vrici klesi .i lo mokca cu jorne lo drata mokca ma'i lo ni simsa .i ko samci'a lo valsi .a lo valsi girzu tezu'e lo nu cuxna lo midju be le grafu .i ko zengau lo pixra lo ka barda .i ca lo nu do sisti kei le samtci cu za'ure'u zbasu lo grafu poi lo valsi pe lo midju be lo canko cu midju ke'a .i lo nilzilcmi be lo'i mokca na zmadu lo se curmi jimte .i ko jdikygau lo pixra lo ka barda tezu'e lo nu za'ure'u viska lo cfari grafu .i ko samcu'a lo mokca tezu'e lo nu purzga lo vlavelcki",
+    "description": "ko cmagau te zu'e lo nu viska lo mulno .i ko bragau te zu'e lo nu viska lo jibni valsi .i ko cuxna lo valsi te zu'e lo nu viska lo velcki",
+    "zoomIn": "bragau",
+    "zoomOut": "cmagau",
+    "fit": "jarco lo mulno",
+    "nodes": "{visible} fi'u {total} jipno",
+    "empty": "no valsi cu mapti",
     "overview": "cfari grafu",
     "reset": "xruti fi lo cfari tcini",
     "anchorPlaceholder": "ko samci'a lo valsi .a lo valsi girzu…",

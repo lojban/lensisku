@@ -150,6 +150,14 @@ These are the rules the lensisku backend follows, why, and where they are (or ar
 - Header navigation uses disclosure buttons with native Tab order. Escape returns focus to
   the toggle, and leaving a disclosure closes it. The mobile course drawer is a modal dialog,
   so focus stays inside until it closes. Study shortcuts defer to navigation controls.
+- The semantic graph lays out each search or overview once. Similarity sets the preferred
+  edge length. The resulting two-dimensional distances are approximate. Viewport gestures
+  never change the query, replace the layout or fetch a new neighbourhood. Build a nested
+  sequence of dots and labels in model coordinates, keeping the anchor first. At each
+  zoom level reserve space for labels in screen pixels and skip intermediate dots that
+  cannot fit. A partially clipped label becomes a dot at the edge of the viewport.
+  Show a maximum spanning forest at low zoom, then reveal additional similarity links when
+  both endpoints fit. Export all original links and nodes, including suppressed ones.
 - Dictionary search uses the full page with its advanced filters and inline results. The header link
   and opt-in shortcut focus the same field. By default all browser shortcuts remain available.
   Search preferences live in the navigation menu and are available to guests.
