@@ -31,6 +31,29 @@ html:not([data-button-theme]) .btn-group-forced .ui-btn--group-item:nth-last-chi
   border-bottom-right-radius: 9999px;
 }
 
+/* Keep the translated search actions and their loading placeholders aligned.
+ * The two toolbar groups otherwise add 48px of empty horizontal gutters. */
+.filters {
+  container: search-filters / inline-size;
+}
+
+@container search-filters (max-width: 46rem) {
+  .filters-bar-row > .filters-bar-actions > .btn-group-forced {
+    padding-inline: 0;
+  }
+}
+
+@container search-filters (max-width: 21rem) {
+  .filters-bar-row > .filters-bar-actions {
+    gap: 4px;
+  }
+
+  .filters-bar-actions > .btn-group-forced > :is(button.ui-btn--group-item, div) {
+    padding-inline: clamp(4px, calc(16cqi - 40px), 12px);
+    gap: 4px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .toggle-switch,
   .toggle-switch-thumb {

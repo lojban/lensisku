@@ -240,6 +240,7 @@
 ## Non-functional requirements
 - [ ] user-friendliness for non-logged in users
 - [ ] mobile-friendly
+    - [ ] Stabilize the notice and pagination during search hydration. Check delayed responses, font loading and the transition from the static home page to query results.
 - [ ] security
     - [ ] rate-limiting by ip via Redis
     - [ ] rate-limiting of mail messages

@@ -6,7 +6,7 @@
       <div
         v-if="!languagesInExpandedPanel"
         class="filters-primary-selects"
-        :class="{ '!grid-cols-1 sm:!w-80 sm:!flex-none': !showCollectionFilter }"
+        :class="{ '!grid-cols-1 sm:max-w-80': !showCollectionFilter }"
       >
         <MultiSelectDropdown
           v-model="selectedLangs"

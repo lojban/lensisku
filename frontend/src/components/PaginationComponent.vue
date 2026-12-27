@@ -5,7 +5,7 @@
       <div :class="docked ? 'feed-page__footer-inner' : 'contents'">
         <div :class="docked ? 'feed-page__pagination' : 'contents'">
           <div
-            class="pagination-bar"
+            class="pagination-bar max-md:!justify-center"
             :role="compact ? 'navigation' : undefined"
             :aria-label="compact ? t('listing.pages') : undefined"
             :class="{
@@ -14,7 +14,7 @@
             }"
             v-bind="docked ? {} : $attrs"
           >
-            <p v-if="showSummary && !compact" class="pagination-bar__summary">
+            <p v-if="showSummary && !compact" class="pagination-bar__summary max-md:sr-only">
               {{ t('pagination.showing') }}
               <span class="font-medium">{{ paginationStart }}</span>
               {{ t('pagination.to') }}
@@ -49,8 +49,14 @@
                 "
                 @click="go('prev')"
               >
-                <ChevronLeft v-if="compact" class="h-4 w-4" aria-hidden="true" />
-                <span :class="{ 'hidden lg:inline': compact }">{{ t('pagination.previous') }}</span>
+                <ChevronLeft
+                  class="h-4 w-4 shrink-0"
+                  :class="{ 'min-[480px]:hidden': !compact }"
+                  aria-hidden="true"
+                />
+                <span class="hidden" :class="compact ? 'lg:inline' : 'min-[480px]:inline'">{{
+                  t('pagination.previous')
+                }}</span>
               </Button>
               <form
                 v-if="compact"
@@ -76,9 +82,14 @@
                 <span>/ {{ totalPages }}</span>
               </form>
               <span v-else class="text-sm text-gray-600 whitespace-nowrap">
-                {{
-                  t('pagination.page', { currentPage: currentPage, totalPages: totalPages || 1 })
-                }}
+                <span class="min-[480px]:hidden tabular-nums" aria-hidden="true"
+                  >{{ currentPage }} / {{ totalPages || 1 }}</span
+                >
+                <span class="sr-only min-[480px]:not-sr-only">
+                  {{
+                    t('pagination.page', { currentPage: currentPage, totalPages: totalPages || 1 })
+                  }}</span
+                >
               </span>
               <Button
                 variant="neutral"
@@ -94,8 +105,14 @@
                 "
                 @click="go('next')"
               >
-                <span :class="{ 'hidden lg:inline': compact }">{{ t('pagination.next') }}</span>
-                <ChevronRight v-if="compact" class="h-4 w-4" aria-hidden="true" />
+                <span class="hidden" :class="compact ? 'lg:inline' : 'min-[480px]:inline'">{{
+                  t('pagination.next')
+                }}</span>
+                <ChevronRight
+                  class="h-4 w-4 shrink-0"
+                  :class="{ 'min-[480px]:hidden': !compact }"
+                  aria-hidden="true"
+                />
               </Button>
               <Button
                 v-if="compact"

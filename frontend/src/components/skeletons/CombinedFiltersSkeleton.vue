@@ -4,7 +4,7 @@
     <div class="filters-bar-row">
       <div
         class="filters-primary-selects"
-        :class="{ '!grid-cols-1 sm:!w-80 sm:!flex-none': !showCollectionFilter }"
+        :class="{ '!grid-cols-1 sm:max-w-80': !showCollectionFilter }"
       >
         <div
           class="dropdown-trigger pointer-events-none bg-gray-100 border-gray-200 w-full min-w-0"

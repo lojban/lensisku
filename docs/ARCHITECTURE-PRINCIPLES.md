@@ -153,6 +153,9 @@ These are the rules the lensisku backend follows, why, and where they are (or ar
 - Dictionary search uses the full page with its advanced filters and inline results. The header link
   and opt-in shortcut focus the same field. By default all browser shortcuts remain available.
   Search preferences live in the navigation menu and are available to guests.
+  Shared filters and their placeholders size the gaps and padding to the available column.
+  Keep both mode and reset labels visible. Below 480 px the pager uses arrows and a numeric
+  count, retaining localized names for assistive technology and space for the floating button.
 - Opening login preserves the current history
   entry. On success, return to that entry or replace login with the requested protected
   route, keeping its query and fragment. Direct login falls back to home.
