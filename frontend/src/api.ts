@@ -216,12 +216,13 @@ export const getBulkImportClients = () => api.get('/jbovlaste/bulk-import/client
 export const getBulkImportClientDefinitions = (
   clientId: string | number,
   params?: Record<string, unknown>
-) => api.get(`/jbovlaste/bulk-import/clients/${clientId}/definitions`, { params })
+) =>
+  api.get(`/jbovlaste/bulk-import/clients/${encodeURIComponent(clientId)}/definitions`, { params })
 
 export const cancelBulkImport = (clientId: string | number) =>
-  api.post(`/jbovlaste/bulk-import/cancel/${clientId}`)
+  api.post(`/jbovlaste/bulk-import/cancel/${encodeURIComponent(clientId)}`)
 export const deleteBulkDefinitions = (clientId: string | number) =>
-  api.post(`/jbovlaste/bulk-import/delete/${clientId}`)
+  api.post(`/jbovlaste/bulk-import/delete/${encodeURIComponent(clientId)}`)
 
 export const getThread = (params?: Record<string, unknown>) => api.get('/mail/thread', { params })
 

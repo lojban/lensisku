@@ -1,226 +1,181 @@
 <template>
-  <div class="container mx-auto p-4">
-    <h1 class="text-2xl font-bold mb-4">{{ t('bulkImportClients.title') }}</h1>
-
-    <div v-if="loadingClients" class="text-center">
-      <p>{{ t('bulkImportClients.loadingGroups') }}</p>
-      <!-- Add a spinner or loading animation if available -->
-    </div>
-
-    <div
-      v-else-if="clientsError"
-      class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded relative mb-4"
-      role="alert"
-    >
-      <strong class="font-bold">{{ t('bulkImportClients.errorTitle') }}</strong>
-      <span class="block sm:inline"> {{ clientsError }}</span>
-    </div>
-
-    <div v-else-if="clients.length === 0" class="text-center text-gray-500">
-      {{ t('bulkImportClients.noGroups') }}
-    </div>
-
-    <div v-else>
-      <ul class="space-y-4">
-        <li v-for="client in clients" :key="client.client_id" class="border rounded p-4 shadow">
-          <div
-            class="flex justify-between items-center cursor-pointer"
-            @click="toggleClient(client.client_id)"
+  <div class="flex flex-col h-full min-h-0 overflow-auto pt-3">
+    <header class="shrink-0 px-3 mb-2">
+      <RouterLink
+        class="inline-flex items-center gap-1 min-h-11 text-sm text-nav-link hover:underline"
+        :to="localePath('/bulk-import')"
+        ><ArrowLeft class="h-4 w-4 shrink-0" />{{ t('bulkImport.title') }}</RouterLink
+      >
+      <h1 class="page-section-title">{{ t('bulkImportClients.title') }}</h1>
+    </header>
+    <section class="min-h-36 flex-1 overflow-y-auto px-3" :aria-busy="loadingClients">
+      <p v-if="loadingClients" class="py-4 text-center">
+        {{ t('bulkImportClients.loadingGroups') }}
+      </p>
+      <div
+        v-else-if="clientsError"
+        class="rounded-lg bg-red-50 text-red-800 text-center p-3"
+        role="alert"
+      >
+        <p>{{ t('bulkImportClients.loadGroupsError') }}</p>
+        <Button variant="neutral" type="button" class="mt-2 !min-h-11" @click="fetchClients">{{
+          t('bulkImport.retry')
+        }}</Button>
+      </div>
+      <p v-else-if="!clients.length" class="py-4 text-sm text-center text-gray-600">
+        {{ t('bulkImportClients.noGroups') }}
+      </p>
+      <ul v-else class="space-y-3 pb-3">
+        <li
+          v-for="{ client, state } in groups"
+          :key="client.client_id"
+          class="rounded-xl border shadow-sm bg-white"
+        >
+          <button
+            type="button"
+            class="block w-full text-left p-3 rounded-xl hover:bg-blue-50"
+            :aria-expanded="!!state"
+            @click="toggle(client.client_id)"
           >
-            <div class="space-x-1">
-              <span class="italic">{{ t('bulkImportClients.clientIdLabel') }}</span>
-              <span class="font-semibold">{{ client.client_id }}</span>
-            </div>
-            <span class="text-sm text-gray-600">{{
-              t('bulkImportClients.definitionsCount', { count: client.count })
+            <span class="flex items-center justify-between gap-2 text-sm text-gray-600">
+              <span>{{ t('bulkImportClients.definitionsCount', { count: client.count }) }}</span>
+              <span class="flex items-center text-nav-link gap-1">
+                {{ t(!!state ? 'bulkImportClients.collapse' : 'bulkImportClients.expand') }}
+                <ChevronDown class="shrink-0 w-4 h-4" :class="{ 'rotate-180': !!state }" />
+              </span>
+            </span>
+            <span class="sr-only">{{ t('bulkImportClients.clientIdLabel') }}</span>
+            <span class="block text-xs font-mono break-all mt-1 text-gray-800">{{
+              client.client_id
             }}</span>
-            <Button variant="neutral" class="text-blue-500 hover:text-blue-700 text-sm">
+          </button>
+          <div v-if="state" class="border-t px-3 py-2 text-sm">
+            <p v-if="state.loading && !state.rows.length">
+              {{ t('bulkImportClients.loadingDefinitions') }}
+            </p>
+            <p v-else-if="!state.rows.length && !state.error">
+              {{ t('bulkImportClients.noDefinitions') }}
+            </p>
+            <ul v-if="state.rows.length" class="divide-y">
+              <li
+                v-for="def in state.rows"
+                :key="def.definitionid"
+                class="py-2 [overflow-wrap:anywhere]"
+              >
+                <span class="text-xs text-gray-500 mr-2">{{ def.langrealname }}</span>
+                <strong>{{ def.valsiword }}</strong>
+                <p class="text-gray-700">{{ truncateDefinition(def.definition) }}</p>
+              </li>
+            </ul>
+            <div v-if="state.error" role="alert" class="rounded-lg bg-red-50 p-2 text-red-800">
+              <p>
+                {{
+                  t(
+                    state.rows.length
+                      ? 'bulkImportClients.loadMoreError'
+                      : 'bulkImportClients.loadDefinitionsError'
+                  )
+                }}
+              </p>
+              <Button
+                type="button"
+                variant="neutral"
+                class="mt-2 !min-h-11"
+                @click="fetchPage(client.client_id)"
+                >{{ t('bulkImport.retry') }}</Button
+              >
+            </div>
+            <Button
+              v-else-if="state.more && state.rows.length"
+              type="button"
+              variant="insert"
+              class="w-full !min-h-11"
+              :disabled="state.loading"
+              @click="fetchPage(client.client_id)"
+            >
               {{
-                isExpanded(client.client_id)
-                  ? t('bulkImportClients.collapse')
-                  : t('bulkImportClients.expand')
+                t(state.loading ? 'bulkImportClients.loadingMore' : 'bulkImportClients.loadMore')
               }}
             </Button>
           </div>
-
-          <div v-if="isExpanded(client.client_id)" class="mt-4 pt-4 border-t">
-            <div v-if="expandedClients[client.client_id]?.loading" class="text-center text-sm">
-              {{ t('bulkImportClients.loadingDefinitions') }}
-            </div>
-
-            <div
-              v-else-if="expandedClients[client.client_id]?.error"
-              class="bg-red-100 border border-red-400 text-red-700 px-3 py-2 rounded text-sm"
-              role="alert"
-            >
-              {{ t('bulkImportClients.loadDefinitionsError') }}
-              {{ expandedClients[client.client_id].error }}
-            </div>
-
-            <div
-              v-else-if="expandedClients[client.client_id]?.definitions.length === 0"
-              class="text-sm text-gray-500"
-            >
-              {{ t('bulkImportClients.noDefinitions') }}
-            </div>
-
-            <div v-else>
-              <ul class="space-y-2">
-                <li
-                  v-for="def in expandedClients[client.client_id].definitions"
-                  :key="def.id"
-                  class="border-b pb-1 text-sm"
-                >
-                  <span class="mr-2 italic">{{ def.langrealname }}</span>
-                  <span class="font-medium">{{ def.valsiword }}</span
-                  >: {{ truncateDefinition(def.definition) }}
-                </li>
-              </ul>
-              <Button
-                v-if="expandedClients[client.client_id]?.hasMore"
-                variant="insert"
-                class="mt-3 text-sm"
-                :disabled="expandedClients[client.client_id]?.loadingMore"
-                @click="loadMoreDefinitions(client.client_id)"
-              >
-                {{
-                  expandedClients[client.client_id]?.loadingMore
-                    ? t('bulkImportClients.loadingMore')
-                    : t('bulkImportClients.loadMore')
-                }}
-              </Button>
-              <div
-                v-if="expandedClients[client.client_id]?.loadMoreError"
-                class="mt-2 bg-red-100 border border-red-400 text-red-700 px-3 py-2 rounded text-sm"
-                role="alert"
-              >
-                {{ t('bulkImportClients.loadMoreError') }}
-                {{ expandedClients[client.client_id].loadMoreError }}
-              </div>
-            </div>
-          </div>
         </li>
       </ul>
-    </div>
+    </section>
+    <PublicDomainNotice />
   </div>
 </template>
-
 <script setup lang="ts">
-import { ref, onMounted, reactive } from 'vue'
+import { computed, ref, onMounted, reactive } from 'vue'
 import { useI18n } from 'vue-i18n'
-
+import { ArrowLeft, ChevronDown } from '@lucide/vue'
 import { Button } from '@packages/ui'
 import { useSeoHead } from '@/composables/useSeoHead'
+import { useLocalePath } from '@/composables/useLocalePath'
+import PublicDomainNotice from '@/components/PublicDomainNotice.vue'
 import { getBulkImportClients, getBulkImportClientDefinitions } from '@/api'
-
 const { t } = useI18n()
-useSeoHead({ title: t('bulkImportClients.title'), robots: 'noindex, nofollow' })
-
-const clients = ref([])
+const localePath = useLocalePath()
+useSeoHead({ title: () => t('bulkImportClients.title'), robots: 'noindex, nofollow' })
+type Definition = {
+  definitionid: number
+  definition: string
+  valsiword: string
+  langrealname: string
+}
+type PageState = {
+  rows: Definition[]
+  loading: boolean
+  error: boolean
+  page: number
+  more: boolean
+}
+const clients = ref<{ client_id: string; count: number }[]>([])
+const expanded = reactive(new Map<string, PageState>())
+const groups = computed(() =>
+  clients.value.map((client) => ({ client, state: expanded.get(client.client_id) }))
+)
 const loadingClients = ref(true)
-const clientsError = ref(null)
-const expandedClients = reactive({}) // Store expanded client data: { clientId: { definitions: [], loading: false, error: null, page: 1, perPage: 10, hasMore: true, loadingMore: false, loadMoreError: null } }
+const clientsError = ref(false)
+const pageSize = 10
 
-const ITEMS_PER_PAGE = 10 // Adjust as needed
-
-const fetchClients = async () => {
+async function fetchClients() {
   loadingClients.value = true
-  clientsError.value = null
+  clientsError.value = false
   try {
-    const response = await getBulkImportClients()
-    clients.value = response.data
-  } catch (error) {
-    console.error('Error fetching bulk import clients:', error)
-    clientsError.value =
-      error.response?.data?.detail || error.message || t('bulkImportClients.loadGroupsError')
+    clients.value = (await getBulkImportClients()).data
+  } catch {
+    clientsError.value = true
   } finally {
     loadingClients.value = false
   }
 }
-
-const isExpanded = (clientId) => {
-  return !!expandedClients[clientId]
+function toggle(id: string) {
+  if (expanded.delete(id)) return
+  expanded.set(id, { rows: [], page: 0, more: true, loading: false, error: false })
+  void fetchPage(id)
 }
-
-const fetchClientDefinitions = async (clientId, page = 1) => {
-  const clientData = expandedClients[clientId]
-  if (!clientData) return // Should not happen if called correctly
-
-  if (page === 1) {
-    clientData.loading = true
-    clientData.error = null
-  } else {
-    clientData.loadingMore = true
-    clientData.loadMoreError = null
-  }
-
+async function fetchPage(id: string) {
+  const state = expanded.get(id)
+  if (!state || state.loading || !state.more) return
+  state.loading = true
+  state.error = false
+  const page = state.page + 1
   try {
-    const response = await getBulkImportClientDefinitions(clientId, {
-      page: page,
-      per_page: ITEMS_PER_PAGE,
-    })
-    const newDefinitions = response.data.definitions || []
-
-    if (page === 1) {
-      clientData.definitions = newDefinitions
-    } else {
-      clientData.definitions.push(...newDefinitions)
-    }
-
-    clientData.page = page
-    clientData.hasMore = newDefinitions.length === ITEMS_PER_PAGE
-  } catch (error) {
-    console.error(`Error fetching definitions for client ${clientId}, page ${page}:`, error)
-    const errorMessage =
-      error.response?.data?.detail || error.message || t('bulkImportClients.loadDefinitionsError')
-    if (page === 1) {
-      clientData.error = errorMessage
-    } else {
-      clientData.loadMoreError = errorMessage
-    }
-    // Keep existing definitions if loading more fails
+    const { data } = await getBulkImportClientDefinitions(id, { page, per_page: pageSize })
+    if (expanded.get(id) !== state) return
+    const rows: Definition[] = data.definitions
+    const known = new Set(state.rows.map((row) => row.definitionid))
+    state.rows.push(...rows.filter((row) => !known.has(row.definitionid)))
+    state.page = page
+    state.more = rows.length === pageSize && page * pageSize < data.total
+  } catch {
+    state.error = true
   } finally {
-    if (page === 1) {
-      clientData.loading = false
-    } else {
-      clientData.loadingMore = false
-    }
+    state.loading = false
   }
 }
-
-const toggleClient = (clientId) => {
-  if (isExpanded(clientId)) {
-    // Collapse
-    delete expandedClients[clientId]
-  } else {
-    // Expand: Initialize data structure and fetch first page
-    expandedClients[clientId] = {
-      definitions: [],
-      loading: true,
-      error: null,
-      page: 1,
-      perPage: ITEMS_PER_PAGE,
-      hasMore: true,
-      loadingMore: false,
-      loadMoreError: null,
-    }
-    fetchClientDefinitions(clientId, 1)
-  }
+function truncateDefinition(text: string) {
+  return text.length > 100 ? Array.from(text).slice(0, 100).join('') + '…' : text
 }
-
-const loadMoreDefinitions = (clientId) => {
-  const clientData = expandedClients[clientId]
-  if (clientData && clientData.hasMore && !clientData.loadingMore) {
-    fetchClientDefinitions(clientId, clientData.page + 1)
-  }
-}
-
-const truncateDefinition = (text, length = 100) => {
-  if (!text) return ''
-  return text.length > length ? text.substring(0, length) + '...' : text
-}
-
-onMounted(() => {
-  fetchClients()
-})
+onMounted(fetchClients)
 </script>

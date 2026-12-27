@@ -1,234 +1,226 @@
 <template>
-  <h1 class="page-section-title">{{ t('bulkImport.title') }}</h1>
-
-  <div class="flex justify-between">
-    <RouterLink to="/bulk-import/clients" class="ui-btn--accent-purple">
-      {{ t('bulkImport.viewPastImportsLink') }}
-    </RouterLink>
-  </div>
-
-  <div class="bg-white shadow rounded-lg p-4 sm:p-6">
-    <div class="mb-6">
-      <label class="block text-base sm:text-sm font-medium text-gray-700 mb-2">
-        {{ t('bulkImport.uploadCsvLabel') }}
-      </label>
+  <div class="flex flex-col h-full min-h-0">
+    <div class="min-h-0 flex-1 overflow-y-auto p-3">
       <div
-        ref="dropZoneRef"
-        class="mt-1 flex justify-center px-3 sm:px-6 pt-4 sm:pt-5 pb-4 sm:pb-6 border-2 border-dashed rounded-md transition-colors"
-        :class="{
-          'border-blue-400 bg-blue-50': isOverDropZone,
-          'border-gray-300': !isOverDropZone,
-        }"
+        class="flex flex-col items-start gap-1 sm:flex-row sm:justify-between sm:items-center mb-3"
       >
-        <div class="space-y-1 text-center">
-          <ImportIcon class="mx-auto h-12 w-12 text-gray-300" :stroke-width="1" />
-          <div class="flex justify-center text-sm text-gray-600">
-            <label for="file-upload" class="file-input-label">
-              <span>{{ t('bulkImport.uploadFile') }}</span>
+        <h1 class="page-section-title">{{ t('bulkImport.title') }}</h1>
+        <RouterLink
+          :to="localePath('/bulk-import/clients')"
+          class="inline-flex min-h-11 items-center gap-2 text-sm text-nav-link hover:underline"
+        >
+          <History class="w-4 h-4 shrink-0" />{{ t('bulkImport.viewPastImportsLink') }}</RouterLink
+        >
+      </div>
+      <div class="bg-white shadow-sm border rounded-xl p-3 sm:p-5">
+        <div
+          ref="dropZoneRef"
+          class="rounded-lg border-2 border-dashed p-3 mb-3"
+          :class="isOverDropZone ? 'border-blue-400 bg-blue-50' : 'border-gray-300'"
+        >
+          <div class="flex items-center justify-between gap-2 min-w-0">
+            <label
+              for="file-upload"
+              class="inline-flex flex-1 min-w-0 min-h-11 cursor-pointer items-center gap-2 text-sm font-medium text-nav-link focus-within:ring-2 rounded-md"
+              :class="{ 'opacity-50': isLoading }"
+            >
+              <ImportIcon class="h-5 w-5 shrink-0" /><span
+                class="truncate"
+                :title="csvFile?.name"
+                >{{ csvFile?.name || t('bulkImport.uploadCsvLabel') }}</span
+              >
               <FileInput
                 id="file-upload"
                 name="file-upload"
-                type="file"
                 class="sr-only"
-                accept=".csv"
+                accept=".csv,text/csv"
+                :disabled="isLoading"
                 @change="handleFileUpload"
               />
             </label>
-            <p class="pl-1">{{ t('bulkImport.dragAndDrop') }}</p>
-          </div>
-
-          <div v-if="csvFile" class="mt-2 text-sm text-gray-600">
-            <div class="flex items-center justify-center space-x-2">
-              <span class="truncate max-w-[200px]">{{ csvFile.name }}</span>
-              <Button
-                variant="neutral"
-                type="button"
-                class="text-red-500 hover:text-red-700"
-                @click="clearFile"
-              >
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  class="h-4 w-4"
-                  viewBox="0 0 20 20"
-                  fill="currentColor"
-                >
-                  <path
-                    fill-rule="evenodd"
-                    d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z"
-                    clip-rule="evenodd"
-                  />
-                </svg>
-              </Button>
-            </div>
-          </div>
-
-          <p class="text-xs text-gray-500 text-left space-y-1 mt-3">
-            <span class="font-medium block">{{ t('bulkImport.csvFormat.title') }}</span>
-            <span class="block">{{ t('bulkImport.csvFormat.lineDesc') }}</span>
-            <span class="block">{{ t('bulkImport.csvFormat.glossDesc') }}</span>
-            <span class="block">{{ t('bulkImport.csvFormat.meaningDesc') }}</span>
-            <span class="block">{{ t('bulkImport.csvFormat.example') }}</span>
-            <code class="block bg-gray-50 p-2 rounded text-[11px] break-all">
-              bajra,$x_1$ runs,Describes fast or slow running,jogging.;slow run,sprint;fast run
-            </code>
-          </p>
-        </div>
-      </div>
-    </div>
-
-    <div class="mb-6">
-      <label for="language" class="block text-sm font-medium text-gray-700 mb-2">
-        {{ t('bulkImport.targetLanguageLabel') }}
-      </label>
-      <Select
-        id="language"
-        v-model="selectedLanguage"
-        searchable
-        :search-placeholder="t('filters.searchLanguages')"
-        :empty-filter-label="t('filters.noMatches')"
-        select-class="input-field w-full h-8"
-        :disabled="isLoading"
-        :options="[
-          { value: '', label: t('bulkImport.selectLanguagePlaceholder') },
-          ...languages.map((lang) => ({ value: lang.id, label: lang.real_name })),
-        ]"
-      />
-    </div>
-
-    <div class="flex flex-col sm:flex-row justify-end gap-2 mt-4 sm:mt-0">
-      <Button
-        variant="create"
-        type="button"
-        class="w-full sm:w-auto order-1"
-        :disabled="!canSubmit || isLoading || isCancelling"
-        @click="submitImport"
-      >
-        <span v-if="isLoading"> {{ t('bulkImport.processing') }} </span>
-        <span v-else> {{ t('bulkImport.importButton') }} </span>
-        <template v-if="!isLoading" #icon>
-          <ImportIcon class="h-5 w-5" aria-hidden="true" />
-        </template>
-      </Button>
-      <Button
-        v-if="importProcessId"
-        variant="neutral"
-        type="button"
-        class="w-full sm:w-auto order-2"
-        :disabled="isCancelling"
-        @click="cancelJob"
-      >
-        <span v-if="isCancelling"> {{ t('bulkImport.cancelling') }} </span>
-        <span v-else> {{ t('bulkImport.cancelButton') }} </span>
-      </Button>
-    </div>
-
-    <div v-if="storedClientId" class="my-2">
-      <div class="bg-blue-50 border-l-4 border-blue-400 p-3 sm:p-4">
-        <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4">
-          <div class="space-y-2">
-            <p class="text-sm text-blue-700">
-              <span class="block sm:inline">{{ t('bulkImport.clientIdLabel') }}</span>
-              <span class="flex items-center gap-2 mt-1 sm:mt-0">
-                <strong class="break-all text-xs sm:text-sm font-mono">{{ storedClientId }}</strong>
-                <ClipboardButton
-                  :content="storedClientId"
-                  :title="t('bulkImport.copyClientIdTitle')"
-                />
-              </span>
-            </p>
-
-            <p class="text-xs text-blue-600">{{ t('bulkImport.saveIdNote') }}</p>
-          </div>
-
-          <div class="flex items-center">
+            <span v-if="!csvFile" class="hidden sm:inline text-gray-500 text-sm">{{
+              t('bulkImport.dragAndDrop')
+            }}</span>
             <Button
-              variant="delete"
-              class="w-full sm:w-auto"
-              :disabled="isDeleting"
-              @click="deleteByClientId"
-            >
-              <span v-if="isDeleting">{{ t('bulkImport.deleting') }}</span>
-              <span v-else>{{ t('bulkImport.deleteDefinitionsButton') }}</span>
-            </Button>
+              v-else
+              variant="neutral"
+              type="button"
+              class="!min-h-11 !min-w-11"
+              :disabled="isLoading"
+              :aria-label="t('bulkImport.removeFile')"
+              @click="clearFile"
+              ><X class="h-4 w-4"
+            /></Button>
           </div>
+          <details class="text-sm text-gray-600">
+            <summary class="cursor-pointer py-2 [overflow-wrap:anywhere]">
+              {{ t('bulkImport.formatHelp') }}
+            </summary>
+            <p class="[overflow-wrap:anywhere]">{{ t('bulkImport.csvFormat.title') }}</p>
+            <p>{{ t('bulkImport.csvHeader') }}</p>
+            <p
+              v-for="line in [
+                t('bulkImport.csvFormat.lineDesc'),
+                t('bulkImport.csvFormat.glossDesc'),
+                t('bulkImport.csvFormat.meaningDesc'),
+                t('bulkImport.csvFormat.example'),
+              ]"
+              :key="line"
+              class="mt-1 [overflow-wrap:anywhere]"
+            >
+              {{ line }}
+            </p>
+            <pre
+              class="mt-1 overflow-x-auto bg-gray-50 p-2 text-xs"
+            ><code>word,definition,notes,glosswords
+{{ t('bulkImport.sample') }}</code></pre>
+          </details>
         </div>
-      </div>
-    </div>
-
-    <div v-if="!storedClientId" class="mb-6 mt-6">
-      <div class="bg-gray-100 p-3 sm:p-4 rounded-lg border-2 border-gray-200 shadow-sm space-y-3">
-        <div class="flex justify-between items-center">
-          <label class="block text-base sm:text-sm font-semibold text-gray-700">
-            {{ t('bulkImport.deleteByIdTitle') }}
+        <div class="mb-3">
+          <label for="language" class="block text-sm font-medium text-gray-700 mb-2">
+            {{ t('bulkImport.targetLanguageLabel') }}
           </label>
+          <Select
+            id="language"
+            v-model="selectedLanguage"
+            searchable
+            :search-placeholder="t('filters.searchLanguages')"
+            :empty-filter-label="t('filters.noMatches')"
+            select-class="input-field w-full !h-11"
+            :disabled="isLoading"
+            :options="[
+              { value: '', label: t('bulkImport.selectLanguagePlaceholder') },
+              ...languages.map((lang) => ({ value: lang.id, label: lang.real_name })),
+            ]"
+          />
         </div>
 
-        <div class="flex flex-col sm:flex-row gap-2 sm:gap-4 w-full">
-          <Input
-            v-model="inputClientId"
-            type="text"
-            :placeholder="t('bulkImport.pasteClientIdPlaceholder')"
-            class="input-field flex-1 text-xs sm:text-sm font-mono"
-          />
+        <div class="flex flex-col sm:flex-row justify-end gap-2 mt-3 sm:mt-0">
           <Button
-            variant="delete"
-            class="w-full sm:w-auto"
-            :disabled="!inputClientId || isDeleting"
-            @click="deleteByClientId"
+            variant="create"
+            type="button"
+            class="w-full !min-h-11 !px-2 sm:w-auto order-1"
+            :disabled="!canSubmit || isLoading || isCancelling"
+            @click="submitImport"
           >
-            <span v-if="isDeleting">{{ t('bulkImport.deleting') }}</span>
-            <span v-else>{{ t('bulkImport.deleteButton') }}</span>
+            <span v-if="isLoading"> {{ t('bulkImport.processing') }} </span>
+            <span v-else> {{ t('bulkImport.importButton') }} </span>
+            <template v-if="!isLoading" #icon>
+              <ImportIcon class="h-5 w-5" aria-hidden="true" />
+            </template>
+          </Button>
+          <Button
+            v-if="importProcessId"
+            variant="neutral"
+            type="button"
+            class="w-full !min-h-11 !px-2 sm:w-auto order-2"
+            :disabled="isCancelling"
+            @click="cancelJob"
+          >
+            <span v-if="isCancelling"> {{ t('bulkImport.cancelling') }} </span>
+            <span v-else> {{ t('bulkImport.cancelButton') }} </span>
           </Button>
         </div>
-      </div>
-    </div>
 
-    <div class="mb-6 space-y-4">
-      <div
-        v-if="statusMessage"
-        class="border-l-4 p-4"
-        :class="{
-          'bg-green-50 border-green-400 text-green-700': statusType === 'success',
-          'bg-red-50 border-red-400 text-red-700': statusType === 'error',
-        }"
-      >
-        <p class="text-sm">{{ statusMessage }}</p>
-      </div>
-
-      <div
-        v-if="logs.length"
-        ref="logContainerRef"
-        class="border rounded-lg p-3 sm:p-4 bg-gray-50 max-h-48 overflow-y-auto text-sm sm:text-base"
-      >
-        <div
-          v-for="(log, index) in logs.slice().reverse()"
-          :key="index"
-          class="text-sm mb-2 last:mb-0"
-          :class="{
-            'text-green-600': log.type === 'success',
-            'text-blue-600': log.type === 'info',
-            'text-red-600': log.type === 'error',
-          }"
+        <details
+          v-if="!storedClientId && !isLoading && !importProcessId"
+          class="mt-4 border-t pt-2"
         >
-          <span class="font-medium">{{ log.current }}. </span>
-          <span class="font-medium">Processed</span>
-          <span v-if="log.word" class="font-medium">: </span>
-          <span
-            v-if="log.word"
-            class="font-medium text-slate-600 p-1 border border-slate-300 rounded"
-            >{{ log.word }}</span
+          <summary class="cursor-pointer py-3 text-sm text-gray-700">
+            {{ t('bulkImport.deleteByIdTitle') }}
+          </summary>
+          <div class="flex flex-col gap-2 sm:flex-row">
+            <Input
+              v-model="inputClientId"
+              :aria-label="t('bulkImport.clientIdLabel')"
+              :placeholder="t('bulkImport.pasteClientIdPlaceholder')"
+              :disabled="isDeleting"
+              class="!min-h-11 flex-1 font-mono text-sm"
+            />
+            <Button
+              variant="delete"
+              type="button"
+              class="!min-h-11"
+              :disabled="!inputClientId.trim() || isDeleting"
+              @click="deleteByClientId"
+              >{{ isDeleting ? t('bulkImport.deleting') : t('bulkImport.deleteButton') }}</Button
+            >
+          </div>
+        </details>
+        <div v-if="languageFailed" role="alert" class="text-red-700 text-sm mt-2">
+          {{ t('bulkImport.status.loadLanguagesError') }}
+          <Button variant="neutral" class="!min-h-11" @click="loadLanguages">{{
+            t('bulkImport.retry')
+          }}</Button>
+        </div>
+        <p
+          v-if="statusMessage"
+          :role="statusType === 'error' ? 'alert' : 'status'"
+          class="mt-3 rounded-lg p-3 text-sm [overflow-wrap:anywhere]"
+          :class="
+            statusType === 'success'
+              ? 'bg-green-50 text-green-800'
+              : statusType === 'error'
+                ? 'bg-red-50 text-red-800'
+                : 'bg-blue-50 text-blue-800'
+          "
+        >
+          {{ statusMessage }}
+        </p>
+        <div
+          v-if="logs.length"
+          class="mt-2 max-h-44 overflow-y-auto rounded-lg bg-gray-50 px-3 text-sm"
+        >
+          <div
+            v-for="log in logs"
+            :key="log.current"
+            class="py-2 [overflow-wrap:anywhere]"
+            :class="log.success ? 'text-green-800' : 'text-red-800'"
           >
-          <span v-if="log.details" class="text-gray-600 text-xs block mt-1">{{ log.details }}</span>
+            <span
+              >{{ log.current }}.
+              {{
+                log.success
+                  ? t('bulkImport.status.importedSuccess')
+                  : t('bulkImport.status.importError')
+              }}
+            </span>
+            <strong v-if="log.word">{{ log.word }}</strong>
+          </div>
+        </div>
+        <div v-if="storedClientId" class="mt-3 rounded-lg bg-blue-50 p-3 text-sm text-blue-800">
+          {{ t('bulkImport.clientIdLabel') }}
+          <div class="flex items-center gap-2">
+            <strong class="break-all min-w-0 font-mono text-xs">{{ storedClientId }}</strong>
+            <ClipboardButton
+              class="!min-h-11 !min-w-11 shrink-0"
+              :content="storedClientId"
+              :title="t('bulkImport.copyClientIdTitle')"
+            />
+          </div>
+          <p class="text-xs">{{ t('bulkImport.saveIdNote') }}</p>
+          <Button
+            v-if="!isLoading && !importProcessId"
+            variant="delete"
+            type="button"
+            class="mt-3 w-full !min-h-11 !px-2 sm:w-auto"
+            :disabled="isDeleting"
+            @click="deleteByClientId"
+            >{{
+              isDeleting ? t('bulkImport.deleting') : t('bulkImport.deleteDefinitionsButton')
+            }}</Button
+          >
         </div>
       </div>
     </div>
+    <PublicDomainNotice />
   </div>
 </template>
-
 <script setup lang="ts">
+import PublicDomainNotice from '@/components/PublicDomainNotice.vue'
 import { Button, FileInput, ImportIcon, Input, Select } from '@packages/ui'
 import { useDropZone } from '@vueuse/core'
-import { ref, computed, onMounted, onBeforeUnmount, watch, nextTick } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import {
@@ -240,334 +232,247 @@ import {
 } from '../api'
 import ClipboardButton from '@/components/ClipboardButton.vue'
 import { useSeoHead } from '@/composables/useSeoHead'
-import { useError } from '@/composables/useError'
+import { History, X } from '@lucide/vue'
+import { useLocalePath } from '@/composables/useLocalePath'
+import { importByteLimit, importEvents } from '@/utils/importStream'
 
 const { t } = useI18n()
-const { showError } = useError()
+const localePath = useLocalePath()
+useSeoHead({ title: () => t('bulkImport.title'), robots: 'noindex, nofollow' })
 
-useSeoHead({ title: t('bulkImport.title'), robots: 'noindex, nofollow' })
-
-const selectedLanguage = ref('')
-const csvFile = ref(null)
-
-const languages = ref([])
+const languages = ref<{ id: number; real_name: string }[]>([])
+const selectedLanguage = ref<number | string>('')
+const languageFailed = ref(false)
+const csvFile = ref<File | null>(null)
 const isLoading = ref(false)
-const isCancelling = ref(false)
-const importProcessId = ref(
-  typeof window === 'undefined' ? '' : localStorage.getItem('lastImportProcessId') || ''
-)
-const statusMessage = ref('')
-const statusType = ref('')
-const dropZoneRef = ref()
-
-const { isOverDropZone } = useDropZone(dropZoneRef, (files) => {
-  if (files && files.length > 0) {
-    csvFile.value = files[0]
-  }
-})
-
-const loadLanguages = async () => {
-  try {
-    const response = await getLanguages()
-    languages.value = response.data
-  } catch {
-    showError(t('bulkImport.status.loadLanguagesError'))
-  }
-}
-
-const handleFileUpload = (event) => {
-  const input = event.target
-  const files = input.files
-  if (files && files.length > 0) {
-    csvFile.value = files[0]
-  }
-}
-
-const clearFile = () => {
-  csvFile.value = null
-  const fileInput = document.getElementById('file-upload') as HTMLInputElement | null
-  if (fileInput) {
-    fileInput.value = ''
-  }
-}
-
-const logs = ref([])
-const storedClientId = ref(
-  typeof window === 'undefined' ? '' : localStorage.getItem('lastImportClientId') || ''
-)
-const inputClientId = ref('')
 const isDeleting = ref(false)
-const MAX_LOG_LINES = 200
-const abortController = ref(null)
-const logContainerRef = ref(null)
-
-watch(
-  logs,
-  async () => {
-    await nextTick()
-    if (logContainerRef.value) {
-      logContainerRef.value.scrollTop = logContainerRef.value.scrollHeight
-    }
-  },
-  { deep: true }
+const isCancelling = ref(false)
+const importProcessId = ref('')
+const storedClientId = ref('')
+const inputClientId = ref('')
+const statusMessage = ref('')
+const statusType = ref<'error' | 'success' | 'info'>('info')
+const logs = ref<{ current: number; word?: string; success: boolean }[]>([])
+const dropZoneRef = ref<HTMLElement>()
+const lifetime = new AbortController()
+const { isOverDropZone } = useDropZone(dropZoneRef, (files) => selectFile(files))
+const canSubmit = computed(
+  () =>
+    !!csvFile.value &&
+    languages.value.some((lang) => lang.id === Number(selectedLanguage.value)) &&
+    !isLoading.value &&
+    !isDeleting.value &&
+    !isCancelling.value
 )
 
-watch(storedClientId, (newVal) => {
-  if (newVal) {
-    inputClientId.value = newVal
-  }
-})
-
-const submitImport = async () => {
-  if (typeof window === 'undefined') return
-
-  if (!canSubmit.value) return
-
-  isLoading.value = true
-  statusMessage.value = ''
-  logs.value = []
-  importProcessId.value = ''
-  storedClientId.value = ''
-  localStorage.removeItem('lastImportProcessId')
-  localStorage.removeItem('lastImportClientId')
-  abortController.value = new AbortController()
-
-  try {
-    const fileContent = await new Promise((resolve, reject) => {
-      const reader = new FileReader()
-      reader.onload = (e) => e?.target !== null && resolve(e.target.result)
-      reader.onerror = (e) => reject(e)
-      if (csvFile.value !== null) reader.readAsText(csvFile.value)
-    })
-
-    const url = `${getApiBaseUrl()}/jbovlaste/bulk-import`
-    const headers = {
-      'Content-Type': 'application/json',
-      ...getAuthHeaders(),
-    }
-
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: headers,
-      body: JSON.stringify({
-        lang_id: parseInt(selectedLanguage.value),
-        csv: fileContent,
-      }),
-      signal: abortController.value.signal,
-    })
-
-    if (!response.ok) {
-      const errorText = await response.text()
-      throw new Error(`HTTP error! status: ${response.status}, message: ${errorText}`)
-    }
-
-    if (!response.body) {
-      throw new Error('Response body is null')
-    }
-
-    const reader = response.body.pipeThrough(new TextDecoderStream()).getReader()
-
-    while (abortController.value && !abortController.value.signal.aborted) {
-      const { value, done } = await reader.read()
-      if (done) break
-
-      const values = value
-        .split(/\n/)
-        .filter(Boolean)
-        .map((el) => el.replace(/^data: */, ''))
-
-      for (const rawValue of values) {
-        try {
-          if (rawValue.trim().startsWith('{')) {
-            const event = JSON.parse(rawValue)
-
-            if (event.type === 'client_id') {
-              importProcessId.value = event.client_id
-              localStorage.setItem('lastImportProcessId', event.client_id)
-              storedClientId.value = event.client_id
-              logs.value.push({
-                type: 'info',
-                details: t('bulkImport.status.importStarted'),
-                current: 0,
-                word: '',
-              })
-            } else if (event.type === 'start') {
-              logs.value.push({
-                type: 'info',
-                details: `Starting import of ${event.total} records.`,
-                current: 0,
-                word: '',
-              })
-            } else if (event.type === 'progress') {
-              logs.value.push({
-                type: event.success ? 'success' : 'error',
-                details: event.success
-                  ? `Imported successfully. (${event.success_count}✓ ${event.error_count}✗)`
-                  : `${t('bulkImport.status.importError')} ${event.error} (${event.success_count}✓ ${event.error_count}✗)`,
-                current: event.current,
-                word: event.word,
-              })
-
-              if (logs.value.length > MAX_LOG_LINES) {
-                logs.value.shift()
-              }
-            } else if (event.type === 'complete') {
-              setStatus(event.message, event.success ? 'success' : 'error')
-              if (event.client_id) {
-                storedClientId.value = event.client_id
-                localStorage.setItem('lastImportClientId', event.client_id)
-              }
-              logs.value.push({
-                type: event.success ? 'success' : 'error',
-                details: t('bulkImport.status.importFinished', {
-                  success_count: event.success_count,
-                  error_count: event.error_count,
-                }),
-                current: event.total_processed,
-                word: t('bulkImport.status.endMarker'),
-              })
-              break
-            } else if (event.type === 'error') {
-              setStatus(`${t('bulkImport.status.importFailed')}: ${event.error}`, 'error')
-              logs.value.push({
-                type: 'error',
-                details: `${t('bulkImport.status.fatalError')} ${event.error}`,
-              })
-              break
-            }
-          }
-        } catch (error) {
-          logs.value.push({
-            type: 'error',
-            message: 'Error processing SSE event',
-            details: `Raw data: ${rawValue}. Error: ${error instanceof Error ? error.message : 'Unknown error'}`,
-          })
-        }
-      }
-    }
-
-    if (!statusMessage.value && !abortController.value?.signal.aborted) {
-      setStatus(t('bulkImport.status.unexpectedEnd'), 'error')
-      logs.value.push({ type: 'error', details: t('bulkImport.status.connectionClosed') })
-    }
-  } catch (error) {
-    logs.value.push({
-      type: 'error',
-      message: t('bulkImport.status.importFailed'),
-      details: error instanceof Error ? error.message : 'Unknown error',
-    })
-    setStatus(t('bulkImport.status.importFailed'), 'error')
-  } finally {
-    isLoading.value = false
-    isCancelling.value = false
-    abortController.value = null
-    importProcessId.value = ''
-    localStorage.removeItem('lastImportProcessId')
-  }
-}
-
-const setStatus = (message, type = 'success') => {
+function setStatus(message: string, type: 'error' | 'success' | 'info' = 'info') {
   statusMessage.value = message
   statusType.value = type
 }
 
-const canSubmit = computed(() => {
-  return selectedLanguage.value && csvFile.value && !isLoading.value
-})
-
-onMounted(() => {
-  void loadLanguages()
-  const savedProcessId = localStorage.getItem('lastImportProcessId')
-  if (savedProcessId) {
-    importProcessId.value = savedProcessId
-    logs.value.push({
-      type: 'info',
-      details: t('bulkImport.status.foundExistingProcess'),
-      current: 0,
-      word: '',
-    })
+async function loadLanguages() {
+  languageFailed.value = false
+  try {
+    languages.value = (await getLanguages()).data
+  } catch {
+    languageFailed.value = true
   }
-})
+}
 
-const cancelJob = async () => {
-  if (!importProcessId.value) return
+function clearFile() {
+  csvFile.value = null
+  const input = document.getElementById('file-upload') as HTMLInputElement | null
+  if (input) input.value = ''
+}
 
+function selectFile(files: File[] | FileList | null) {
+  if (isLoading.value || !files?.length) return
+  const file = files[0]
+  if (
+    !file ||
+    files.length !== 1 ||
+    !file.name.toLowerCase().endsWith('.csv') ||
+    !file.size ||
+    file.size > importByteLimit
+  ) {
+    clearFile()
+    setStatus(t('bulkImport.fileError'), 'error')
+    return
+  }
+  csvFile.value = file
+  setStatus('')
+}
+
+function handleFileUpload(event: Event) {
+  if (event.target instanceof HTMLInputElement) selectFile(event.target.files)
+}
+
+function remember(key: 'lastImportClientId' | 'lastImportProcessId', id: string) {
+  if (key === 'lastImportClientId') storedClientId.value = id
+  else importProcessId.value = id
+  try {
+    if (id) localStorage.setItem(key, id)
+    else localStorage.removeItem(key)
+  } catch {
+    // Browser storage is optional. Keep the ID available in the current page.
+  }
+}
+
+async function submitImport() {
+  const file = csvFile.value
+  if (!file || !canSubmit.value) return
+  const lang_id = Number(selectedLanguage.value)
+  isLoading.value = true
+  logs.value = []
+  setStatus('')
+  let currentId = ''
+  try {
+    let csv: string
+    try {
+      csv = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer())
+    } catch {
+      setStatus(t('bulkImport.fileError'), 'error')
+      return
+    }
+    if (lifetime.signal.aborted) return
+    const body = JSON.stringify({ lang_id, csv })
+    if (!csv.trim() || new Blob([body]).size > importByteLimit) {
+      setStatus(t('bulkImport.fileError'), 'error')
+      return
+    }
+    const response = await fetch(getApiBaseUrl() + '/jbovlaste/bulk-import', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+      body,
+      signal: lifetime.signal,
+    })
+    if (!response.ok || !response.body) {
+      setStatus(
+        t(response.status === 413 ? 'bulkImport.fileError' : 'bulkImport.status.importFailed'),
+        'error'
+      )
+      return
+    }
+    for await (const event of importEvents(response.body)) {
+      if (lifetime.signal.aborted) return
+      switch (event.type) {
+        case 'client_id':
+          currentId = event.client_id
+          remember('lastImportProcessId', currentId)
+          remember('lastImportClientId', currentId)
+          setStatus(t('bulkImport.status.importStarted'))
+          break
+        case 'start':
+          setStatus(t('bulkImport.processed') + ' 0 / ' + event.total)
+          break
+        case 'progress':
+          logs.value.unshift({ current: event.current, word: event.word, success: event.success })
+          if (logs.value.length > 200) logs.value.pop()
+          setStatus(
+            t('bulkImport.processed') +
+              ' ' +
+              event.current +
+              ' · ' +
+              event.success_count +
+              ' ✓ · ' +
+              event.error_count +
+              ' ✗'
+          )
+          break
+        case 'complete':
+          if (currentId && event.client_id !== currentId) {
+            setStatus(t('bulkImport.status.unexpectedEnd'), 'error')
+            return
+          }
+          remember('lastImportClientId', event.client_id)
+          if (importProcessId.value === currentId) remember('lastImportProcessId', '')
+          setStatus(
+            t('bulkImport.status.importFinished', {
+              success_count: event.success_count,
+              error_count: event.error_count,
+            }),
+            event.success ? 'success' : 'error'
+          )
+          if (event.success) clearFile()
+          return
+        case 'error':
+          if (importProcessId.value === currentId) remember('lastImportProcessId', '')
+          if (event.error === 'cancelled') setStatus(t('bulkImport.cancelled'))
+          else setStatus(t('bulkImport.status.importFailed'), 'error')
+          return
+      }
+    }
+    setStatus(t('bulkImport.status.unexpectedEnd'), 'error')
+  } catch {
+    if (!lifetime.signal.aborted)
+      setStatus(
+        t(currentId ? 'bulkImport.status.unexpectedEnd' : 'bulkImport.status.importFailed'),
+        'error'
+      )
+  } finally {
+    isLoading.value = false
+  }
+}
+
+async function cancelJob() {
+  const id = importProcessId.value
+  if (!id || isCancelling.value) return
   isCancelling.value = true
   try {
-    const response = await cancelBulkImport(importProcessId.value)
-
-    if (!(response.status >= 200 && response.status < 300)) {
-      throw new Error(`Failed to cancel job: ${response.status} ${response.statusText}`)
+    const response = await cancelBulkImport(id)
+    if (importProcessId.value !== id || lifetime.signal.aborted) return
+    if (response.data?.success !== true) {
+      setStatus(t('bulkImport.status.cancelFailed'), 'error')
+      return
     }
-
-    logs.value.push({
-      type: 'info',
-      details: t('bulkImport.status.cancellationRequested'),
-      current: 0,
-      word: '',
-    })
-    statusMessage.value = t('bulkImport.status.cancellationRequested')
-  } catch (error) {
-    logs.value.push({
-      type: 'error',
-      details: error instanceof Error ? error.message : 'Unknown error',
-      current: 0,
-      word: '',
-    })
-    statusMessage.value = t('bulkImport.status.cancelFailed')
+    remember('lastImportProcessId', '')
+    setStatus(t('bulkImport.status.cancellationRequested'))
+  } catch {
+    if (importProcessId.value === id) setStatus(t('bulkImport.status.cancelFailed'), 'error')
   } finally {
     isCancelling.value = false
   }
 }
 
-const deleteByClientId = async () => {
-  if (typeof window === 'undefined') return
-
-  const clientIdToDelete = inputClientId.value || storedClientId.value
-  if (!clientIdToDelete) return
-
+async function deleteByClientId() {
+  const id = storedClientId.value || inputClientId.value.trim()
+  if (!id || isDeleting.value || isLoading.value || isCancelling.value || importProcessId.value)
+    return
+  if (!window.confirm(t('bulkImport.confirmDelete', { id }))) return
   isDeleting.value = true
   try {
-    const response = await deleteBulkDefinitions(clientIdToDelete)
-
-    if (response.status !== 200) {
-      throw new Error(await response.statusText)
+    const { data } = await deleteBulkDefinitions(id)
+    if (lifetime.signal.aborted) return
+    if (!Array.isArray(data?.deleted) || !Array.isArray(data?.skipped)) {
+      setStatus(t('bulkImport.deleteFailed'), 'error')
+      return
     }
-
-    const result = await response.data
-    logs.value.push({
-      type: 'success',
-      details: t('bulkImport.status.deletedDefinitions', {
-        deleted: result.deleted?.length || 0,
-        skipped: result.skipped?.length || 0,
+    setStatus(
+      t('bulkImport.status.deletedDefinitions', {
+        deleted: data.deleted.length,
+        skipped: data.skipped.length,
       }),
-      current: 0,
-      word: '',
-    })
-
-    if (clientIdToDelete === storedClientId.value) {
-      storedClientId.value = ''
-      localStorage.removeItem('lastImportClientId')
-    }
-    inputClientId.value = ''
-  } catch (error) {
-    logs.value.push({
-      type: 'error',
-      details: error instanceof Error ? error.message : 'Unknown error',
-      current: 0,
-      word: '',
-    })
+      'success'
+    )
+    if (storedClientId.value === id && !data.skipped.length) remember('lastImportClientId', '')
+    if (!data.skipped.length) inputClientId.value = ''
+    logs.value = []
+  } catch {
+    setStatus(t('bulkImport.deleteFailed'), 'error')
   } finally {
     isDeleting.value = false
-    inputClientId.value = ''
-    storedClientId.value = ''
-    localStorage.removeItem('lastImportClientId')
   }
 }
 
-onBeforeUnmount(() => {
-  if (abortController.value) {
-    abortController.value.abort()
+onMounted(() => {
+  void loadLanguages()
+  try {
+    storedClientId.value = localStorage.getItem('lastImportClientId') || ''
+    importProcessId.value = localStorage.getItem('lastImportProcessId') || ''
+  } catch {
+    return
   }
+  if (importProcessId.value) setStatus(t('bulkImport.status.foundExistingProcess'))
 })
+onBeforeUnmount(() => lifetime.abort())
 </script>

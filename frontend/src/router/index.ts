@@ -547,8 +547,10 @@ const baseRoutes: Array<RouteRecordRaw> = [
     name: 'BulkImport',
     component: () => import('../pages/BulkImportDefinitions.vue'),
     meta: {
+      fullHeight: true,
       requiresAuth: true,
       requiredPermissions: ['bulk_import'],
+      hideFab: true,
     },
   },
   {
@@ -558,6 +560,8 @@ const baseRoutes: Array<RouteRecordRaw> = [
     meta: {
       requiresAuth: true,
       requiredPermissions: ['bulk_import'],
+      hideFab: true,
+      fullHeight: true,
     },
   },
   {

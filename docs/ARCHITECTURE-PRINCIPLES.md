@@ -255,3 +255,8 @@ Cancellation uses a separate single-slot channel and is checked between records.
 SSE errors carry stable codes because the HTTP status has already been sent. Keep row
 contents, import IDs and internal error detail out of diagnostics. Import history uses
 bounded pagination and a definition ID tie-breaker for identical creation timestamps.
+
+The browser treats each bulk import as a stream of UTF-8 data lines. Network reads are
+not event boundaries. Require an explicit terminal event and consistent counts before
+showing success. Preserve the cancellation ID on disconnect and the batch ID on a failed
+deletion. Only show localized status and structured progress fields from the response.
