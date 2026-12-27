@@ -82,7 +82,9 @@
                 <span>/ {{ totalPages }}</span>
               </form>
               <span v-else class="text-sm text-gray-600 whitespace-nowrap">
-                <span class="min-[480px]:hidden tabular-nums" aria-hidden="true"
+                <span
+                  class="inline-block min-w-[11ch] text-center tabular-nums min-[480px]:hidden"
+                  aria-hidden="true"
                   >{{ currentPage }} / {{ totalPages || 1 }}</span
                 >
                 <span class="sr-only min-[480px]:not-sr-only">

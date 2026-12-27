@@ -158,6 +158,8 @@ These are the rules the lensisku backend follows, why, and where they are (or ar
   count, retaining localized names for assistive technology and space for the floating button.
   On phones, give the public domain notice the full column width. Reserve room for the
   floating button below the notice, counting the height already provided by a docked pager.
+  Mount the notice after the first dictionary result skeleton clears. Reserve a stable
+  number width in the mobile pager so a late page count does not move its arrows.
 - Opening login preserves the current history
   entry. On success, return to that entry or replace login with the requested protected
   route, keeping its query and fragment. Direct login falls back to home.
