@@ -156,6 +156,8 @@ These are the rules the lensisku backend follows, why, and where they are (or ar
   Shared filters and their placeholders size the gaps and padding to the available column.
   Keep both mode and reset labels visible. Below 480 px the pager uses arrows and a numeric
   count, retaining localized names for assistive technology and space for the floating button.
+  On phones, give the public domain notice the full column width. Reserve room for the
+  floating button below the notice, counting the height already provided by a docked pager.
 - Opening login preserves the current history
   entry. On success, return to that entry or replace login with the requested protected
   route, keeping its query and fragment. Direct login falls back to home.
