@@ -1,7 +1,7 @@
 <template>
   <div class="dictionary-entries space-y-4">
     <!-- Keep previous entries visible while search refreshes; Home scopes a content spinner. -->
-    <div v-if="!error" class="grid gap-4 mb-6">
+    <div v-if="!error" class="grid gap-4">
       <slot name="before" />
       <slot name="collection-matches-before" />
       <template v-if="collectionMatches.length || showGlobalDictionaryBanner">

@@ -1,5 +1,5 @@
 <template>
-  <section ref="feedElement" class="space-y-4 pb-20" :aria-label="t('activityFeed.title')">
+  <section ref="feedElement" class="space-y-4" :aria-label="t('activityFeed.title')">
     <DiscussionComposer @posted="posted" />
     <h2 class="text-lg font-bold text-gray-800">{{ t('activityFeed.title') }}</h2>
     <TabbedPageHeader

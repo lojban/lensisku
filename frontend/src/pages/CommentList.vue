@@ -967,7 +967,7 @@ if (!props.embedded) {
 <style>
 /* Place the notice only once the standalone discussion has its final height. */
 .feed-page__column:has(.comment-list-feed[aria-busy='true']:not(.comment-list-feed--embedded))
-  > .public-domain-notice {
+  + .public-domain-notice {
   display: none;
 }
 

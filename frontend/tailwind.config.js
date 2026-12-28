@@ -1317,7 +1317,7 @@ export default {
          * Three-block feed shell (header | scroll body | footer).
          * Use with route meta.fullHeight so the page fills main and only the body scrolls.
          * The scrollport is the full width of main (scrollbar at the page edge).
-         * Header, column, and footer stay on the shared max-w-4xl measure.
+         * The footer spans the viewport. Its controls align with the header and column.
          */
         '.feed-page': {
           '@apply relative flex h-full min-h-0 w-full flex-1 flex-col': {},
@@ -1341,8 +1341,7 @@ export default {
           '@apply mx-auto w-full max-w-4xl px-3 pt-3': {},
         },
         '.feed-page__footer': {
-          '@apply z-30 mx-auto w-full max-w-4xl shrink-0 border-t border-gray-200 bg-white md:bg-zinc-50':
-            {},
+          '@apply z-30 w-full shrink-0 border-t border-gray-200 bg-white md:bg-zinc-50': {},
         },
         '.feed-page__footer-inner': {
           '@apply flex w-full flex-col': {},

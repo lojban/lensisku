@@ -1046,7 +1046,7 @@ footer {
 }
 
 /* Feed pages: scroll the full main width; the column keeps the max-w-4xl measure.
-   Header and footer sit outside the scrollport, so they match the column by
+   The header and pagination controls match the column by
    centering in the area beside the classic scrollbar (15px, 8px under 640px). */
 .main-content.main-content--no-scroll:has(.feed-page) {
   --feed-scrollbar: 15px;
@@ -1061,23 +1061,27 @@ footer {
 .main-content.main-content--no-scroll:has(.feed-page) > #main-child {
   max-width: none;
   width: 100%;
+  border-inline: 0;
 }
 
 .main-content.main-content--no-scroll:has(.feed-page) .feed-page__body {
   padding: 0;
   overflow-x: hidden;
+  scrollbar-gutter: auto;
 }
 
+/* Reserve the scrollbar lane for content only so short pages can paint to both edges. */
 .main-content.main-content--no-scroll:has(.feed-page) .feed-page__column {
   box-sizing: border-box;
-  width: 100%;
+  width: min(100%, 100vw - var(--feed-scrollbar));
   max-width: 56rem;
-  margin-inline: auto;
+  margin-left: max(0px, (100vw - var(--feed-scrollbar) - 56rem) / 2);
+  margin-right: auto;
   padding: 0.75rem 0.75rem 0;
 }
 
 .main-content.main-content--no-scroll:has(.feed-page) .feed-page__header,
-.main-content.main-content--no-scroll:has(.feed-page) .feed-page__footer {
+.main-content.main-content--no-scroll:has(.feed-page) .feed-page__footer-inner {
   box-sizing: border-box;
   width: min(56rem, calc(100% - var(--feed-scrollbar)));
   max-width: none;

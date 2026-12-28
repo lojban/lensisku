@@ -176,8 +176,12 @@ These are the rules the lensisku backend follows, why, and where they are (or ar
   Shared filters and their placeholders size the gaps and padding to the available column.
   Keep both mode and reset labels visible. Below 480 px the pager uses arrows and a numeric
   count, retaining localized names for assistive technology and space for the floating button.
-  On phones, give the public domain notice the full column width. Reserve room for the
-  floating button below the notice, counting the height already provided by a docked pager.
+  The docked footer background and border span the viewport. Only the pagination controls
+  align with the feed column.
+  Keep the full-width notice outside the centered feed column and inside the scrollable body.
+  On short pages the column absorbs spare space above the notice. Long pages scroll through the
+  last item and then the notice. Leave room inside the background for the floating button,
+  counting the height already provided by a docked pager.
   Mount the notice after the first dictionary result skeleton clears. Reserve a stable
   number width in the mobile pager so a late page count does not move its arrows.
 - Opening login preserves the current history
