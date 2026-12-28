@@ -1,7 +1,7 @@
 <template>
-  <div class="feed-page">
+  <div :class="embedded ? 'contents' : 'feed-page'">
     <FeedPageBody :notice-pending="!showTrendingHome && showFirstLoadSkeleton">
-      <h1 class="sr-only">{{ t('seo.publicTitles.Home') }}</h1>
+      <h1 v-if="!embedded" class="sr-only">{{ t('seo.publicTitles.Home') }}</h1>
       <div class="space-y-3 pb-3 sm:space-y-4">
         <!-- Skeletons: keep real controls out of the flow (no h-0 + space-y gap CLS) -->
         <template v-if="isInitialLoading">
@@ -33,8 +33,19 @@
 
       <ActivityFeed v-if="showTrendingHome" />
 
-      <div v-else ref="searchResultsRef" class="min-h-[400px]">
+      <div v-else ref="searchResultsRef">
+        <slot
+          v-if="embedded"
+          name="before-results"
+          :query="searchQuery"
+          :mode="searchMode"
+          :dictionary-count="total"
+          :languages="filters.selectedLanguages"
+          :dictionary-ready="!isInitialLoading && !isLoading && !error"
+          :has-priority-results="collectionMatches.length > 0"
+        />
         <button
+          v-else
           type="button"
           class="text-sm text-blue-700 mb-3 hover:underline"
           @click="backToFeed"
@@ -438,6 +449,7 @@ import { useCollectionsCache } from '@/composables/useCollectionsCache'
 import { useLanguageSelection } from '@/composables/useLanguageSelection'
 import { useSeoHead } from '@/composables/useSeoHead'
 import { useI18n } from 'vue-i18n'
+import { fetchDictionaryPage } from '@/utils/fetchDictionaryPage'
 import { SearchQueue } from '@/utils/searchQueue'
 import {
   combinedFiltersFromQuery,
@@ -621,6 +633,7 @@ onBeforeUnmount(() => {
 const decodedRole = computed(() => decodedToken.value?.role || '')
 
 const props = defineProps({
+  embedded: Boolean,
   urlSearchQuery: {
     type: String,
     default: '',
@@ -791,7 +804,8 @@ const pageDescription = computed(() => {
   return t('home.metaDescription')
 })
 
-useSeoHead({ title: pageTitle, description: pageDescription, pathWithoutLocale: '' })
+if (!props.embedded)
+  useSeoHead({ title: pageTitle, description: pageDescription, pathWithoutLocale: '' })
 
 /** When true, show the home activity/definitions feeds; when false, show search / waves results. */
 const showTrendingHome = computed(() => {
@@ -840,61 +854,18 @@ const fetchDefinitions = async (page, search = '') => {
     const trimmedSearch = similarId ? '' : String(search ?? '').trim()
     // Semantic search needs text (or a definition_id). Empty box + filters → lexical browse.
     const useSemantic = !!similarId || (searchMode.value === 'semantic' && trimmedSearch.length > 0)
-    const collectionIds = !similarId
-      ? (filters.value.selectedCollections || []).filter((n: number) => Number.isFinite(n) && n > 0)
-      : []
-    const hasAuthors = !similarId && !!filters.value.usernames?.length
-    const includePopular = !similarId && !!filters.value.includePopularCollections
-    const usePriorityThenGlobal = collectionIds.length > 0 || hasAuthors || includePopular
-
-    const params: Record<string, unknown> = {
+    const response = await fetchDictionaryPage({
+      filters: filters.value,
       page,
-      per_page: 10,
-      search: similarId ? undefined : trimmedSearch || undefined,
-      definition_id: similarId || undefined,
-      include_comments: true,
-      username: filters.value.usernames?.length ? filters.value.usernames.join(',') : undefined,
-      exclude_usernames: filters.value.excludeUsernames?.length
-        ? filters.value.excludeUsernames.join(',')
-        : undefined,
-      group_by_thread: groupByThread.value,
-      semantic: useSemantic,
-    }
-
-    if (filters.value.selectedLanguages.length > 0) {
-      params.languages = filters.value.selectedLanguages.join(',')
-    }
-    if (!filters.value.selmaho) {
-      params.word_type = wordTypesToQueryParam(filters.value.word_type)
-    } else {
-      params.selmaho = filters.value.selmaho
-    }
-    if (filters.value.source_langid && filters.value.source_langid !== 1) {
-      params.source_langid = filters.value.source_langid
-    }
-    if (filters.value.searchInPhrases !== undefined && filters.value.searchInPhrases !== null) {
-      params.search_in_phrases = filters.value.searchInPhrases
-    }
-    if (usePriorityThenGlobal) {
-      params.include_global_group = true
-      if (collectionIds.length) {
-        params.collection_ids = collectionIds.join(',')
-      }
-      if (includePopular) params.include_popular_collections = true
-    }
-    if (expandCollectionItemId.value) {
-      params.expand_collection_item = expandCollectionItemId.value
-    }
-
-    let response
-    if (auth.state.isLoggedIn || useSemantic) {
-      response = await searchDefinitions(params, signal)
-    } else {
-      const fastParams = { ...params }
-      delete fastParams.include_comments
-      delete fastParams.definition_id
-      response = await fastSearchDefinitions(fastParams, signal)
-    }
+      perPage: 10,
+      trimmedSearch,
+      similarId,
+      groupByThread: groupByThread.value,
+      expandCollectionItemId: expandCollectionItemId.value,
+      loggedIn: auth.state.isLoggedIn,
+      useSemantic,
+      signal,
+    })
 
     // Only process if this is still the latest request
     if (!definitionsSearchQueue.shouldProcess(requestId)) {
@@ -1345,6 +1316,7 @@ const performSearch = ({ query, mode }: { query: string; mode: string }) => {
   const updateParams = commitHomeQuery({
     ...route.query,
     q: query || undefined, // Use undefined if query is empty
+    ...(props.embedded && query !== searchQuery.value ? { scope: undefined } : {}),
     mode: effectiveMode,
     definition_id: undefined,
     group_by_thread: groupByThread.value ? 'true' : undefined,
@@ -1361,7 +1333,7 @@ const performSearch = ({ query, mode }: { query: string; mode: string }) => {
   const isHomeRoute =
     route.name === 'Home' || (typeof route.name === 'string' && route.name.startsWith('Home-'))
 
-  if (!isHomeRoute) {
+  if (!isHomeRoute && !props.embedded) {
     // If we're not on the home page, redirect to home with the search params
     const currentLocale = route.path.split('/')[1] || 'en'
     router.push({ path: `/${currentLocale}`, query: updateParams })

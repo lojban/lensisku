@@ -12,10 +12,15 @@ use super::service;
     tag = "waves",
     params(
         ("search" = String, Query, description = "Required nonblank search term"),
+        ("from" = Option<String>, Query, description = "Inclusive start timestamp"),
+        ("before" = Option<String>, Query, description = "Exclusive end timestamp"),
+        ("category" = Option<String>, Query, description = "Return source counts and select discussions, mail or wiki. Dictionary requests counts only."),
+        ("threads" = Option<bool>, Query, description = "Group matching mail by subject when category is provided"),
+        ("semantic" = Option<bool>, Query, description = "Include semantic candidates (default true)"),
         ("collection_id" = Option<i32>, Query, description = "Restrict results to comments in a collection"),
         ("page" = Option<i64>, Query, description = "Page number"),
         ("per_page" = Option<i64>, Query, description = "Items per page"),
-        ("sort_by" = Option<String>, Query, description = "relevance (default for searches), time, reactions, replies"),
+        ("sort_by" = Option<String>, Query, description = "relevance (default for searches), title, time, reactions, replies"),
         ("sort_order" = Option<String>, Query, description = "Sort order: asc, desc"),
         ("source" = Option<String>, Query, description = "Filter: all, jbotcan, freeforums, comments, mail, wiki")
     ),
@@ -37,7 +42,9 @@ pub async fn search_waves(
         return Ok(HttpResponse::BadRequest().finish());
     }
     let results = super::relevance::search(&pool, &query, claims.map(|c| c.sub)).await?;
-    Ok(HttpResponse::Ok().json(results))
+    Ok(HttpResponse::Ok()
+        .insert_header(("Cache-Control", "private, no-store"))
+        .json(results))
 }
 
 #[utoipa::path(

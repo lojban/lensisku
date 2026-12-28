@@ -6,7 +6,9 @@
       :aria-label="t('activityFeed.filter')"
       @submit.prevent="apply()"
     >
-      <div class="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-center gap-2 sm:flex">
+      <div
+        class="grid grid-cols-[minmax(0,1fr)_auto_auto] min-[480px]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-center gap-2 sm:flex"
+      >
         <ToolbarSelectDropdown
           trigger-class="!w-full max-sm:!gap-1 max-sm:!px-2 max-sm:!text-xs"
           :aria-label="[t('activityFeed.sources'), t(sources[source])].join(', ')"
@@ -14,7 +16,7 @@
           <template #icon>
             <span class="hidden min-[380px]:inline-flex"
               ><DefinitionsIcon v-if="source === 'definitions'" class="h-4 w-4" />
-              <WaveSourceIcon v-else :source="source"
+              <WaveSourceIcon v-else :source="source === 'discussions' ? 'comments' : source"
             /></span>
           </template>
           <template #label>{{ t(sources[source]) }}</template>
@@ -26,16 +28,21 @@
             @click="changeSource(key)"
           >
             <DefinitionsIcon v-if="key === 'definitions'" class="h-4 w-4" aria-hidden="true" />
-            <WaveSourceIcon v-else :source="key" />
+            <WaveSourceIcon v-else :source="key === 'discussions' ? 'comments' : key" />
             {{ t(label) }}
             <Check v-if="source === key" class="ml-auto h-4 w-4" aria-hidden="true" />
           </ToolbarSelectDropdownItem>
         </ToolbarSelectDropdown>
         <ToolbarSelectDropdown
           trigger-class="!w-full max-sm:!gap-1 max-sm:!px-2 max-sm:!text-xs"
-          :aria-label="[t('sort.sortByLabel'), t(`listing.${sort}`)].join(', ')"
+          :aria-label="[t('sort.sortByLabel'), sortLabel(sort)].join(', ')"
         >
-          <template #label>{{ t(`listing.${sort}`) }}</template>
+          <template #label
+            ><ArrowDownUp class="h-4 w-4 min-[480px]:hidden" aria-hidden="true" /><span
+              class="hidden min-[480px]:inline"
+              >{{ sortLabel(sort) }}</span
+            ></template
+          >
           <ToolbarSelectDropdownItem
             v-for="key in sorts"
             :key="key"
@@ -43,7 +50,7 @@
             :class="{ 'bg-gray-100': sort === key }"
             @click="changeSort(key)"
           >
-            {{ t(`listing.${key}`) }}
+            {{ sortLabel(key) }}
             <Check v-if="sort === key" class="ml-auto h-4 w-4" aria-hidden="true" />
           </ToolbarSelectDropdownItem>
         </ToolbarSelectDropdown>
@@ -175,7 +182,7 @@
           }}</span>
         </div>
         <RouterLink
-          v-if="source === 'all' || source === 'comments'"
+          v-if="source === 'all' || source === 'comments' || source === 'discussions'"
           class="truncate text-blue-700 hover:underline"
           :to="localePath('/comments/new-thread')"
           >{{ t('creation.startDiscussion') }}</RouterLink
@@ -209,9 +216,11 @@
               />
               <WaveSourceIcon v-else :source="row.source" />
               <span>{{ t(sources[row.source]) }}</span>
-              <span v-if="displayedThreads" class="rounded bg-blue-50 px-1.5 text-blue-800">{{
-                t('listing.matches', { count: row.match_count })
-              }}</span>
+              <span
+                v-if="displayedThreads && row.match_count"
+                class="rounded bg-blue-50 px-1.5 text-blue-800"
+                >{{ t('listing.matches', { count: row.match_count }) }}</span
+              >
               <time v-if="row.at_time" :datetime="row.at_time" class="ml-auto tabular-nums">{{
                 formatDateTime(row.at_time)
               }}</time>
@@ -234,8 +243,9 @@
               v-if="row.excerpt"
               class="activity-preview mt-1 max-h-32 overflow-hidden break-words text-sm text-slate-700 focus-within:max-h-none"
             >
+              <p v-if="row.plain">{{ row.excerpt }}</p>
               <WikiContent
-                v-if="row.source === 'wiki'"
+                v-else-if="row.source === 'wiki'"
                 :content="row.excerpt"
                 :eager="index < 5"
                 preview
@@ -289,7 +299,15 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { CalendarDays, ChevronDown, ChevronRight, Check, RotateCcw, Search } from '@lucide/vue'
+import {
+  ArrowDownUp,
+  CalendarDays,
+  ChevronDown,
+  ChevronRight,
+  Check,
+  RotateCcw,
+  Search,
+} from '@lucide/vue'
 import CommentText from '@/components/CommentText.vue'
 import DefinitionContent from '@/components/DefinitionContent.vue'
 import DefinitionDiff, { type DiffChange } from '@/components/DefinitionDiff.vue'
@@ -306,16 +324,18 @@ import {
   ToolbarSelectDropdownItem,
 } from '@packages/ui'
 import WaveSourceIcon from '@/components/icons/WaveSourceIcon.vue'
-import { listActivity } from '@/api'
+import { listActivity, searchWaves } from '@/api'
 import { useAuth } from '@/composables/useAuth'
 import { useActivityUnread } from '@/composables/useActivityUnread'
 import { useDateFormat } from '@/composables/useDateFormat'
 import { useLocalePath } from '@/composables/useLocalePath'
 import { entryPath } from '@/utils/entryPath'
-import { queryStr } from '@/utils/routeQuery'
+import { fetchDictionaryPage } from '@/utils/fetchDictionaryPage'
+import { combinedFiltersFromQuery, queryStr } from '@/utils/routeQuery'
 
 const sources = {
   all: 'activityFeed.allSources',
+  discussions: 'wiki.discussions',
   wiki: 'home.waveSourceWiki',
   mail: 'searchForm.modes.messages',
   comments: 'listing.comments',
@@ -325,7 +345,8 @@ const sources = {
 } as const
 type Source = keyof typeof sources
 type Row = {
-  source: Exclude<Source, 'all'>
+  source: Exclude<Source, 'all' | 'discussions'>
+  plain?: boolean
   kind: string
   id: number
   title: string
@@ -348,19 +369,41 @@ const auth = useAuth()
 const unread = useActivityUnread()
 const top = ref<HTMLElement>()
 const summary = ref<HTMLElement>()
-const sorts = ['newest', 'oldest', 'title', 'reverse']
+const browseSorts = ['newest', 'oldest', 'title', 'reverse']
+const sorts = computed(() => {
+  if (!term.value.trim() || source.value === 'all') return browseSorts
+  if (source.value === 'definitions' && (from.value || until.value)) return browseSorts
+  return [
+    'relevance',
+    ...browseSorts,
+    ...(source.value === 'discussions' ? ['reactions', 'replies'] : []),
+  ]
+})
+const sortLabel = (key: string) =>
+  browseSorts.includes(key) ? t(`listing.${key}`) : t(`sort.${key}`)
 const source = computed<Source>(() => {
   const value =
     queryStr(route.query.wave_source) || queryStr(route.query.source) || queryStr(route.query.feed)
-  if (value === 'discussions') return 'comments'
+  if (!route.query.wave_source && value === 'discussions') return 'comments'
   return Object.hasOwn(sources, value) ? (value as Source) : 'all'
 })
 const sort = computed(() => {
   const value = queryStr(route.query.sort_by)
-  return sorts.includes(value) ? value : route.query.sort_order === 'asc' ? 'oldest' : 'newest'
+  return sorts.value.includes(value)
+    ? value
+    : route.query.sort_order === 'asc'
+      ? 'oldest'
+      : 'newest'
 })
 const threads = computed(() => source.value === 'mail' && route.query.group_by_thread === 'true')
 const term = computed(() => queryStr(route.query.q).slice(0, 256))
+const semantic = computed(() => route.query.semantic === 'true')
+const ranked = computed(
+  () =>
+    !!term.value.trim() &&
+    (['relevance', 'reactions', 'replies'].includes(sort.value) ||
+      (semantic.value && ['wiki', 'mail', 'discussions'].includes(source.value)))
+)
 const page = computed(() => {
   const n = Number(route.query.page)
   return Number.isSafeInteger(n) && n > 0 && n <= 2147483647 ? n : 1
@@ -397,6 +440,10 @@ function apply(patch: Record<string, string | undefined> = {}) {
   }
   void router.push({
     query: {
+      ...(source.value === 'definitions' && sort.value === 'relevance' && !('wave_source' in patch)
+        ? { ...route.query, page: undefined }
+        : {}),
+      semantic: semantic.value && draft.value.trim() ? 'true' : undefined,
       wave_source: source.value === 'all' ? undefined : source.value,
       group_by_thread: threads.value ? 'true' : undefined,
       sort_by: sort.value === 'newest' ? undefined : sort.value,
@@ -408,7 +455,17 @@ function apply(patch: Record<string, string | undefined> = {}) {
   })
 }
 function changeSource(value: string) {
-  apply({ wave_source: value === 'all' ? undefined : value, group_by_thread: undefined })
+  apply({
+    wave_source: value === 'all' ? undefined : value,
+    group_by_thread: undefined,
+    sort_by:
+      value === 'all'
+        ? undefined
+        : sort.value === 'reactions' || sort.value === 'replies'
+          ? 'relevance'
+          : sort.value,
+    semantic: value === 'all' ? undefined : semantic.value ? 'true' : undefined,
+  })
 }
 function changeSort(value: string) {
   apply({ sort_by: value === 'newest' ? undefined : value })
@@ -421,7 +478,7 @@ function reset() {
   start.value = ''
   end.value = ''
   datesOpen.value = false
-  apply()
+  void router.push({ query: {} })
 }
 function pageLink(n: number) {
   return { query: { ...route.query, page: n > 1 ? String(n) : undefined } }
@@ -450,6 +507,123 @@ function destination(row: Row) {
     query: { thread_id: row.thread_id, comment_id: row.parent_id ?? undefined, scroll_to: row.id },
   }
 }
+type Hit = { relevance?: { excerpt: string } } & (
+  | {
+      source: 'comment'
+      import_source?: 'jbotcan' | 'freeforums'
+      comment: {
+        comment_id: number
+        thread_id: number
+        parent_id?: number
+        subject: string
+        time?: number
+      }
+    }
+  | { source: 'mail'; message: { id: number; subject: string; cleaned_subject?: string } }
+  | { source: 'wiki'; article: { title: string; page_id: number; last_edited?: string } }
+)
+
+const emptyFields = {
+  at_time: null,
+  subject: null,
+  match_count: 0,
+  thread_id: null,
+  parent_id: null,
+  langid: null,
+  tag: null,
+}
+function waveRow(hit: Hit): Row {
+  const base = { ...emptyFields, plain: true, excerpt: hit.relevance?.excerpt ?? '' }
+  if (hit.source === 'comment') {
+    const c = hit.comment
+    return {
+      ...base,
+      source: hit.import_source ?? 'comments',
+      kind: 'comment',
+      id: c.comment_id,
+      title: c.subject,
+      thread_id: c.thread_id,
+      parent_id: c.parent_id ?? null,
+    }
+  }
+  if (hit.source === 'wiki')
+    return {
+      ...base,
+      source: 'wiki',
+      kind: 'wiki',
+      id: hit.article.page_id,
+      title: hit.article.title,
+      at_time: hit.article.last_edited ?? null,
+    }
+  const m = hit.message
+  return {
+    ...base,
+    source: 'mail',
+    kind: 'mail',
+    id: m.id,
+    title: m.subject || m.cleaned_subject || '',
+    subject: threads.value ? (m.cleaned_subject ?? null) : null,
+  }
+}
+async function rankedResults(signal: AbortSignal) {
+  if (source.value === 'definitions') {
+    const { data } = await fetchDictionaryPage({
+      filters: combinedFiltersFromQuery(route.query),
+      page: page.value,
+      perPage: size,
+      trimmedSearch: term.value,
+      groupByThread: false,
+      loggedIn: auth.state.isLoggedIn,
+      useSemantic: semantic.value,
+      signal,
+    })
+    const items: Row[] = data.definitions.map(
+      (d: {
+        definitionid: number
+        valsiword?: string
+        word?: string
+        definition: string
+        langid: number
+        source_lang_tag?: string
+      }) => ({
+        ...emptyFields,
+        source: 'definitions',
+        kind: 'definition',
+        id: d.definitionid,
+        title: d.valsiword ?? d.word ?? '',
+        excerpt: d.definition,
+        langid: d.langid,
+        tag: d.source_lang_tag ?? null,
+      })
+    )
+    return { data: { version: 1, total: data.total, items } }
+  }
+  const category = ['wiki', 'mail', 'discussions'].includes(source.value)
+    ? source.value
+    : 'discussions'
+  const { data } = await searchWaves(
+    {
+      category,
+      source: source.value === category ? 'all' : source.value,
+      search: term.value,
+      semantic: semantic.value,
+      threads: threads.value,
+      page: page.value,
+      per_page: size,
+      sort_by:
+        sort.value === 'oldest' || sort.value === 'newest'
+          ? 'time'
+          : sort.value === 'reverse'
+            ? 'title'
+            : sort.value,
+      sort_order: sort.value === 'oldest' || sort.value === 'title' ? 'asc' : 'desc',
+      from: boundary(from.value),
+      before: boundary(until.value, true),
+    },
+    signal
+  )
+  return { data: { version: 1, total: data.total, items: data.items.map(waveRow) } }
+}
 const rows = ref<Row[]>([])
 const displayedThreads = ref(false)
 const displayedTerm = ref('')
@@ -460,6 +634,10 @@ const failed = ref(false)
 const listingKey = computed(() =>
   JSON.stringify([
     source.value,
+    source.value === 'definitions' && sort.value === 'relevance'
+      ? combinedFiltersFromQuery(route.query)
+      : null,
+    semantic.value,
     sort.value,
     page.value,
     threads.value,
@@ -492,19 +670,21 @@ onMounted(() => {
           summary.value?.focus({ preventScroll: true })
       }
       try {
-        const { data } = await listActivity(
-          {
-            source: source.value,
-            sort: sort.value,
-            page: page.value,
-            per_page: size,
-            threads: threads.value,
-            search: term.value || undefined,
-            from: boundary(from.value),
-            before: boundary(until.value, true),
-          },
-          controller.signal
-        )
+        const { data } = ranked.value
+          ? await rankedResults(controller.signal)
+          : await listActivity(
+              {
+                source: source.value,
+                sort: sort.value,
+                page: page.value,
+                per_page: size,
+                threads: threads.value,
+                search: term.value || undefined,
+                from: boundary(from.value),
+                before: boundary(until.value, true),
+              },
+              controller.signal
+            )
         if (controller.signal.aborted) return
         if (data.version !== 1) {
           failed.value = true

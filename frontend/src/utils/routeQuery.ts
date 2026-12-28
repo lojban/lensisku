@@ -110,6 +110,35 @@ export function compactQuery(query: Record<string, unknown>): Record<string, str
   return out
 }
 
+export function activityResultQuery(
+  scope: 'dictionary' | 'discussions' | 'wiki' | 'mail',
+  term: string,
+  semantic: boolean,
+  query: LocationQuery,
+  languages: number[]
+) {
+  const dictionary = scope === 'dictionary'
+  return compactQuery({
+    ...(dictionary ? combinedFiltersToQuery(combinedFiltersFromQuery(query)) : {}),
+    langs: dictionary ? csvOrUndefined(languages) : undefined,
+    wave_source: dictionary ? 'definitions' : scope,
+    q: term,
+    semantic: semantic ? 'true' : undefined,
+    sort_by: 'relevance',
+  })
+}
+
+// Explicit tab navigation must not auto-redirect an empty dictionary search.
+export function activitySearchTabQuery(current: LocationQuery, previous: LocationQuery) {
+  if (previous.feed === 'search' && previous.q === current.q) return previous
+  return {
+    feed: 'search',
+    q: current.q,
+    ...(current.q ? { scope: 'dictionary' } : {}),
+    ...(current.semantic === 'true' ? { mode: 'semantic' } : {}),
+  }
+}
+
 export function combinedFiltersToQuery(
   filters: CombinedFiltersUrlState
 ): Record<string, string | undefined> {

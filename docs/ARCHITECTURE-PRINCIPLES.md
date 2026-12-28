@@ -120,9 +120,21 @@ These are the rules the lensisku backend follows, why, and where they are (or ar
   The listing query uses the canonical discussion index, comment visibility policy, and current
   dictionary definitions. It filters before optional mail grouping, counts the same rows it pages,
   and breaks sort ties by kind and ID. Numbered pages reflect the current database snapshot for
-  each request. Live edits can move rows between requests. Search filters titles and bodies
-  literally. Bulk visibility joins readable_comment_threads, the same policy used for individual
-  comments. Date sorting keeps titles out of the materialized list and retrieves them with the
+  each request. Live edits can move rows between requests.
+  The Search tab of Activity embeds Home’s search form, advanced filters, pagination and results.
+  The shared search field takes the full row. Discussion links still select comments mode.
+  Search uses the same reset and expand controls as Home. Activity retains its source, date and
+  sort filters. Search keeps the query and source-specific settings in the URL. The dictionary
+  provides its own count. Discussions, wiki and mail share one ranked set of visible documents.
+  Each count opens Activity on page one with the selected source, query and relevance ranking.
+  The Activity filter and results read the same wave_source from the URL. Only definitions
+  inherit dictionary filters. An explicit return to Search suppresses automatic fallback even
+  after a reload.
+  Apply the category after ranking and optional mail grouping so counts agree with the results.
+  When the dictionary and priority collections are empty, use the strongest match unless the
+  user explicitly selected a source. Activity browsing continues to use literal matching.
+  Bulk visibility joins readable_comment_threads, the same policy used for individual comments.
+  Date sorting keeps titles out of the materialized list and retrieves them with the
   page excerpts. Fetch display markup only after pagination. Share WikiContent, DefinitionContent,
   CommentText, MailSubject and MailContent between Activity and the corresponding views.
   Cards own layout and actions. Content components own formatting so previews need no detail requests.

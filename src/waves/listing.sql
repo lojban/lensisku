@@ -11,7 +11,7 @@ WITH documents AS NOT MATERIALIZED (
         JOIN readable_comment_threads($5::integer) t USING (threadid)
         WHERE $1 NOT IN ('mail', 'wiki', 'definitions')
     ) visible ON d.kind = 'comment' AND visible.commentid = d.source_id
-    WHERE ($1 = 'all' OR d.source = $1)
+    WHERE ($1 = 'all' OR d.source = $1 OR ($1 = 'discussions' AND d.kind = 'comment'))
       AND ($3::timestamptz IS NULL OR d.edited_at >= $3)
       AND ($4::timestamptz IS NULL OR d.edited_at < $4)
       AND ($2::text IS NULL OR d.title ILIKE $2 OR d.body ILIKE $2)

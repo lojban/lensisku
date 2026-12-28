@@ -7,23 +7,10 @@
         :model-value="query"
         :placeholder="getPlaceholder"
         :is-loading="isSearching"
-        joined-right
         @update:model-value="handleQueryUpdate"
         @search="handleSearch"
         @clear="handleClear"
       />
-      <button
-        type="button"
-        class="dropdown-trigger dropdown-trigger--search-bar-trailing w-auto max-w-none rounded-l-none rounded-r-full shrink-0"
-        :aria-label="t('flashcardStudy.wavesButton')"
-        :aria-pressed="isWavesMode"
-        :class="{
-          'ring-1 ring-blue-500 border-blue-500 z-10': isWavesMode,
-        }"
-        @click="toggleMode"
-      >
-        {{ t('flashcardStudy.wavesButton') }}
-      </button>
     </div>
   </div>
 </template>
@@ -31,17 +18,10 @@
 <script setup lang="ts">
 import { computed, ref, watch, onBeforeUnmount } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { MessageSquare } from '@lucide/vue'
-import { EntryIcon } from '@packages/ui'
 import SearchInput from '@/components/SearchInput.vue'
 import { normalizeSearchQuery } from '@/utils/searchQueryUtils'
 
 const { t } = useI18n()
-
-const modes = ref([
-  { label: t('searchForm.modes.dictionary'), value: 'dictionary', icon: EntryIcon },
-  { label: t('searchForm.modes.comments'), value: 'comments', icon: MessageSquare },
-])
 
 const props = defineProps({
   initialQuery: { type: String, default: '' },
@@ -52,22 +32,16 @@ const emit = defineEmits(['search'])
 
 const searchInput = ref<InstanceType<typeof SearchInput> | null>(null)
 const query = ref(normalizeSearchQuery(props.initialQuery))
-const modeValue = ref(props.initialMode === 'semantic' ? 'dictionary' : props.initialMode)
+// Existing discussion links still supply comments mode. CombinedFilters owns semantic search.
+const modeValue = computed(() => (props.initialMode === 'comments' ? 'comments' : 'dictionary'))
 const isSearching = ref(false)
 let searchTimeout: number | null = null
 
-const isWavesMode = computed(() => modeValue.value === 'comments')
-
-const getPlaceholder = computed(() => {
-  switch (modeValue.value) {
-    case 'dictionary':
-      return t('searchForm.placeholder.dictionary')
-    case 'comments':
-      return t('searchForm.placeholder.comments')
-    default:
-      return t('searchForm.placeholder.default')
-  }
-})
+const getPlaceholder = computed(() =>
+  modeValue.value === 'comments'
+    ? t('searchForm.placeholder.comments')
+    : t('searchForm.placeholder.dictionary')
+)
 
 function clearSearchTimeout() {
   if (searchTimeout !== null) {
@@ -104,13 +78,6 @@ function handleClear() {
   searchInput.value?.focus()
 }
 
-function toggleMode() {
-  modeValue.value = modeValue.value === 'dictionary' ? 'comments' : 'dictionary'
-  clearSearchTimeout()
-  emitSearch()
-  searchInput.value?.focus()
-}
-
 watch(
   () => props.initialQuery,
   (newValue) => {
@@ -119,16 +86,7 @@ watch(
   }
 )
 
-watch(
-  () => props.initialMode,
-  (newValue) => {
-    const target = newValue === 'semantic' ? 'dictionary' : newValue
-    if (modes.value.some((m) => m.value === target)) {
-      clearSearchTimeout()
-      modeValue.value = target
-    }
-  }
-)
+watch(() => props.initialMode, clearSearchTimeout)
 
 onBeforeUnmount(() => {
   clearSearchTimeout()

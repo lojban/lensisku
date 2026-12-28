@@ -50,6 +50,16 @@ Missing, invalid or unsupported versions leave shortcuts disabled. OpenSearch 1.
 uses `/opensearch.xml`. The browser chooses the keyword and the settings menu also provides
 a site search URL for the active interface locale.
 
+## Search categories
+
+On `GET /waves/search`, the optional `category` selects `discussions`, `wiki` or `mail`.
+Use `dictionary` to request only the other sources’ counts. The response adds `source_counts`
+for nonempty categories and `best_source` for the strongest match when available.
+`semantic=false` selects lexical matches. With a category, `threads=true` groups matching mail
+by nonblank subject before counting and paging. Optional timestamps use inclusive `from` and
+exclusive `before` boundaries. Requests without a category retain the existing
+response shape.
+
 ## Activity listing
 
 `GET /waves/listing` returns JSON version 1 with `items`, `total`, `page`, and `per_page`.

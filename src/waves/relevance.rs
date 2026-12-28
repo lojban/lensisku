@@ -5,7 +5,9 @@ use pgvector::Vector;
 use serde::Deserialize;
 use std::collections::HashMap;
 
-use super::dto::{WaveRelevance, WaveSearchHit, WavesSearchQuery, WavesSearchResponse};
+use super::dto::{
+    SearchCategory, WaveRelevance, WaveSearchHit, WavesSearchQuery, WavesSearchResponse,
+};
 use crate::comments::service::search_comment_hits;
 use crate::utils::embeddings::{embeddings_disabled, get_embedding};
 
@@ -27,6 +29,7 @@ struct RankedHit {
 fn order_clause(sort_by: &str, asc: bool) -> String {
     let direction = if asc { "ASC" } else { "DESC" };
     match sort_by {
+        "title" => format!("lower(title) {direction}, document_id ASC"),
         "time" => format!("edited_at {direction} NULLS LAST, score DESC, document_id ASC"),
         "reactions" => format!("reactions {direction}, score DESC, document_id ASC"),
         "replies" => format!("replies {direction}, score DESC, document_id ASC"),
@@ -39,7 +42,7 @@ pub(super) async fn search(
     query: &WavesSearchQuery,
     current_user_id: Option<i32>,
 ) -> Result<WavesSearchResponse, SearchError> {
-    let embedding = if embeddings_disabled() {
+    let embedding = if query.semantic == Some(false) || embeddings_disabled() {
         None
     } else {
         match get_embedding(query.search.trim()).await {
@@ -61,6 +64,13 @@ async fn search_with_embedding(
 ) -> Result<WavesSearchResponse, SearchError> {
     let term = query.search.trim();
     let source = query.source.as_deref().unwrap_or("all");
+    let category = query.category.map(|value| match value {
+        SearchCategory::Dictionary => "dictionary",
+        SearchCategory::Discussions => "discussions",
+        SearchCategory::Wiki => "wiki",
+        SearchCategory::Mail => "mail",
+    });
+    let threads = category.is_some() && query.threads.unwrap_or(false);
     let (page, per_page, offset) =
         crate::pagination::page_window(query.page, query.per_page, 20, 100);
     let minimum_similarity = std::env::var("WAVE_SEARCH_MIN_SIMILARITY")
@@ -94,10 +104,16 @@ async fn search_with_embedding(
                 &per_page,
                 &offset,
                 &current_user_id,
+                &category,
+                &threads,
+                &query.from,
+                &query.before,
             ],
         )
         .await?;
-    let total: i64 = row.get("total");
+    let total: i64 = row.try_get("total")?;
+    let counts: Option<tokio_postgres::types::Json<_>> = row.try_get("source_counts")?;
+    let best_source = row.try_get("best_source")?;
     let hits: Vec<RankedHit> = serde_json::from_value(row.get("hits"))?;
 
     let comment_ids: Vec<i32> = hits
@@ -226,9 +242,68 @@ async fn search_with_embedding(
         }
     }
     Ok(WavesSearchResponse {
+        source_counts: counts.map(|value| value.0),
+        best_source,
         items,
         total,
         page,
         per_page,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    #[ignore = "requires disposable PostgreSQL with pgvector"]
+    async fn category_counts_follow_visible_ranked_results() -> Result<(), SearchError> {
+        let url = crate::test_db_guard::disposable_database_url("LENSISKU_FEED_TEST_DATABASE_URL");
+        let (mut client, driver) = tokio_postgres::connect(&url, tokio_postgres::NoTls).await?;
+        tokio::spawn(async move {
+            let _ = driver.await;
+        });
+        let tx = client.transaction().await?;
+        tx.batch_execute(include_str!("../../tests/fixtures/search_categories.sql"))
+            .await?;
+        let sql = include_str!("relevance.sql")
+            .replace("/*CANONICAL*/", include_str!("canonical.sql"))
+            .replace("/*ORDER*/", &order_clause("relevance", false));
+        for (category, grouped, semantic, expected) in [
+            ("dictionary", false, false, 0_i64),
+            ("discussions", false, false, 1),
+            ("mail", false, false, 4),
+            ("mail", true, false, 3),
+            ("wiki", false, true, 2),
+        ] {
+            let embedding = semantic.then(|| Vector::from(vec![1., 0., 0.]));
+            let row = tx
+                .query_one(
+                    &sql,
+                    &[
+                        &"blanu",
+                        &"all",
+                        &None::<i32>,
+                        &embedding,
+                        &0.4_f64,
+                        &1_i64,
+                        &0_i64,
+                        &None::<i32>,
+                        &category,
+                        &grouped,
+                        &None::<chrono::DateTime<chrono::Utc>>,
+                        &None::<chrono::DateTime<chrono::Utc>>,
+                    ],
+                )
+                .await?;
+            let counts: serde_json::Value = row.try_get("source_counts")?;
+            assert_eq!(counts["discussions"], 1);
+            assert_eq!(counts["mail"], if grouped { 3 } else { 4 });
+            assert_eq!(counts["wiki"], if semantic { 2 } else { 1 });
+            assert_eq!(row.try_get::<_, i64>("total")?, expected);
+            assert_eq!(row.try_get::<_, String>("best_source")?, "wiki");
+        }
+        tx.rollback().await?;
+        Ok(())
+    }
 }

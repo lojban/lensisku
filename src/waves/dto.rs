@@ -38,8 +38,22 @@ pub enum WaveSearchHit {
     },
 }
 
+#[derive(Debug, Deserialize, ToSchema, Clone, Copy)]
+#[serde(rename_all = "lowercase")]
+pub enum SearchCategory {
+    Dictionary,
+    Discussions,
+    Wiki,
+    Mail,
+}
+
 #[derive(Debug, Deserialize, ToSchema)]
 pub struct WavesSearchQuery {
+    pub from: Option<chrono::DateTime<chrono::Utc>>,
+    pub before: Option<chrono::DateTime<chrono::Utc>>,
+    pub category: Option<SearchCategory>,
+    pub semantic: Option<bool>,
+    pub threads: Option<bool>,
     pub search: String,
     #[schema(default = 1)]
     pub page: Option<i64>,
@@ -59,6 +73,10 @@ pub struct WavesSearchQuery {
 
 #[derive(Debug, Serialize, ToSchema)]
 pub struct WavesSearchResponse {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub source_counts: Option<std::collections::BTreeMap<String, i64>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub best_source: Option<String>,
     pub items: Vec<WaveSearchHit>,
     pub total: i64,
     pub page: i64,
@@ -139,6 +157,7 @@ pub struct WavesThreadsResponse {
 #[derive(Clone, Copy, Debug, Default, Deserialize, ToSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum ListingSource {
+    Discussions,
     #[default]
     All,
     Comments,

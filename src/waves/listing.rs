@@ -61,6 +61,7 @@ async fn select(
     viewer: Option<i32>,
 ) -> AppResult<ListingResponse> {
     let source = match query.source {
+        ListingSource::Discussions => "discussions",
         ListingSource::All => "all",
         ListingSource::Comments => "comments",
         ListingSource::Jbotcan => "jbotcan",
