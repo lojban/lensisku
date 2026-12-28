@@ -144,8 +144,10 @@ These are the rules the lensisku backend follows, why, and where they are (or ar
   exposes the displayed tab as a screen-reader heading without adding a second visible title.
 - Page metadata uses the production origin in both prerendered and client-rendered links.
   Wiki canonical URLs include the locale. Discussion links retain numeric subject IDs, excluding
-  navigation state and fragments. The mobile header and menu share a 3rem height offset below
-  1024px. Reserve space for counts and delayed content so the footer stays clear during loading.
+  navigation state and fragments. AppTopBar owns the 3rem header row, menu toggle and logo for both
+  Lingo and standard routes. The guest account action opens sign-in, which links to registration.
+  Below 1024px the mobile menu uses the same 3rem offset. Reserve space for counts and
+  delayed content so the footer stays clear during loading.
   Reserve the whole viewport only for a whole-page placeholder. Keep the chat composer anchored
   by giving the loading pane and message list the same flex sizing.
 - Nginx serves generated HTML first and routes recognized SPA paths to the app shell.

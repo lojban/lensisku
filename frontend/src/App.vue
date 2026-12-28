@@ -26,212 +26,169 @@
   <div class="app-layout-column" :class="{ 'app-layout-column--switching': booting }">
     <!-- Mobile-optimized header (omit on routes with meta.hideTopBar, e.g. full-bleed experiences) -->
 
-    <header v-if="!route.meta.hideTopBar" class="app-header-bar">
-      <div class="app-header-inner">
-        <!-- Main header content -->
-        <div class="flex items-center justify-between h-12">
-          <!-- Logo + Toggle Menu Button -->
-          <div class="flex items-center">
-            <div ref="mobileNavRef" class="lg:hidden">
-              <button
-                type="button"
-                aria-controls="mobile-navigation"
-                :aria-expanded="isMenuOpen"
-                class="z-20 cursor-pointer rounded-md p-3 text-gray-600 transition-colors duration-200 hover:bg-gray-100 lg:hidden"
-                :aria-label="$t('toggleMenu')"
-                @click.stop="isMenuOpen = !isMenuOpen"
-              >
-                <Menu v-if="!isMenuOpen" class="h-6 w-6" /> <X v-else class="h-6 w-6" />
-              </button>
-              <AppMobileNavMenu
-                id="mobile-navigation"
-                :show="isMenuOpen"
-                @close="isMenuOpen = false"
-                @logout="handleLogout"
-              />
-            </div>
-            <!-- Logo - Always visible -->
-            <a
-              :href="homePath"
-              :title="$t('quickSearch.title')"
-              :aria-label="[$t('logoText'), $t('quickSearch.title')].join(' — ')"
-              :aria-keyshortcuts="shortcut || undefined"
-              class="input-field flex items-center gap-2 max-[439px]:!px-2 !h-10 !py-1 no-underline cursor-pointer select-none"
-              @click="handleLogoClick"
-            >
-              <div class="flex h-8 w-8 shrink-0 items-center justify-center -skew-x-12">
-                <!-- eslint-disable vue/no-v-html -->
-                <div
-                  role="img"
-                  :aria-label="$t('logoText')"
-                  class="logo-svg-container"
-                  :class="{ 'animate-rotate-3d': showPyro }"
-                  v-html="logoSvgRaw"
-                ></div>
-                <!-- eslint-enable vue/no-v-html -->
+    <AppTopBar
+      v-if="!route.meta.hideTopBar"
+      ref="topBar"
+      :home-path="homePath"
+      menu-id="mobile-navigation"
+      :open="isMenuOpen"
+      quick-search
+      :shortcut="shortcut"
+      :hint="searchHint"
+      :animate="showPyro"
+      @toggle="isMenuOpen = !isMenuOpen"
+      @logo="handleLogoClick"
+    >
+      <template #menu>
+        <AppMobileNavMenu
+          id="mobile-navigation"
+          :show="isMenuOpen"
+          @close="isMenuOpen = false"
+          @logout="handleLogout"
+        />
+      </template>
+      <!-- Desktop Navigation - Hidden on mobile -->
+      <nav class="hidden lg:ml-4 lg:flex items-center space-x-0 md:space-x-1 lg:space-x-2">
+        <NavLink to="/lingo/courses" class="navbar-item">
+          <GraduationCap class="h-5 w-5" /> {{ $t('nav.learn') }}
+        </NavLink>
+        <NavLink v-if="auth.state.isLoggedIn" to="/library" class="navbar-item">
+          <StarsIcon class="h-5 w-5" /> {{ $t('nav.library') }}
+        </NavLink>
+        <NavLink to="/activity" class="navbar-item relative">
+          <span class="navbar-item-badge-wrap"
+            ><Clock4 class="h-5 w-5" /><span v-if="hasNewActivity" class="activity-unread-dot"
+          /></span>
+          {{ $t('activityFeed.title') }}
+        </NavLink>
+        <div
+          ref="moreNavRef"
+          class="relative"
+          @pointerenter="previewMore"
+          @pointerleave="previewingMore = false"
+          @focusin="keepMoreOpen"
+        >
+          <Button
+            variant="topbar"
+            type="button"
+            :aria-expanded="moreVisible"
+            aria-controls="more-navigation"
+            :aria-label="$t('nav.more')"
+            @click.stop="toggleMore"
+          >
+            <span class="hidden xl:inline"> {{ $t('nav.more') }} </span>
+            <ChevronDown class="h-5 w-5" :stroke-width="2.5" :absolute-stroke-width="true" />
+          </Button>
+          <div
+            id="more-navigation"
+            class="nav-dropdown-panel right-0 top-auto w-max max-w-96 pt-0 lg:left-0 lg:right-auto"
+            :class="moreVisible ? 'flex' : 'hidden'"
+          >
+            <div class="nav-dropdown-sheet max-h-[calc(100dvh-4rem)] overflow-y-auto">
+              <div class="nav-menu-stack grid grid-cols-1 gap-2 px-2">
+                <NavLink to="/create" class="mobile-nav-row" @click="closeNavMenus">
+                  <FilePlus class="h-5 w-5" /> {{ $t('creation.create') }}
+                </NavLink>
+                <NavLink
+                  v-if="auth.state.isLoggedIn"
+                  to="/users"
+                  class="mobile-nav-row"
+                  @click="closeNavMenus"
+                >
+                  <Users class="h-5 w-5" />
+                  {{
+                    auth.state.authorities?.includes('manage_roles')
+                      ? $t('nav.iamUsers')
+                      : $t('nav.usersLanguages')
+                  }}
+                </NavLink>
+                <NavLink to="/assistant" class="mobile-nav-row" @click="closeNavMenus">
+                  <Bot class="h-5 w-5" /> {{ $t('nav.assistant') }}
+                </NavLink>
+                <NavLink to="/semantic-graph" class="mobile-nav-row" @click="closeNavMenus">
+                  <Share2 class="h-5 w-5" /> {{ $t('nav.semanticGraph') }}
+                </NavLink>
+                <NavLink
+                  v-if="!auth.state.isLoggedIn"
+                  to="/export/cached"
+                  class="mobile-nav-row"
+                  @click="closeNavMenus"
+                >
+                  <DownloadIcon class="h-5 w-5" /> {{ $t('nav.cachedExports') }}
+                </NavLink>
+                <NavLink
+                  v-if="auth.state.isLoggedIn"
+                  to="/export"
+                  class="mobile-nav-row"
+                  @click="closeNavMenus"
+                >
+                  <ExportIcon class="h-5 w-5" /> {{ $t('nav.export') }}
+                </NavLink>
+                <NavLink
+                  v-if="auth.state.isLoggedIn && auth.state.authorities?.includes('bulk_import')"
+                  to="/bulk-import"
+                  class="mobile-nav-row"
+                  @click="closeNavMenus"
+                >
+                  <ImportIcon class="h-5 w-5" /> {{ $t('nav.bulkImport') }}
+                </NavLink>
               </div>
-              <span class="select-none font-medium italic leading-none">{{ $t('logoText') }}</span>
-              <kbd
-                v-if="searchHint"
-                class="hidden rounded border bg-white px-1 text-xs text-slate-600 xl:inline"
-                >{{ searchHint }}</kbd
-              >
-            </a>
-          </div>
-          <!-- Desktop Navigation - Hidden on mobile -->
-          <nav class="hidden lg:ml-4 lg:flex items-center space-x-0 md:space-x-1 lg:space-x-2">
-            <NavLink to="/lingo/courses" class="navbar-item">
-              <GraduationCap class="h-5 w-5" /> {{ $t('nav.learn') }}
-            </NavLink>
-            <NavLink v-if="auth.state.isLoggedIn" to="/library" class="navbar-item">
-              <StarsIcon class="h-5 w-5" /> {{ $t('nav.library') }}
-            </NavLink>
-            <NavLink to="/activity" class="navbar-item relative">
-              <span class="navbar-item-badge-wrap"
-                ><Clock4 class="h-5 w-5" /><span v-if="hasNewActivity" class="activity-unread-dot"
-              /></span>
-              {{ $t('activityFeed.title') }}
-            </NavLink>
-            <div
-              ref="moreNavRef"
-              class="relative"
-              @pointerenter="previewMore"
-              @pointerleave="previewingMore = false"
-              @focusin="keepMoreOpen"
-            >
-              <Button
-                variant="topbar"
-                type="button"
-                :aria-expanded="moreVisible"
-                aria-controls="more-navigation"
-                :aria-label="$t('nav.more')"
-                @click.stop="toggleMore"
-              >
-                <span class="hidden xl:inline"> {{ $t('nav.more') }} </span>
-                <ChevronDown class="h-5 w-5" :stroke-width="2.5" :absolute-stroke-width="true" />
-              </Button>
-              <div
-                id="more-navigation"
-                class="nav-dropdown-panel right-0 top-auto w-max max-w-96 pt-0 lg:left-0 lg:right-auto"
-                :class="moreVisible ? 'flex' : 'hidden'"
-              >
-                <div class="nav-dropdown-sheet max-h-[calc(100dvh-4rem)] overflow-y-auto">
-                  <div class="nav-menu-stack grid grid-cols-1 gap-2 px-2">
-                    <NavLink to="/create" class="mobile-nav-row" @click="closeNavMenus">
-                      <FilePlus class="h-5 w-5" /> {{ $t('creation.create') }}
-                    </NavLink>
-                    <NavLink
-                      v-if="auth.state.isLoggedIn"
-                      to="/users"
-                      class="mobile-nav-row"
-                      @click="closeNavMenus"
-                    >
-                      <Users class="h-5 w-5" />
-                      {{
-                        auth.state.authorities?.includes('manage_roles')
-                          ? $t('nav.iamUsers')
-                          : $t('nav.usersLanguages')
-                      }}
-                    </NavLink>
-                    <NavLink to="/assistant" class="mobile-nav-row" @click="closeNavMenus">
-                      <Bot class="h-5 w-5" /> {{ $t('nav.assistant') }}
-                    </NavLink>
-                    <NavLink to="/semantic-graph" class="mobile-nav-row" @click="closeNavMenus">
-                      <Share2 class="h-5 w-5" /> {{ $t('nav.semanticGraph') }}
-                    </NavLink>
-                    <NavLink
-                      v-if="!auth.state.isLoggedIn"
-                      to="/export/cached"
-                      class="mobile-nav-row"
-                      @click="closeNavMenus"
-                    >
-                      <DownloadIcon class="h-5 w-5" /> {{ $t('nav.cachedExports') }}
-                    </NavLink>
-                    <NavLink
-                      v-if="auth.state.isLoggedIn"
-                      to="/export"
-                      class="mobile-nav-row"
-                      @click="closeNavMenus"
-                    >
-                      <ExportIcon class="h-5 w-5" /> {{ $t('nav.export') }}
-                    </NavLink>
-                    <NavLink
-                      v-if="
-                        auth.state.isLoggedIn && auth.state.authorities?.includes('bulk_import')
-                      "
-                      to="/bulk-import"
-                      class="mobile-nav-row"
-                      @click="closeNavMenus"
-                    >
-                      <ImportIcon class="h-5 w-5" /> {{ $t('nav.bulkImport') }}
-                    </NavLink>
-                  </div>
-                  <div class="my-2 border-t border-gray-200" />
-                  <div class="nav-menu-stack grid grid-cols-1 gap-2 px-2" @click.stop>
-                    <LocaleSelect />
-                    <ButtonThemeSelect />
-                    <SearchShortcutSettings />
-                  </div>
-                </div>
+              <div class="my-2 border-t border-gray-200" />
+              <div class="nav-menu-stack grid grid-cols-1 gap-2 px-2" @click.stop>
+                <LocaleSelect />
+                <ButtonThemeSelect />
+                <SearchShortcutSettings />
               </div>
             </div>
-          </nav>
-          <!-- Auth Buttons - Optimized for mobile -->
-          <div class="flex items-center space-x-1 lg:space-x-2">
-            <template v-if="!auth.state.isLoading">
-              <template v-if="auth.state.isLoggedIn">
-                <NavLink
-                  :to="{ path: '/activity', query: { feed: 'news' } }"
-                  class="navbar-item lg:hidden"
-                  :aria-label="$t('recentChanges.news')"
-                >
-                  <Bell class="h-5 w-5" />
-                </NavLink>
-                <NavLink
-                  to="/library"
-                  class="navbar-item lg:hidden"
-                  :aria-label="$t('nav.library')"
-                >
-                  <StarsIcon class="h-5 w-5" />
-                </NavLink>
-                <NavLink to="/mi" class="navbar-item" :aria-label="$t('mePage.profile')">
-                  <BookmarkCheck class="h-5 w-5" />
-                  <span class="hidden xl:inline">{{ $t('mePage.profile') }}</span>
-                </NavLink>
-                <Button
-                  variant="topbar"
-                  class="hidden lg:flex"
-                  :aria-label="$t('nav.logout')"
-                  @click="handleLogout"
-                >
-                  <LogOut class="h-5 w-5" />
-                  <span class="hidden xl:inline">{{ $t('nav.logout') }}</span>
-                </Button>
-              </template>
-              <template v-else>
-                <!-- Mobile guests: labelled Learn entry instead of the news bell. -->
-                <NavLink
-                  to="/lingo/courses"
-                  class="navbar-item lg:hidden"
-                  :aria-label="$t('nav.learn')"
-                >
-                  <GraduationCap class="h-5 w-5" />
-                  <span class="hidden min-[380px]:inline">{{ $t('nav.learn') }}</span>
-                </NavLink>
-                <NavLink to="/signup" class="btn-signup" :aria-label="$t('nav.signUp')">
-                  <UserPlus class="h-5 w-5" />
-                  <span class="hidden lg:inline">{{ $t('nav.signUp') }}</span>
-                </NavLink>
-                <NavLink to="/login" class="btn-login" :aria-label="$t('nav.logIn')">
-                  <LogIn class="h-5 w-5" />
-                  <span class="hidden lg:inline">{{ $t('nav.logIn') }}</span>
-                </NavLink>
-              </template>
-            </template>
           </div>
         </div>
-      </div>
-    </header>
+      </nav>
+      <!-- Auth Buttons - Optimized for mobile -->
+      <template #actions>
+        <template v-if="!auth.state.isLoading">
+          <template v-if="auth.state.isLoggedIn">
+            <NavLink
+              :to="{ path: '/activity', query: { feed: 'news' } }"
+              class="navbar-item lg:hidden"
+              :aria-label="$t('recentChanges.news')"
+            >
+              <Bell class="h-5 w-5" />
+            </NavLink>
+            <NavLink to="/library" class="navbar-item lg:hidden" :aria-label="$t('nav.library')">
+              <StarsIcon class="h-5 w-5" />
+            </NavLink>
+            <NavLink to="/mi" class="navbar-item" :aria-label="$t('mePage.profile')">
+              <BookmarkCheck class="h-5 w-5" />
+              <span class="hidden xl:inline">{{ $t('mePage.profile') }}</span>
+            </NavLink>
+            <Button
+              variant="topbar"
+              class="hidden lg:flex"
+              :aria-label="$t('nav.logout')"
+              @click="handleLogout"
+            >
+              <LogOut class="h-5 w-5" />
+              <span class="hidden xl:inline">{{ $t('nav.logout') }}</span>
+            </Button>
+          </template>
+          <template v-else>
+            <!-- Mobile guests: labelled Learn entry instead of the news bell. -->
+            <NavLink
+              to="/lingo/courses"
+              class="navbar-item lg:hidden"
+              :aria-label="$t('nav.learn')"
+            >
+              <GraduationCap class="h-5 w-5" />
+              <span class="hidden min-[380px]:inline">{{ $t('nav.learn') }}</span>
+            </NavLink>
+            <NavLink to="/login" class="btn-login" :aria-label="$t('nav.logIn')">
+              <LogIn class="h-5 w-5" />
+              <span class="hidden lg:inline">{{ $t('nav.logIn') }}</span>
+            </NavLink>
+          </template>
+        </template>
+      </template>
+    </AppTopBar>
     <AppFixedBanners
       :show-test-data-warning="showTestDataWarning"
       :show-unconfirmed-warning="showUnconfirmedWarning"
@@ -361,9 +318,7 @@ import {
   Users,
   LogIn,
   LogOut,
-  UserPlus,
   ChevronDown,
-  X,
   Clock4,
   GraduationCap,
   BookmarkCheck,
@@ -372,7 +327,6 @@ import {
   Bell,
   FilePlus,
 } from '@lucide/vue'
-import { Menu } from '@lucide/vue' // Explicitly import Menu if it was missed by auto-sort
 import { ref, onMounted, onBeforeUnmount, watch, computed, nextTick } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 
@@ -420,7 +374,7 @@ import {
   siteOrigin,
 } from './config/routeSeo'
 
-import logoSvgRaw from '../public/assets/icons/favicon.svg?raw'
+import AppTopBar from './components/layout/AppTopBar.vue'
 
 const i18n = useI18n()
 const $t = i18n.t
@@ -513,7 +467,7 @@ const { error, clearError } = provideError()
 const { successToast, clearSuccess } = provideSuccessToast()
 const isMenuOpen = ref(false)
 const isMoreNavOpen = ref(false)
-const mobileNavRef = ref<HTMLElement | null>(null)
+const topBar = ref<InstanceType<typeof AppTopBar> | null>(null)
 const moreNavRef = ref<HTMLElement | null>(null)
 const previewingMore = ref(false)
 const moreVisible = computed(() => isMoreNavOpen.value || previewingMore.value)
@@ -788,7 +742,7 @@ onMounted(async () => {
 
 function closeOutsideNavigation(event: Event) {
   if (!(event.target instanceof Node)) return
-  if (!mobileNavRef.value?.contains(event.target)) isMenuOpen.value = false
+  if (!topBar.value?.menu?.contains(event.target)) isMenuOpen.value = false
   if (!moreNavRef.value?.contains(event.target)) {
     isMoreNavOpen.value = false
     previewingMore.value = false
@@ -797,7 +751,7 @@ function closeOutsideNavigation(event: Event) {
 
 function dismissNavigation(event: KeyboardEvent) {
   if (event.key !== 'Escape' || event.defaultPrevented) return
-  const menu = isMenuOpen.value ? mobileNavRef.value : moreVisible.value ? moreNavRef.value : null
+  const menu = isMenuOpen.value ? topBar.value?.menu : moreVisible.value ? moreNavRef.value : null
   if (!menu) return
   closeNavMenus()
   // A hover-only preview must not steal focus from another control.

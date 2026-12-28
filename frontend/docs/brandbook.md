@@ -342,7 +342,7 @@ Collection and Lingo course covers in **frames** (list cards, course tiles, side
 
 **Rules**
 
-1. Inside Lingo chrome (sidebar, course grid, ladder, study check/next), use **`.lingo-*` only** — do not wrap those controls in `packages/ui` `Button` / `IconButton` with Aqua/Flat themes. Exception: `.lingo-mobile-header` matches the App.vue top bar (logo + `Button variant="topbar"` logout).
+1. Inside Lingo chrome (sidebar, course grid, ladder, study check/next), use **`.lingo-*` only** — do not wrap those controls in `packages/ui` `Button` / `IconButton` with Aqua/Flat themes. Exception: Lingo and App.vue share `AppTopBar.vue` (logo + `Button variant="topbar"` logout).
 2. Lensisku **modals** opened from Lingo (create level, add cards, delete confirm) may still use **`ui-btn--*`** — they are dictionary tooling, not lesson chrome.
 3. Green (`green-500` / `green-600`) is the Lingo accent; sky is for **active sidebar** and **primary** CTAs (create), matching the clone. Do not introduce purple gradients or Aqua gloss here.
 4. When adding a new Lingo control, extend **`tailwind.lingo.mjs`** and document the class in this section — do not scatter one-off `border-b-4` utilities in Vue files.

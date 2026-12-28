@@ -117,16 +117,6 @@ export function buildLingoThemeLayer() {
         {},
     },
     /**
-     * Mobile top bar — same chrome as `.app-header-bar` (logo left + logout),
-     * sticky in-flow so `.lingo-main` needs no top offset. Drawer toggle only.
-     */
-    '.lingo-mobile-header': {
-      '@apply sticky top-0 z-50 w-full shrink-0 border-b border-gray-200 bg-white lg:hidden': {},
-    },
-    '.lingo-mobile-header-inner': {
-      '@apply mx-auto w-full max-w-none px-1 sm:px-2': {},
-    },
-    /**
      * Course rail. Drawer body on small screens (full width of the drawer).
      * Desktop placement (sticky, beside the column, not the viewport edge)
      * lives on `.lingo-shell-cluster > .lingo-sidebar-rail`.
