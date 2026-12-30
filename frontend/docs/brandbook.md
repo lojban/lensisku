@@ -70,6 +70,8 @@ Every concept below has **three** glyphs. They share one hue. **One** is the sin
 
 Below 1024 px the source bar uses `Bell` for News, `DefinitionsIcon` for Dictionary, `MessagesSquare` for Discussions and `WikisIcon` for Wiki. Keep the localized names available to screen readers and show counts below the icons on phones. Show the active listing heading below the icons and above its controls. News uses its All events and My feed tabs without a separate heading. Dictionary results keep their existing heading.
 
+Activity card previews fade to transparent only when the content exceeds the preview height. Keep short previews fully visible and remove the fade when keyboard focus expands the preview.
+
 **Which variant**
 
 1. **One** — a single thing: “In definition”, “In entry”, one wiki chip, one comment, one favorite.

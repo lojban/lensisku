@@ -158,23 +158,26 @@
             </div>
             <div
               v-if="row.excerpt"
+              v-preview-fade
               class="activity-preview mt-1 max-h-32 overflow-hidden break-words text-sm text-slate-700 focus-within:max-h-none"
             >
-              <p v-if="row.plain">{{ row.excerpt }}</p>
-              <WikiContent
-                v-else-if="row.source === 'wiki'"
-                :content="row.excerpt"
-                :eager="index < 5"
-                preview
-              />
-              <MailContent v-else-if="row.source === 'mail'" preview :content="row.excerpt" />
-              <DefinitionContent
-                v-else-if="row.source === 'definitions'"
-                :eager="index < 5"
-                :content="row.excerpt"
-                :source-tag="row.tag ?? ''"
-              />
-              <CommentText v-else :content="row.excerpt" />
+              <div class="flow-root">
+                <p v-if="row.plain">{{ row.excerpt }}</p>
+                <WikiContent
+                  v-else-if="row.source === 'wiki'"
+                  :content="row.excerpt"
+                  :eager="index < 5"
+                  preview
+                />
+                <MailContent v-else-if="row.source === 'mail'" preview :content="row.excerpt" />
+                <DefinitionContent
+                  v-else-if="row.source === 'definitions'"
+                  :eager="index < 5"
+                  :content="row.excerpt"
+                  :source-tag="row.tag ?? ''"
+                />
+                <CommentText v-else :content="row.excerpt" />
+              </div>
             </div>
             <!-- Diffs only accompany edits of an existing definition or native wiki page. -->
             <DefinitionDiff
@@ -213,7 +216,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch, type ObjectDirective } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import ActivityDateFilter from './ActivityDateFilter.vue'
@@ -244,6 +247,28 @@ import { validActivityDate } from '@/utils/activityDates'
 import { entryPath } from '@/utils/entryPath'
 import { fetchDictionaryPage } from '@/utils/fetchDictionaryPage'
 import { combinedFiltersFromQuery, queryStr } from '@/utils/routeQuery'
+
+// Observe both the capped viewport and its natural content as lazy previews render.
+const previewObserver =
+  typeof ResizeObserver === 'undefined'
+    ? undefined
+    : new ResizeObserver((entries) => {
+        for (const { target } of entries) {
+          const preview = target.closest('.activity-preview')
+          if (preview)
+            preview.classList.toggle('is-clipped', preview.scrollHeight > preview.clientHeight)
+        }
+      })
+const vPreviewFade: ObjectDirective<HTMLElement> = {
+  mounted(el) {
+    previewObserver?.observe(el)
+    if (el.firstElementChild) previewObserver?.observe(el.firstElementChild)
+  },
+  beforeUnmount(el) {
+    previewObserver?.unobserve(el)
+    if (el.firstElementChild) previewObserver?.unobserve(el.firstElementChild)
+  },
+}
 
 const sources = {
   discussions: 'wiki.discussions',
@@ -620,6 +645,23 @@ onMounted(() => {
 }
 .activity-preview {
   overflow-wrap: anywhere;
+}
+/* A mask creates a stacking context. Keep the card target reachable below it. */
+.activity-preview.is-clipped:not(:focus-within) {
+  position: relative;
+  z-index: 1;
+  pointer-events: none;
+  mask-image: linear-gradient(
+    to bottom,
+    black 62%,
+    rgb(0 0 0 / 90%) 71%,
+    rgb(0 0 0 / 50%) 82%,
+    rgb(0 0 0 / 10%) 94%,
+    transparent
+  );
+}
+.activity-preview :deep(a) {
+  pointer-events: auto;
 }
 .activity-preview :deep(img) {
   @apply max-h-28 max-w-full object-contain;
