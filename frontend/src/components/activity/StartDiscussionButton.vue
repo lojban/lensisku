@@ -3,7 +3,7 @@
     :tag="inline ? 'button' : 'router-link'"
     :to="inline ? undefined : localePath('/comments/new-thread')"
     variant="toolbar"
-    class="shrink-0 max-sm:!h-10 max-sm:!w-10 max-sm:!px-0"
+    class="compact-toolbar-action"
     :aria-label="t('creation.startDiscussion')"
     :title="t('creation.startDiscussion')"
   >

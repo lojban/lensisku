@@ -125,7 +125,11 @@
                 </NavLink>
               </div>
               <div class="my-2 border-t border-gray-200" />
-              <div class="nav-menu-stack grid grid-cols-1 gap-2 px-2" @click.stop>
+              <div
+                v-if="moreVisible"
+                class="nav-menu-stack grid grid-cols-1 gap-2 px-2"
+                @click.stop
+              >
                 <LocaleSelect />
                 <ButtonThemeSelect />
               </div>
@@ -137,11 +141,7 @@
       <template #actions>
         <template v-if="!auth.state.isLoading">
           <template v-if="auth.state.isLoggedIn">
-            <NavLink
-              to="/library"
-              class="navbar-item lg:hidden max-[439px]:!hidden"
-              :aria-label="$t('nav.library')"
-            >
+            <NavLink to="/library" class="navbar-item lg:hidden" :aria-label="$t('nav.library')">
               <StarsIcon class="h-5 w-5" />
             </NavLink>
             <NavLink to="/mi" class="navbar-item" :aria-label="$t('mePage.profile')">
@@ -361,7 +361,6 @@ const $t = i18n.t
 const $locale = i18n.locale
 
 const router = useRouter()
-provideTopbarSearch()
 const route = useRoute()
 const routeStageRef = ref<HTMLElement | null>(null)
 
@@ -439,6 +438,7 @@ function metaProps(p: unknown): Record<string, unknown> {
     : {}
 }
 const auth = provideAuth()
+provideTopbarSearch(() => auth.state.userId)
 const { preload: preloadCollections, clear: clearCollectionsCache } = useCollectionsCache()
 const { initButtonTheme } = useButtonTheme()
 const { error, clearError } = provideError()
@@ -668,6 +668,8 @@ onMounted(async () => {
 
 function closeOutsideNavigation(event: Event) {
   if (!(event.target instanceof Node)) return
+  // Dropdown options are teleported to the body but belong to the open navigation.
+  if (event.target instanceof Element && event.target.closest('.nav-preference-options')) return
   if (!topBar.value?.menu?.contains(event.target)) isMenuOpen.value = false
   if (!moreNavRef.value?.contains(event.target)) {
     isMoreNavOpen.value = false

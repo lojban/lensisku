@@ -2,10 +2,14 @@ import {
   inject,
   onBeforeUnmount,
   provide,
+  reactive,
+  watch,
   shallowRef,
   type InjectionKey,
   type ShallowRef,
 } from 'vue'
+
+import type { SearchSource } from '@/utils/routeQuery'
 
 type SearchHandler = (search: { query: string; mode: string }) => void
 const key: InjectionKey<ShallowRef<SearchHandler | undefined>> = Symbol('topbar search')
@@ -17,7 +21,17 @@ export function useTopbarDraft() {
   return inject(draftKey)
 }
 
-export function provideTopbarSearch() {
+// Display only. The next page still requests fresh results and totals.
+const countsKey: InjectionKey<Map<SearchSource, number>> = Symbol('last source counts')
+
+export function useLastSourceCounts() {
+  return inject(countsKey, () => new Map<SearchSource, number>(), true)
+}
+
+export function provideTopbarSearch(viewer: () => number) {
+  const counts = reactive(new Map<SearchSource, number>())
+  provide(countsKey, counts)
+  watch(viewer, () => counts.clear(), { flush: 'sync' })
   provide(draftKey, shallowRef<string>())
   provide(key, shallowRef<SearchHandler>())
 }

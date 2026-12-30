@@ -154,12 +154,15 @@ These are the rules the lensisku backend follows, why, and where they are (or ar
   One calendar and plain ISO date fields share a draft until Apply. Reject impossible dates
   and reversed typed ranges. Activity date presets include
   today and use local calendar days. Store the inclusive endpoints in the URL so shared ranges
-  stay fixed. Clearing dates preserves the other filters.
+  stay fixed. Clearing dates preserves the other filters. Reset clears filters and pagination
+  while retaining the current activity source.
   Switching sources carries the current input and resets pagination. Dictionary opens Home
   with saved dictionary filters. Activity defaults to Discussions, including legacy All links.
   Other sources open Activity with wave_source and default to relevance for a nonempty query.
   Reuse counts from ranked results when they cover every forum. Reserve a fixed space for each count
-  so the source labels stay in place during loading.
+  so the source labels stay in place during loading. Retain the last total for each source
+  in memory across tab changes until a new total arrives, including zero. Clear those totals
+  when the viewer changes. Only fresh results drive pagination.
   Show counts even for empty searches. The mixed listing counts visible discussions, wiki and
   mail in the same scan as its total. Other views request totals without loading previews.
   Dictionary counts use Home preferences. Missing categories in a completed ranked response count as zero.

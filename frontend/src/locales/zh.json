@@ -194,7 +194,7 @@
     "logInLink": "登录"
   },
   "quickSearch": {
-    "title": "搜索所有来源"
+    "title": "搜索词典、讨论和维基"
   },
   "searchForm": {
     "selectSearchMode": "选择搜索模式",
@@ -2070,7 +2070,6 @@
     "dates": "日期",
     "from": "开始日期",
     "until": "结束日期",
-    "search": "搜索标题和正文",
     "threadHint": "每个讨论串显示一条匹配的消息。打开即可阅读完整对话。",
     "matches": "匹配消息数：{count}",
     "range": "第 {first}–{last} 条，共 {total} 条",

@@ -194,7 +194,7 @@
     "logInLink": "ログイン"
   },
   "quickSearch": {
-    "title": "すべてのソースを検索"
+    "title": "辞書・議論・ウィキを検索"
   },
   "searchForm": {
     "selectSearchMode": "検索モードを選択",
@@ -2065,7 +2065,6 @@
     "dates": "期間",
     "from": "開始日",
     "until": "終了日",
-    "search": "タイトルと本文を検索",
     "threadHint": "各スレッドに一致したメッセージを1件表示します。開くと会話全体を読めます。",
     "matches": "一致するメッセージ：{count} 件",
     "range": "全 {total} 件中 {first}–{last} 件",

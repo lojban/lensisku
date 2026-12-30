@@ -51,7 +51,7 @@ This document is the **human-readable contract** for product, design, QA, and en
 
 ## 5. Color system (high level)
 
-- **Navigation / links**: `text-nav-link` (`#007bff`) and **active** state via `.nav-link-active` (see `NavLink`, `navbar-item`). The mobile drawer uses `.nav-menu-grid` (two columns) and `.mobile-nav-row` (hover/focus only—link color comes from NavLink). The desktop **More** menu (`.nav-dropdown-panel`) hangs from its trigger and sizes to its contents (`w-max`), in one column (`.nav-menu-stack`). When logged in, **Logout** sits on the same row as **My activity and profile**. Language and button-theme controls use `.nav-select` / `.nav-select-field` and fill that menu. On the profile toolbar the same controls use `.nav-select-inline` inside `.page-header-actions` (right-aligned, same 24px height as a toolbar button). A single **Logout** stays outside `.btn-group` — that class pads a cluster of pills (`px-3 pt-1 pb-3`) and drops one button off the selects.
+- **Navigation / links**: `text-nav-link` (`#007bff`) and **active** state via `.nav-link-active` (see `NavLink`, `navbar-item`). Keep the My collections shortcut in the signed-in mobile header at every width. The mobile drawer uses `.nav-menu-grid` (two columns) and `.mobile-nav-row` (hover/focus only—link color comes from NavLink). The desktop **More** menu (`.nav-dropdown-panel`) hangs from its trigger and sizes to its contents (`w-max`), in one column (`.nav-menu-stack`). When logged in, **Logout** sits on the same row as **My activity and profile**. Language and button-theme controls use `NavPreferenceSelect` with toolbar button triggers, leading icons and checked options in both navigation menus. On the profile toolbar the same controls use `.nav-select-inline` inside `.page-header-actions` (right-aligned, same 24px height as a toolbar button). A single **Logout** stays outside `.btn-group` — that class pads a cluster of pills (`px-3 pt-1 pb-3`) and drops one button off the selects.
 - **Semantic blues** in surfaces: borders and hovers (`border-blue-*`, `hover:border-blue-*`) for **interactive lists** (`.surface-list-row`, `.message-thread-card`, …).
 - **Status**: green success, red danger, amber warning—prefer existing **badge** and **btn** semantics over new hex values. **Yellow** is reserved for **edit / apply** (`ui-btn--edit`).
 - **Content-type icons**: three glyphs per concept (§5c) — one, several, and one-plus. Import from `@packages/ui`. Hues, when required, apply to all three variants of that concept: **definitions** emerald (`.fab-menu-icon--definition`, `.definition-chip`); **favorites / collections** amber (`.fab-menu-icon--collection`); **waves** purple (`.wave-icon`, `.fab-menu-icon--discussion`); **wiki** black (`.wiki-icon` / `.fab-menu-icon--wiki`, `.wiki-chip`). **Export**, including **Export results**, stays cyan (`.fab-menu-icon--export`) on the down arrow from §5b. Import and upload stay the up arrow. Do not paint those hue classes onto the icon when it sits in a tab, filter, nav link, or colored button — those inherit `currentColor`. In a plain menu, color every icon.
@@ -68,7 +68,13 @@ Every concept below has **three** glyphs. They share one hue. **One** is the sin
 | **Favorite / collection**    | `StarIcon` (Lucide `Star`)            | `StarsIcon` (star with the left half of a star beside it)                         | `StarCreateIcon` (Lucide `StarPlus`)                                                                                    | amber: `.fab-menu-icon--collection`                                                                                                   |
 | **Entry** (valsi / headword) | `EntryIcon` (`BookA`)                 | —                                                                                 | —                                                                                                                       | blue chip: `.entry-chip`. Page title inherits text color. A new dictionary sense is **create definition**, not a separate entry-plus. |
 
-Below 1024 px the source bar uses `Bell` for News, `DefinitionsIcon` for Dictionary, `MessagesSquare` for Discussions and `WikisIcon` for Wiki. Keep the localized names available to screen readers and show counts below the icons on phones. Show the active listing heading below the icons and above its controls. News uses its All events and My feed tabs without a separate heading. Dictionary results keep their existing heading.
+The shared header search names Dictionary, Discussions and Wiki across all sources. Below 520px the visible placeholder shortens to Search while the accessible label keeps the full scope.
+
+Use `TabBar` and `TabButton` from `@packages/ui` for source navigation. The bar supplies the grid and frame. Buttons own their borders, focus states, optional count and split menu. The shared `.ui-tab-button`, `.ui-tab-button-link` and `.ui-tab-count` rule keeps their corners aligned. Counts use the same background as inactive tabs. The page sets column proportions.
+
+Language and theme selectors pair their selected text with `Languages` and `Palette` respectively. The decorative `.nav-select-icon` leaves the entire field clickable.
+
+Below 1024 px the source bar uses `Bell` for News, `DefinitionsIcon` for Dictionary, `MessagesSquare` for Discussions and `WikisIcon` for Wiki. Keep the localized names available to screen readers and show counts below the icons on phones. All four sources share the `SourceTitle` layout and responsive `.source-title` typography with a 1rem gap above and below the title and action row at every width. Keep the result range in the screen reader status region. News fills the selector slot with All events and My feed in place of a separate heading. Keep both links in the shared title color and indicate selection with the background and checkmark.
 
 Activity card previews fade to transparent only when the content exceeds the preview height. Keep short previews fully visible and remove the fade when keyboard focus expands the preview.
 
@@ -180,6 +186,8 @@ Application code and **`Button.vue`** / **`IconButton.vue`** should use **semant
 3. **Yellow = edit (at most one per cluster)**: `ui-btn--edit` / `ui-btn--update` use yellow. Decorative yellow (`ui-btn--warning-yellow`, `ui-btn--palette-yellow`) shares that hue. In any **toolbar**, **`.btn-group`**, or **`.btn-group-forced`**, show **at most one** yellow control—never two edits, or edit beside `warning-yellow` / `palette-yellow`. Prefer amber/orange for secondary caution actions in the same row.
 4. **Flat theme**: major empty-state CTAs may still use **`ui-btn--*`**; do not mix random `bg-blue-600` full-width buttons unless using an existing pattern (e.g. `.btn-panel-primary` for specific panels).
 5. **Icon-only**: must have **`aria-label`** (or visible text). `IconButton` derives `aria-label` from `ariaLabel` or `label`.
+6. **Grouped view switches** use `ui-btn--group-item` with `neutral` for the selected view and `toolbar` for the others, as in Collection detail and Discussions. Bind the variant and accessible state to the same selection.
+7. **Selected text choices** show one checkmark alongside the selected styling. Use `aria-pressed`, `aria-selected` or `aria-checked` on buttons according to their role. Choice links use `.ui-choice-link` with `aria-current="page"`. The shared styles draw the check automatically, skipping controls with icons, images or switch thumbs. Keep ordinary navigation links outside this pattern.
 
 #### Choosing a button size
 
@@ -190,7 +198,9 @@ Use `variant` for the action and `size` for its place in the layout. The shared 
 | `md` (default) | 24 px                           | Compact toolbar controls, filters and list actions                  |
 | `lg`           | 40 px                           | The main submit action beside a 40 px field or at the end of a form |
 
-For Activity and News, use compact toolbar controls. Pair a 24 px `<Input size="sm">` with a default-size `Button` using `variant="read"`. Put the submit button immediately after the field and keep them on one line. On narrow screens retain the search icon and localized accessible name. Use `ToolbarSelectDropdown` and `ToolbarSelectDropdownItem` for source and sort choices.
+Use `.compact-toolbar-action` for the Definitions menu, Start a discussion and New wiki page. The Wiki heading links to the Lensisku wiki editor with `WikiCreateIcon`. Below 640 px these actions use 40 px square icon buttons with accessible labels. Keep the ellipsis on the menu. Library places the Learn link beside Add in the header, with both actions below the title on phones.
+
+Dictionary and Activity share the text-only `FilterResetButton` at every width. For Activity and News, use compact toolbar controls. Pair a 24 px `<Input size="sm">` with a default-size `Button` using `variant="read"`. Put the submit button immediately after the field and keep them on one line. On narrow screens retain the search icon and localized accessible name. Use `ToolbarSelectDropdown` and `ToolbarSelectDropdownItem` for source and sort choices.
 
 Use `PaginationComponent compact` when the result range already appears above the list. Dock it in the feed footer. Keep the four arrow buttons and editable page number on one line at 320 px. Give each arrow a localized accessible name. At the `lg` breakpoint and above, show the same labels beside all four arrows. Enter in the page field jumps directly to that page.
 
@@ -203,7 +213,7 @@ Use `PaginationComponent compact` when the result range already appears above th
 
 ## 7. Forms & inputs
 
-- Text fields: **`.input-field`**, **`.textarea-field`** (inner shadow, blue focus ring).
+- Text fields: **`.input-field`**, **`.textarea-field`** (inner shadow, blue focus ring). Search fields keep the shared 1px ring around the 1px border so focus does not change the layout.
 - Use **`.ui-btn--toolbar`** for both direct actions and ellipsis menus. `Button variant="toolbar"`, the default `Dropdown` trigger and `ToolbarSelectDropdown trigger-icon="ellipsis"` all supply it. Within each theme they share the same border, radius, shadow, padding, type and 24 px height. Keep these styles on the shared class. **`.dropdown-action-trigger`** handles menu layout only.
 - Filter and value selectors use **`.dropdown-trigger`** with a chevron and an inset field shadow.
 - Password fields: **`.input-field-password-toggle`** for the eye toggle; pair with **`pr-10`** on the input.

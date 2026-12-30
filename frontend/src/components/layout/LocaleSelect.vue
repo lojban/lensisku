@@ -1,25 +1,33 @@
 <template>
-  <div
-    class="nav-select"
-    :class="inline ? 'nav-select-inline w-max max-w-full shrink-0' : undefined"
+  <NavPreferenceSelect
+    v-if="!inline"
+    :model-value="locale"
+    :label="t('nav.languages')"
+    :options="options"
+    @update:model-value="switchLocale"
   >
+    <Languages class="size-4" aria-hidden="true" />
+  </NavPreferenceSelect>
+  <div v-else class="nav-select nav-select-inline w-max max-w-full shrink-0">
     <Select
-      :searchable="inline"
-      :class="inline ? 'w-max max-w-full' : 'w-full min-w-0'"
+      searchable
+      class="w-max max-w-full"
       :search-placeholder="t('filters.searchLanguages')"
       :empty-filter-label="t('filters.noMatches')"
       :model-value="locale"
       :label="t('nav.languages')"
-      :select-class="
-        inline ? 'input-field nav-select-field !w-max max-w-full' : 'input-field nav-select-field'
-      "
-      :options="availableLocales.map((loc) => ({ value: loc, label: localeNativeName(loc) }))"
+      :options="options"
+      select-class="input-field nav-select-field !w-max max-w-full"
       @change="onSelectChange"
     />
+    <Languages class="nav-select-icon" aria-hidden="true" />
   </div>
 </template>
 
 <script setup lang="ts">
+import { Languages } from '@lucide/vue'
+import { computed } from 'vue'
+import NavPreferenceSelect from './NavPreferenceSelect.vue'
 import { Select } from '@packages/ui'
 import { useI18n } from 'vue-i18n'
 
@@ -32,5 +40,8 @@ defineProps({
 })
 
 const { t } = useI18n()
-const { locale, availableLocales, onSelectChange } = useSwitchLocale()
+const { locale, availableLocales, switchLocale, onSelectChange } = useSwitchLocale()
+const options = computed(() =>
+  availableLocales.map((loc) => ({ value: loc, label: localeNativeName(loc) }))
+)
 </script>

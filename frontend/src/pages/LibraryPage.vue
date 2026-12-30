@@ -9,7 +9,7 @@
           title-tone="secondary"
           stack-gap="comfortable"
           margin="none"
-          class="mt-0"
+          class="mt-0 max-sm:[&_.page-header-trailing]:w-full max-sm:[&_.page-header-trailing]:justify-start"
         >
           <template #title>
             <span class="select-none">{{ t('nav.library') }}</span>
@@ -20,6 +20,10 @@
             </p>
           </template>
           <template #trailing>
+            <Button tag="router-link" :to="localePath('/lingo/courses')" variant="toolbar">
+              <GraduationCap class="size-4" aria-hidden="true" />
+              {{ t('nav.learn') }}
+            </Button>
             <FileInput
               ref="importFileInput"
               type="file"
@@ -191,7 +195,7 @@
 <script setup lang="ts">
 import PageSkeleton from '@/components/skeletons/PageSkeleton.vue'
 import { createIdleLiveSearchBlur } from '@/utils/liveSearchBlur'
-import { CirclePlus, CalendarDays, Calendar, Trophy, ArrowDown } from '@lucide/vue'
+import { GraduationCap, CirclePlus, CalendarDays, Calendar, Trophy, ArrowDown } from '@lucide/vue'
 import { ref, computed, onBeforeUnmount, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
@@ -221,9 +225,11 @@ import StudyStreak from '@/components/StudyStreak.vue'
 import PaginationComponent from '@/components/PaginationComponent.vue'
 import FeedPageBody from '@/components/layout/FeedPageBody.vue'
 import { useFeedPaginationHost } from '@/composables/useFeedPaginationHost'
+import { useLocalePath } from '@/composables/useLocalePath'
 import { useSeoHead } from '@/composables/useSeoHead'
 
 const router = useRouter()
+const localePath = useLocalePath()
 const paginationHost = useFeedPaginationHost()
 const { t, locale } = useI18n()
 

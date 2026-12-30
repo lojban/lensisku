@@ -476,10 +476,14 @@ export default {
          * (desktop More menu and the mobile drawer grid).
          */
         '.nav-select': {
-          '@apply flex w-full min-w-0 items-center': {},
+          '@apply relative flex w-full min-w-0 items-center': {},
+        },
+        '.nav-select-icon': {
+          '@apply pointer-events-none absolute left-2 top-1/2 size-4 -translate-y-1/2 text-slate-600':
+            {},
         },
         '.nav-select-field': {
-          '@apply !h-6 !w-full !min-w-0 appearance-none !py-0 !pr-3 !text-xs': {},
+          '@apply !h-6 !w-full !min-w-0 appearance-none !py-0 !pl-8 !pr-3 !text-xs': {},
         },
         /**
          * Language / theme field sized to its label (profile toolbar).
@@ -1641,6 +1645,45 @@ export default {
           '& a': {
             '@apply font-medium text-blue-600 underline hover:text-blue-800': {},
           },
+        },
+        // Route tabs with optional counts and a separate menu button.
+        '.ui-tab-bar': {
+          '@apply grid grid-flow-col auto-cols-fr gap-1 rounded-xl border border-slate-300 bg-white p-1':
+            {},
+        },
+        '.ui-tab-button, .ui-tab-button-link, .ui-tab-count': {
+          '@apply rounded-lg': {},
+        },
+        '.ui-tab-button, .ui-tab-count': {
+          '@apply bg-slate-50': {},
+        },
+        '.ui-tab-button': {
+          '@apply flex min-w-0 items-center border border-slate-400 text-slate-700 hover:border-blue-500':
+            {},
+          '&.ui-tab-button--active': {
+            '@apply border-blue-800 bg-blue-700 text-white': {},
+          },
+        },
+        '.ui-tab-button-link': {
+          '@apply flex min-h-10 min-w-0 flex-1 items-center justify-center gap-1 px-1 text-xs font-medium !text-inherit sm:text-sm':
+            {},
+          '@media (max-width: 539px)': {
+            '@apply flex-col gap-0 px-0.5': {},
+          },
+        },
+        '.ui-tab-count': {
+          '@apply h-4 w-[8ch] max-w-full shrink-0 text-center text-xs tabular-nums text-blue-900':
+            {},
+        },
+        '.ui-tab-button-menu': {
+          '@apply flex h-10 w-9 items-center justify-center rounded-r-lg border-l border-slate-400 max-[539px]:w-7':
+            {},
+          '.ui-tab-button--active &': {
+            '@apply border-blue-200': {},
+          },
+        },
+        '.ui-tab-button-link:focus-visible, .ui-tab-button-menu:focus-visible': {
+          '@apply outline outline-2 outline-offset-1 outline-blue-600': {},
         },
         // --- Tab strips (aqua vs flat styled in `buttonUiThemeLayer`) ---
         /**

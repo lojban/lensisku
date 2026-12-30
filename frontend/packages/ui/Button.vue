@@ -13,7 +13,7 @@
         class="inline-block shrink-0 rounded-full border-2 border-current border-t-transparent animate-spin"
         :class="spinnerSizeClass"
         aria-hidden="true" /><slot /></template
-    ><span v-else class="inline-flex items-center gap-2 whitespace-nowrap"
+    ><span v-else class="ui-button-content inline-flex items-center gap-2 whitespace-nowrap"
       ><slot v-if="!loading" name="icon" /><span
         v-else
         class="inline-block shrink-0 rounded-full border-2 border-current border-t-transparent animate-spin"

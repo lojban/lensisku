@@ -78,7 +78,7 @@
       </NavLink>
     </div>
     <div class="my-2 border-t border-gray-200" />
-    <div class="mobile-nav-settings flex flex-wrap items-center gap-2 px-2">
+    <div v-if="show" class="mobile-nav-settings flex flex-wrap items-center gap-2 px-2">
       <LocaleSelect class="!w-fit max-w-full" />
       <ButtonThemeSelect class="!w-fit max-w-full" />
     </div>

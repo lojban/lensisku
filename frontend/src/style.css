@@ -2,6 +2,42 @@
 @tailwind components;
 @tailwind utilities;
 
+@layer components {
+  .source-title {
+    @apply text-lg font-bold text-gray-800 sm:text-2xl;
+  }
+
+  /* Keep the check inside the content layer so Aqua can draw its gloss. */
+  button:is([aria-pressed='true'], [aria-selected='true'], [aria-checked='true']):not(
+      .toggle-switch,
+      :has(svg, img, .ui-button-content)
+    )::before,
+  button:is([aria-pressed='true'], [aria-selected='true'], [aria-checked='true']):not(
+      .toggle-switch,
+      :has(svg, img)
+    )
+    > .ui-button-content::before,
+  .ui-choice-link[aria-current='page']:not(:has(svg, img))::before {
+    content: '';
+    display: inline-block;
+    width: 0.45em;
+    height: 0.8em;
+    flex-shrink: 0;
+    border: solid currentColor;
+    border-width: 0 0.13em 0.13em 0;
+    transform: translateY(-0.08em) rotate(45deg);
+    margin-inline: 0.12em var(--choice-check-gap, 0.4em);
+  }
+
+  .ui-button-content {
+    --choice-check-gap: 0em;
+  }
+
+  .compact-toolbar-action {
+    @apply shrink-0 max-sm:!h-10 max-sm:!w-10 max-sm:!px-0;
+  }
+}
+
 /*
  * Flat `.btn-group-forced`: round first/last real control (`button`/`a`), not
  * `:first-child`/`:last-child`. A lone Collection link stays a full pill when an

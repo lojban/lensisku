@@ -44,13 +44,11 @@ const isSearching = ref(false)
 let searchTimeout: number | null = null
 
 const getPlaceholder = computed(() =>
-  props.activity
-    ? t('listing.search')
+  props.allSources
+    ? t('quickSearch.title')
     : modeValue.value === 'comments'
       ? t('searchForm.placeholder.comments')
-      : props.allSources
-        ? t('quickSearch.title')
-        : t('searchForm.placeholder.dictionary')
+      : t('searchForm.placeholder.dictionary')
 )
 
 function clearSearchTimeout() {

@@ -194,7 +194,7 @@
     "logInLink": "Log in"
   },
   "quickSearch": {
-    "title": "Search all sources"
+    "title": "Search dictionary, discussions and wiki"
   },
   "searchForm": {
     "selectSearchMode": "Select search mode",
@@ -2131,7 +2131,6 @@
     "dates": "Dates",
     "from": "From",
     "until": "Through",
-    "search": "Search titles and text",
     "threadHint": "Each thread shows one matching message. Open it to read the conversation.",
     "matches": "Matching messages: {count}",
     "range": "{first}–{last} of {total}",

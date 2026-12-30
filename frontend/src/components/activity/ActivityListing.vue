@@ -2,7 +2,6 @@
   <div ref="top" class="space-y-4">
     <ActivitySearchStats
       :active="source === 'definitions' ? 'dictionary' : source"
-      :heading="t(sources[source])"
       :term="term.trim()"
       :semantic="semantic"
       :active-count="busy || failed ? undefined : total"
@@ -11,6 +10,23 @@
       :before="boundary(until, true)"
       :threads="threads"
     />
+    <SourceTitle ref="heading">
+      <template #title>{{ t(sources[source]) }}</template>
+      <LoadingSpinner v-if="busy && hasLoadedOnce" aria-hidden="true" variant="inline" size="sm" />
+      <Button
+        v-if="source === 'wiki'"
+        tag="router-link"
+        :to="localePath('/wiki/add')"
+        variant="toolbar"
+        class="compact-toolbar-action"
+        :aria-label="t('creation.newWikiPage')"
+        :title="t('creation.newWikiPage')"
+      >
+        <WikiCreateIcon class="h-4 w-4" aria-hidden="true" />
+        <span class="hidden sm:inline">{{ t('creation.newWikiPage') }}</span>
+      </Button>
+      <StartDiscussionButton v-else />
+    </SourceTitle>
     <form
       class="space-y-3 sm:space-y-4"
       :aria-label="t('activityFeed.filter')"
@@ -36,18 +52,11 @@
               </ToolbarSelectDropdownItem>
             </ToolbarSelectDropdown>
             <ActivityDateFilter :from="from" :until="until" @apply="apply" />
-            <Button
-              v-if="
-                term || from || until || threads || source !== 'discussions' || sort !== 'newest'
-              "
-              variant="toolbar"
-              class="shrink-0 !px-2 sm:!px-3"
-              :aria-label="t('filters.resetAllFilters')"
+            <FilterResetButton
+              v-if="term || from || until || threads || sort !== 'newest' || page > 1"
+              class="shrink-0 max-sm:!px-2"
               @click="reset"
-            >
-              <RotateCcw class="h-4 w-4" aria-hidden="true" />
-              <span class="hidden sm:inline">{{ t('filters.resetAllFilters') }}</span>
-            </Button>
+            />
           </div>
           <div
             v-if="isDiscussion"
@@ -58,14 +67,12 @@
             <Button
               v-for="view in ['messages', 'threads']"
               :key="view"
-              variant="toolbar"
-              class="ui-btn--group-item flex-1"
-              :aria-pressed="threads === (view === 'threads')"
+              :variant="discussionView === view ? 'neutral' : 'toolbar'"
+              class="ui-btn--group-item flex-1 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-blue-500"
+              :aria-pressed="discussionView === view"
               @click="apply({ group_by_thread: view === 'threads' ? 'true' : undefined })"
             >
-              <Check v-if="threads === (view === 'threads')" class="h-4 w-4" aria-hidden="true" />{{
-                t(`listing.${view}`)
-              }}
+              {{ t(`listing.${view}`) }}
             </Button>
           </div>
         </div>
@@ -79,32 +86,15 @@
       </button>
     </div>
     <template v-else>
-      <div
-        class="flex items-center gap-2 rounded-lg bg-white px-3 py-1 text-xs font-medium text-slate-700 sm:text-sm"
-      >
-        <div
-          ref="summary"
-          class="mr-auto flex min-h-8 items-center gap-2 whitespace-nowrap tabular-nums"
-          tabindex="-1"
-        >
-          <LoadingSpinner
-            v-if="busy && hasLoadedOnce"
-            aria-hidden="true"
-            variant="inline"
-            size="sm"
-          />
-          <span role="status">{{
-            busy
-              ? t('activityFeed.loading')
-              : t('listing.range', {
-                  first: rows.length ? (page - 1) * size + 1 : 0,
-                  last: rows.length ? (page - 1) * size + rows.length : 0,
-                  total,
-                })
-          }}</span>
-        </div>
-        <StartDiscussionButton />
-      </div>
+      <span class="sr-only" role="status">{{
+        busy
+          ? t('activityFeed.loading')
+          : t('listing.range', {
+              first: rows.length ? (page - 1) * size + 1 : 0,
+              last: rows.length ? (page - 1) * size + rows.length : 0,
+              total,
+            })
+      }}</span>
       <LoadingSpinner
         v-if="busy && !hasLoadedOnce"
         aria-hidden="true"
@@ -221,7 +211,8 @@ import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import ActivityDateFilter from './ActivityDateFilter.vue'
 import { usePageSearch } from '@/composables/useTopbarSearch'
-import { ChevronRight, Check, RotateCcw } from '@lucide/vue'
+import FilterResetButton from '@/components/FilterResetButton.vue'
+import { ChevronRight, Check } from '@lucide/vue'
 import CommentText from '@/components/CommentText.vue'
 import DefinitionContent from '@/components/DefinitionContent.vue'
 import DefinitionDiff, { type DiffChange } from '@/components/DefinitionDiff.vue'
@@ -235,7 +226,9 @@ import {
   DefinitionsIcon,
   ToolbarSelectDropdown,
   ToolbarSelectDropdownItem,
+  WikiCreateIcon,
 } from '@packages/ui'
+import SourceTitle from './SourceTitle.vue'
 import StartDiscussionButton from './StartDiscussionButton.vue'
 import ActivitySearchStats from '@/components/activity/ActivitySearchStats.vue'
 import WaveSourceIcon from '@/components/icons/WaveSourceIcon.vue'
@@ -303,7 +296,7 @@ const { t } = useI18n()
 const { formatDateTime } = useDateFormat()
 const auth = useAuth()
 const top = ref<HTMLElement>()
-const summary = ref<HTMLElement>()
+const heading = ref<InstanceType<typeof SourceTitle>>()
 const browseSorts = ['newest', 'oldest', 'title', 'reverse']
 const sorts = computed(() => {
   if (!term.value.trim()) return browseSorts
@@ -332,6 +325,7 @@ const sort = computed(() => {
 })
 const isDiscussion = computed(() => source.value !== 'wiki' && source.value !== 'definitions')
 const threads = computed(() => isDiscussion.value && route.query.group_by_thread === 'true')
+const discussionView = computed(() => (threads.value ? 'threads' : 'messages'))
 const term = computed(() => queryStr(route.query.q).slice(0, 256))
 const semantic = computed(() => route.query.semantic === 'true')
 const ranked = computed(
@@ -386,7 +380,7 @@ usePageSearch(({ query }) => {
 })
 function reset() {
   draft.value = ''
-  void router.push({ query: {} })
+  void router.push({ query: { wave_source: source.value } })
 }
 function pageLink(n: number) {
   return { query: { ...route.query, page: n > 1 ? String(n) : undefined } }
@@ -591,7 +585,7 @@ onMounted(() => {
           !top.value?.querySelector('form')?.contains(document.activeElement) &&
           !top.value?.querySelector('nav')?.contains(document.activeElement)
         )
-          summary.value?.focus({ preventScroll: true })
+          heading.value?.focus()
       }
       try {
         const { data } = ranked.value

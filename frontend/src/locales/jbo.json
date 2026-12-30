@@ -194,7 +194,7 @@
     "logInLink": "co'a cmisau"
   },
   "quickSearch": {
-    "title": "sisku ro lo krasi"
+    "title": "sisku fi lo'i valsi .e lo'i se casnu .e lo'i uitki papri"
   },
   "searchForm": {
     "selectSearchMode": "cuxna lo sisku tadji",
@@ -2131,7 +2131,6 @@
     "dates": "detri",
     "from": "cfari detri",
     "until": "fanmo detri",
-    "search": "sisku fi lo'i cmene .e lo'i selci'a",
     "threadHint": ".i pa mapti notci cu se jarco fi ro linsi .i ko kargau lo linsi tezu'e lo nu tcidu lo mulno se casnu",
     "matches": "mapti notci — {count}",
     "range": "li {first} bi'o li {last} pe lo {total} cmima",

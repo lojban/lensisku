@@ -104,16 +104,11 @@
         </div>
 
         <div class="btn-group-forced" role="group">
-          <Button
+          <FilterResetButton
             v-if="hasAnyActiveFilters"
-            type="button"
-            variant="toolbar"
             class="ui-btn--group-item"
-            :title="t('filters.resetAllFilters')"
             @click="resetAllFilters"
-          >
-            <span class="text-xs">{{ t('filters.resetAllFilters') }}</span>
-          </Button>
+          />
           <Button
             type="button"
             variant="toolbar"
@@ -387,6 +382,7 @@ import { fetchDefinitionsTypes, getCollection, listUsers, searchCollectionsAndUs
 import { useAuth } from '@/composables/useAuth'
 import { useRecentSelections } from '@/composables/useRecentSelections'
 
+import FilterResetButton from '@/components/FilterResetButton.vue'
 import { defaultFilterLanguageTags } from '@/config/locales'
 import { compactQuery, parseWordTypeIds } from '@/utils/routeQuery'
 import { useI18n } from 'vue-i18n'

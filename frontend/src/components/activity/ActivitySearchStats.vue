@@ -1,41 +1,16 @@
 <template>
-  <nav
-    class="source-strip mb-3 grid gap-1 rounded-xl border border-gray-200 bg-white p-1"
-    :aria-label="t('activityFeed.sources')"
-  >
-    <div
+  <TabBar class="source-strip" :label="t('activityFeed.sources')">
+    <TabButton
       v-for="item in links"
       :key="item.key"
-      class="flex min-w-0 items-center rounded-lg"
-      :class="item.active ? 'bg-blue-700 text-white' : 'bg-gray-50 text-gray-700 hover:bg-blue-50'"
+      :to="item.to"
+      :active="item.active"
+      :label="item.label"
+      :icon="item.icon"
+      :count="item.key === 'events' ? undefined : (item.count?.toLocaleString(locale) ?? '')"
+      :menu-label="t('wiki.discussions')"
     >
-      <RouterLink
-        :to="item.to"
-        :aria-current="item.active ? 'page' : 'false'"
-        class="source-link flex min-h-10 min-w-0 flex-1 items-center justify-center gap-1 rounded-lg px-1 text-xs font-medium !text-inherit sm:text-sm"
-        :title="item.label"
-      >
-        <component :is="item.icon" aria-hidden="true" class="size-5 shrink-0 lg:hidden" />
-        <span class="sr-only lg:not-sr-only lg:truncate">{{ item.label }}</span>
-        <span
-          v-if="item.key !== 'events'"
-          class="h-4 w-[8ch] shrink-0 rounded bg-white text-center text-xs tabular-nums text-blue-900"
-          :class="{ invisible: item.count == null }"
-          >{{ item.count?.toLocaleString(locale) }}</span
-        >
-      </RouterLink>
-      <ToolbarSelectDropdown v-if="item.key === 'discussions'">
-        <template #trigger="{ open }">
-          <button
-            type="button"
-            class="flex h-10 w-9 items-center justify-center rounded-r-lg border-l border-current/20"
-            :aria-label="t('wiki.discussions')"
-            aria-haspopup="menu"
-            :aria-expanded="open"
-          >
-            <ChevronDown class="h-4 w-4" aria-hidden="true" />
-          </button>
-        </template>
+      <template v-if="item.key === 'discussions'" #menu>
         <ToolbarSelectDropdownItem
           v-for="(label, key) in forums"
           :key="key"
@@ -46,12 +21,9 @@
           {{ t(label) }}
           <Check v-if="active === key" class="ml-auto h-4 w-4" aria-hidden="true" />
         </ToolbarSelectDropdownItem>
-      </ToolbarSelectDropdown>
-    </div>
-  </nav>
-  <h2 v-if="heading" class="page-section-title mb-3 lg:hidden">
-    {{ heading }}
-  </h2>
+      </template>
+    </TabButton>
+  </TabBar>
   <div v-if="failed" role="alert" class="rounded-lg bg-white p-2 text-sm">
     {{ t('activityFeed.error') }}
     <button class="underline" @click="retry++">{{ t('activityFeed.retry') }}</button>
@@ -62,10 +34,11 @@
 import { computed, ref, watch, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { Bell, Check, ChevronDown, MessagesSquare } from '@lucide/vue'
+import { Bell, Check, MessagesSquare } from '@lucide/vue'
 import {
   DefinitionsIcon,
-  ToolbarSelectDropdown,
+  TabBar,
+  TabButton,
   ToolbarSelectDropdownItem,
   WikisIcon,
 } from '@packages/ui'
@@ -80,7 +53,7 @@ import {
 import { fetchDictionaryPage } from '@/utils/fetchDictionaryPage'
 import { preferredEventMode } from '@/composables/useEventMode'
 import { useLocalePath } from '@/composables/useLocalePath'
-import { useTopbarDraft } from '@/composables/useTopbarSearch'
+import { useLastSourceCounts, useTopbarDraft } from '@/composables/useTopbarSearch'
 import { defaultFilterLanguageTags } from '@/config/locales'
 import { getLanguages, listActivity, searchWaves } from '@/api'
 import { useAuth } from '@/composables/useAuth'
@@ -100,7 +73,6 @@ const sources = [
 ] as const
 const props = defineProps<{
   term: string
-  heading?: string
   active?: SearchSource | 'events'
   dictionaryCount?: number
   activeCount?: number
@@ -160,7 +132,7 @@ function countFor(key: (typeof sources)[number]['key'], active: boolean) {
   return (props.rankedCounts ?? counts.value)[key]
 }
 
-const links = computed(() =>
+const freshLinks = computed(() =>
   sources.map(({ key, label, icon }) => {
     if (key === 'events') {
       return {
@@ -181,6 +153,7 @@ const links = computed(() =>
     return {
       key,
       icon,
+      countKey: forum ?? key,
       active,
       label: t(forum && forum !== 'discussions' ? forums[forum] : label),
       count,
@@ -193,6 +166,22 @@ const links = computed(() =>
           : target(key),
     }
   })
+)
+
+const previous = useLastSourceCounts()
+watch(
+  freshLinks,
+  (items) => {
+    for (const item of items) {
+      if (item.countKey && item.count != null) previous.set(item.countKey, item.count)
+    }
+  },
+  { immediate: true }
+)
+const links = computed(() =>
+  freshLinks.value.map((item) =>
+    item.countKey && item.count == null ? { ...item, count: previous.get(item.countKey) } : item
+  )
 )
 
 async function dictionaryTotal(signal: AbortSignal) {
@@ -297,17 +286,6 @@ onMounted(() => {
 @media (max-width: 539px) {
   .source-strip {
     grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1fr);
-  }
-  .source-strip button {
-    width: 1.75rem;
-  }
-  .source-link {
-    padding-inline: 0.125rem;
-    flex-direction: column;
-    gap: 0;
-  }
-  .source-link > span {
-    max-width: 100%;
   }
 }
 </style>

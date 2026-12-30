@@ -111,7 +111,7 @@ defineExpose({ focus })
         :placeholder="placeholder"
         :aria-label="ariaLabel || placeholder"
         :search-icon="showSearchIcon"
-        input-class="input-field w-full min-w-0 h-10 transition-colors focus:!ring-0 focus:!border-blue-500 focus:!z-auto focus:![outline:none]"
+        input-class="input-field w-full min-w-0 h-10 transition-colors focus:!z-auto"
         :class="{
           'rounded-l-none': joinedLeft,
           'rounded-r-none': joinedRight,

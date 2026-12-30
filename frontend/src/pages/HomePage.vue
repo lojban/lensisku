@@ -8,36 +8,14 @@
         :active="
           showTrendingHome ? 'events' : searchMode === 'comments' ? 'discussions' : 'dictionary'
         "
-        :dictionary-count="isLoading ? undefined : total"
+        :dictionary-count="isLoading || error ? undefined : total"
       />
-      <div v-if="!showTrendingHome" class="space-y-3 pb-3 sm:space-y-4">
-        <!-- Skeletons: keep real controls out of the flow (no h-0 + space-y gap CLS) -->
-        <template v-if="isInitialLoading">
-          <CombinedFiltersSkeleton
-            v-if="searchMode === 'dictionary' || searchMode === 'semantic'"
-          />
-        </template>
-        <template v-else>
-          <CombinedFilters
-            v-if="searchMode === 'dictionary' || searchMode === 'semantic'"
-            v-model="filters"
-            :languages="languages"
-            :force-show-reset="!!similarDefinitionId"
-            class="w-full"
-            @change="handleFilterChange"
-            @reset="handleFiltersReset"
-          />
-        </template>
-      </div>
-
       <ActivityFeed v-if="showTrendingHome" :mode="preferredEventMode" />
 
       <div v-else ref="searchResultsRef">
         <div class="space-y-4">
-          <div class="flex w-full min-w-0 flex-wrap items-center gap-2">
-            <h2
-              class="mr-auto min-w-0 flex-1 text-lg font-bold text-gray-800 select-none sm:text-2xl"
-            >
+          <SourceTitle>
+            <template #title>
               {{
                 similarDefinitionId
                   ? $t('home.searchResultsTitle.similar')
@@ -47,7 +25,7 @@
                       ? $t('home.searchResultsTitle.semantic')
                       : $t('home.searchResultsTitle.comments')
               }}
-            </h2>
+            </template>
 
             <div
               v-if="auth.state.isLoading"
@@ -55,7 +33,9 @@
               aria-hidden="true"
             >
               <!-- Match dropdown-action-trigger + addDefinition label width -->
-              <div class="ui-btn--toolbar dropdown-action-trigger pointer-events-none invisible">
+              <div
+                class="ui-btn--toolbar dropdown-action-trigger compact-toolbar-action pointer-events-none invisible"
+              >
                 <span>{{ $t('home.addDefinition') }}</span>
                 <span class="w-4" />
               </div>
@@ -69,8 +49,12 @@
                 v-if="auth.state.isLoggedIn && decodedRole !== 'Unconfirmed'"
                 :aria-label="$t('home.addDefinition')"
                 trigger-icon="ellipsis"
+                trigger-class="compact-toolbar-action max-sm:!gap-0 max-sm:[&>svg]:!w-3"
               >
-                <template #label>{{ $t('home.addDefinition') }}</template>
+                <template #label>
+                  <DefinitionsIcon class="h-4 w-4 sm:!hidden" aria-hidden="true" />
+                  <span class="hidden sm:inline">{{ $t('home.addDefinition') }}</span>
+                </template>
                 <ToolbarSelectDropdownItem @click="router.push(localePath('/valsi/add'))">
                   <DefinitionCreateIcon
                     class="fab-menu-icon--definition h-4 w-4 shrink-0"
@@ -129,7 +113,20 @@
                 @select="setSortFieldOrder"
               />
             </div>
-          </div>
+          </SourceTitle>
+
+          <template v-if="searchMode === 'dictionary' || searchMode === 'semantic'">
+            <CombinedFiltersSkeleton v-if="isInitialLoading" />
+            <CombinedFilters
+              v-else
+              v-model="filters"
+              :languages="languages"
+              :force-show-reset="!!similarDefinitionId"
+              class="w-full"
+              @change="handleFilterChange"
+              @reset="handleFiltersReset"
+            />
+          </template>
 
           <div class="relative" :class="{ 'min-h-[12rem]': isLoading }">
             <PageSkeleton v-if="showFirstLoadSkeleton" layout="list" :rows="5" />
@@ -391,6 +388,7 @@ import MailContent from '@/components/MailContent.vue'
 import {
   Button,
   DefinitionCreateIcon,
+  DefinitionsIcon,
   ExportIcon,
   StarCreateIcon,
   ToolbarSelectDropdown,
@@ -400,6 +398,7 @@ import {
 import LoadingSpinner from '@/components/LoadingSpinner.vue'
 import PageSkeleton from '@/components/skeletons/PageSkeleton.vue'
 import PaginationComponent from '@/components/PaginationComponent.vue'
+import SourceTitle from '@/components/activity/SourceTitle.vue'
 import StartDiscussionButton from '@/components/activity/StartDiscussionButton.vue'
 import ActivitySearchStats from '@/components/activity/ActivitySearchStats.vue'
 import ActivityFeed from '@/components/activity/ActivityFeed.vue'
