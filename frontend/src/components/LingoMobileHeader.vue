@@ -7,6 +7,7 @@
     dialog
     @toggle="openSidebar"
   >
+    <template #lingo><slot /></template>
     <template #actions>
       <Button
         v-if="!auth.state.isLoading && auth.state.isLoggedIn"

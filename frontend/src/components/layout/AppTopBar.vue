@@ -2,7 +2,7 @@
   <header class="app-header-bar">
     <div class="app-header-inner">
       <div class="flex h-12 items-center gap-1 sm:gap-2">
-        <nav class="flex items-center">
+        <nav class="flex shrink-0 items-center">
           <div ref="menu" class="lg:hidden">
             <button
               type="button"
@@ -41,6 +41,7 @@
           </RouterLink>
         </nav>
         <SearchForm
+          v-if="!route.meta.lingoShell"
           :key="route.path + (state.activity ? ':activity' : '')"
           class="min-w-0 flex-1"
           role="search"
@@ -51,6 +52,9 @@
           :initial-mode="state.mode"
           @search="search"
         />
+        <div v-else class="min-w-0 flex-1">
+          <slot name="lingo" />
+        </div>
         <slot />
         <div
           class="flex items-center space-x-1 lg:space-x-2 max-[380px]:[&>a]:!min-w-10 max-[380px]:[&>a]:!px-2"

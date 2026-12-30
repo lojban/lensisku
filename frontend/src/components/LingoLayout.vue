@@ -1,6 +1,6 @@
 <template>
   <div class="lingo-layout flex h-full min-h-0 flex-col bg-white">
-    <LingoMobileHeader />
+    <LingoMobileHeader><slot name="topbar" /></LingoMobileHeader>
     <!-- Full-width scrollport so the scrollbar sits on the viewport edge.
          The rail and the page column stay one centered row. -->
     <div class="lingo-shell-scroll">

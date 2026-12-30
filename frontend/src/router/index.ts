@@ -446,6 +446,7 @@ const baseRoutes: Array<RouteRecordRaw> = [
     name: 'LingoCourses',
     component: () => import('../pages/LingoCourses.vue'),
     meta: {
+      prerenderCatalog: true,
       hideTopBar: true,
       hideFooter: true,
       hideFab: true,

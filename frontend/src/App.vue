@@ -259,12 +259,12 @@
               <span class="route-progress__bar" />
             </div>
           </Teleport>
-          <LoadingSpinner v-if="auth.state.isLoading" variant="page" />
+          <LoadingSpinner v-if="waitingForSession" variant="page" />
           <div
             class="relative min-h-0 min-w-0"
             :class="route.meta.fullHeight ? 'full-height-route-host h-full' : 'flow-root'"
           >
-            <router-view v-if="!auth.state.isLoading" v-slot="{ Component, route: childRoute }">
+            <router-view v-if="!waitingForSession" v-slot="{ Component, route: childRoute }">
               <component
                 :is="Component"
                 :key="childRoute.path"
@@ -623,6 +623,8 @@ watch(
 )
 
 /** True in the prerendered HTML and until the first client route has rendered with auth known. */
+// The public catalog can prerender its controls before session and grid data arrive.
+const waitingForSession = computed(() => auth.state.isLoading && !route.meta.prerenderCatalog)
 const booting = ref(true)
 
 /**

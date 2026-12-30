@@ -12,7 +12,11 @@
     }"
   >
     <div v-if="hasHeader || hasToolbar" class="lingo-feed-layout__pin">
-      <div v-if="hasHeader" class="lingo-feed-layout__header-band">
+      <div
+        v-if="hasHeader"
+        class="lingo-feed-layout__header-band"
+        :class="{ 'max-lg:hidden': desktopHeader }"
+      >
         <div class="lingo-feed-layout__header-row">
           <slot name="header" />
           <div v-if="showAside && showHeaderAside" class="lingo-feed-layout__header-aside">
@@ -52,6 +56,8 @@ import LingoUserProgress from './LingoUserProgress.vue'
 import StudyStreak from './StudyStreak.vue'
 
 defineProps({
+  /** Mobile controls are supplied by the Lingo top bar. */
+  desktopHeader: Boolean,
   showAside: { type: Boolean, default: true },
   /** Hearts in the header stripe. Body streak/aside still follows `showAside`. */
   showHeaderAside: { type: Boolean, default: true },
