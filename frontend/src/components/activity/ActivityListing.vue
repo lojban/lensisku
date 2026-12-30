@@ -1,154 +1,76 @@
 <template>
   <div ref="top" class="space-y-4">
+    <ActivitySearchStats
+      :active="source === 'definitions' ? 'dictionary' : source"
+      :heading="t(sources[source])"
+      :term="term.trim()"
+      :semantic="semantic"
+      :active-count="busy || failed ? undefined : total"
+      :ranked-counts="reuseCounts ? rankedCounts : undefined"
+      :from="boundary(from)"
+      :before="boundary(until, true)"
+      :threads="threads"
+    />
     <form
-      class="toolbar-panel space-y-2"
-      role="search"
+      class="space-y-3 sm:space-y-4"
       :aria-label="t('activityFeed.filter')"
       @submit.prevent="apply()"
     >
-      <div
-        class="grid grid-cols-[minmax(0,1fr)_auto_auto] min-[480px]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-center gap-2 sm:flex"
-      >
-        <ToolbarSelectDropdown
-          trigger-class="!w-full max-sm:!gap-1 max-sm:!px-2 max-sm:!text-xs"
-          :aria-label="[t('activityFeed.sources'), t(sources[source])].join(', ')"
-        >
-          <template #icon>
-            <span class="hidden min-[380px]:inline-flex"
-              ><DefinitionsIcon v-if="source === 'definitions'" class="h-4 w-4" />
-              <WaveSourceIcon v-else :source="source === 'discussions' ? 'comments' : source"
-            /></span>
-          </template>
-          <template #label>{{ t(sources[source]) }}</template>
-          <ToolbarSelectDropdownItem
-            v-for="(label, key) in sources"
-            :key="key"
-            :aria-pressed="source === key"
-            :class="{ 'bg-gray-100': source === key }"
-            @click="changeSource(key)"
+      <div class="toolbar-panel space-y-2">
+        <div class="flex flex-wrap items-center gap-2 max-sm:[&>:first-child]:grow">
+          <div class="flex max-w-full items-center gap-2 max-sm:grow max-sm:[&>:first-child]:grow">
+            <ToolbarSelectDropdown
+              trigger-class="!w-full max-sm:!gap-1 max-sm:!px-2 max-sm:!text-xs"
+              :aria-label="[t('sort.sortByLabel'), sortLabel(sort)].join(', ')"
+            >
+              <template #label>{{ sortLabel(sort) }}</template>
+              <ToolbarSelectDropdownItem
+                v-for="key in sorts"
+                :key="key"
+                :aria-pressed="sort === key"
+                :class="{ 'bg-gray-100': sort === key }"
+                @click="changeSort(key)"
+              >
+                {{ sortLabel(key) }}
+                <Check v-if="sort === key" class="ml-auto h-4 w-4" aria-hidden="true" />
+              </ToolbarSelectDropdownItem>
+            </ToolbarSelectDropdown>
+            <ActivityDateFilter :from="from" :until="until" @apply="apply" />
+            <Button
+              v-if="
+                term || from || until || threads || source !== 'discussions' || sort !== 'newest'
+              "
+              variant="toolbar"
+              class="shrink-0 !px-2 sm:!px-3"
+              :aria-label="t('filters.resetAllFilters')"
+              @click="reset"
+            >
+              <RotateCcw class="h-4 w-4" aria-hidden="true" />
+              <span class="hidden sm:inline">{{ t('filters.resetAllFilters') }}</span>
+            </Button>
+          </div>
+          <div
+            v-if="isDiscussion"
+            class="btn-group-forced flex max-sm:w-full sm:ml-auto !p-0 !my-0"
+            role="group"
+            :aria-label="t('wiki.discussions')"
           >
-            <DefinitionsIcon v-if="key === 'definitions'" class="h-4 w-4" aria-hidden="true" />
-            <WaveSourceIcon v-else :source="key === 'discussions' ? 'comments' : key" />
-            {{ t(label) }}
-            <Check v-if="source === key" class="ml-auto h-4 w-4" aria-hidden="true" />
-          </ToolbarSelectDropdownItem>
-        </ToolbarSelectDropdown>
-        <ToolbarSelectDropdown
-          trigger-class="!w-full max-sm:!gap-1 max-sm:!px-2 max-sm:!text-xs"
-          :aria-label="[t('sort.sortByLabel'), sortLabel(sort)].join(', ')"
-        >
-          <template #label
-            ><ArrowDownUp class="h-4 w-4 min-[480px]:hidden" aria-hidden="true" /><span
-              class="hidden min-[480px]:inline"
-              >{{ sortLabel(sort) }}</span
-            ></template
-          >
-          <ToolbarSelectDropdownItem
-            v-for="key in sorts"
-            :key="key"
-            :aria-pressed="sort === key"
-            :class="{ 'bg-gray-100': sort === key }"
-            @click="changeSort(key)"
-          >
-            {{ sortLabel(key) }}
-            <Check v-if="sort === key" class="ml-auto h-4 w-4" aria-hidden="true" />
-          </ToolbarSelectDropdownItem>
-        </ToolbarSelectDropdown>
-        <Button
-          variant="toolbar"
-          class="col-start-3 !px-2 sm:!px-3"
-          :aria-label="t('listing.dates')"
-          aria-controls="listing-dates"
-          :aria-expanded="datesOpen"
-          @click="datesOpen = !datesOpen"
-        >
-          <CalendarDays class="h-4 w-4" aria-hidden="true" />
-          <span class="hidden sm:inline">{{ t('listing.dates') }}</span>
-          <ChevronDown
-            class="hidden h-4 w-4 sm:inline"
-            :class="{ 'rotate-180': datesOpen }"
-            aria-hidden="true"
-          />
-        </Button>
-        <div
-          v-if="source === 'mail'"
-          class="btn-group-forced col-span-full flex sm:ml-auto"
-          role="group"
-          :aria-label="t('searchForm.modes.messages')"
-        >
-          <Button
-            v-for="view in ['messages', 'threads']"
-            :key="view"
-            variant="toolbar"
-            class="ui-btn--group-item flex-1"
-            :aria-pressed="threads === (view === 'threads')"
-            @click="apply({ group_by_thread: view === 'threads' ? 'true' : undefined })"
-          >
-            <Check v-if="threads === (view === 'threads')" class="h-4 w-4" aria-hidden="true" />{{
-              t(`listing.${view}`)
-            }}
-          </Button>
+            <Button
+              v-for="view in ['messages', 'threads']"
+              :key="view"
+              variant="toolbar"
+              class="ui-btn--group-item flex-1"
+              :aria-pressed="threads === (view === 'threads')"
+              @click="apply({ group_by_thread: view === 'threads' ? 'true' : undefined })"
+            >
+              <Check v-if="threads === (view === 'threads')" class="h-4 w-4" aria-hidden="true" />{{
+                t(`listing.${view}`)
+              }}
+            </Button>
+          </div>
         </div>
+        <p v-if="threads" class="text-sm text-slate-600">{{ t('listing.threadHint') }}</p>
       </div>
-      <div class="flex items-center gap-2">
-        <div class="min-w-0 flex-1">
-          <Input
-            id="activity-search"
-            v-model="draft"
-            type="search"
-            maxlength="256"
-            size="sm"
-            :aria-label="t('listing.search')"
-            :placeholder="t('listing.search')"
-            @search="clearSearch"
-          />
-        </div>
-        <Button type="submit" variant="read" :aria-label="t('activityFeed.search')">
-          <Search class="h-4 w-4" aria-hidden="true" />
-          <span class="hidden sm:inline">{{ t('activityFeed.search') }}</span>
-        </Button>
-        <Button
-          v-if="term || from || until || draft"
-          variant="toolbar"
-          :aria-label="t('filters.resetAllFilters')"
-          @click="reset"
-        >
-          <RotateCcw class="h-4 w-4" aria-hidden="true" />
-          <span class="hidden sm:inline">{{ t('filters.resetAllFilters') }}</span>
-        </Button>
-      </div>
-      <div
-        v-show="datesOpen"
-        id="listing-dates"
-        class="grid grid-cols-2 gap-2 text-sm text-slate-700"
-      >
-        <label class="min-w-0"
-          >{{ t('listing.from') }}
-          <Input
-            id="activity-from"
-            v-model="start"
-            type="date"
-            size="sm"
-            input-class="!px-2 min-w-0"
-            :max="end || '9999-12-31'"
-            @change="apply()"
-          />
-        </label>
-        <label class="min-w-0"
-          >{{ t('listing.until') }}
-          <Input
-            id="activity-until"
-            v-model="end"
-            type="date"
-            size="sm"
-            input-class="!px-2 min-w-0"
-            :min="start || '0001-01-01'"
-            max="9999-12-31"
-            @change="apply()"
-          />
-        </label>
-      </div>
-      <p v-if="threads" class="text-sm text-slate-600">{{ t('listing.threadHint') }}</p>
     </form>
     <div v-if="failed" role="alert" class="rounded-lg bg-red-50 p-4 text-red-800">
       {{ t('activityFeed.error') }}
@@ -181,12 +103,7 @@
                 })
           }}</span>
         </div>
-        <RouterLink
-          v-if="source === 'all' || source === 'comments' || source === 'discussions'"
-          class="truncate text-blue-700 hover:underline"
-          :to="localePath('/comments/new-thread')"
-          >{{ t('creation.startDiscussion') }}</RouterLink
-        >
+        <StartDiscussionButton />
       </div>
       <LoadingSpinner
         v-if="busy && !hasLoadedOnce"
@@ -299,15 +216,9 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import {
-  ArrowDownUp,
-  CalendarDays,
-  ChevronDown,
-  ChevronRight,
-  Check,
-  RotateCcw,
-  Search,
-} from '@lucide/vue'
+import ActivityDateFilter from './ActivityDateFilter.vue'
+import { usePageSearch } from '@/composables/useTopbarSearch'
+import { ChevronRight, Check, RotateCcw } from '@lucide/vue'
 import CommentText from '@/components/CommentText.vue'
 import DefinitionContent from '@/components/DefinitionContent.vue'
 import DefinitionDiff, { type DiffChange } from '@/components/DefinitionDiff.vue'
@@ -319,22 +230,22 @@ import PaginationComponent from '@/components/PaginationComponent.vue'
 import {
   Button,
   DefinitionsIcon,
-  Input,
   ToolbarSelectDropdown,
   ToolbarSelectDropdownItem,
 } from '@packages/ui'
+import StartDiscussionButton from './StartDiscussionButton.vue'
+import ActivitySearchStats from '@/components/activity/ActivitySearchStats.vue'
 import WaveSourceIcon from '@/components/icons/WaveSourceIcon.vue'
 import { listActivity, searchWaves } from '@/api'
 import { useAuth } from '@/composables/useAuth'
-import { useActivityUnread } from '@/composables/useActivityUnread'
 import { useDateFormat } from '@/composables/useDateFormat'
 import { useLocalePath } from '@/composables/useLocalePath'
+import { validActivityDate } from '@/utils/activityDates'
 import { entryPath } from '@/utils/entryPath'
 import { fetchDictionaryPage } from '@/utils/fetchDictionaryPage'
 import { combinedFiltersFromQuery, queryStr } from '@/utils/routeQuery'
 
 const sources = {
-  all: 'activityFeed.allSources',
   discussions: 'wiki.discussions',
   wiki: 'home.waveSourceWiki',
   mail: 'searchForm.modes.messages',
@@ -345,7 +256,7 @@ const sources = {
 } as const
 type Source = keyof typeof sources
 type Row = {
-  source: Exclude<Source, 'all' | 'discussions'>
+  source: Exclude<Source, 'discussions'>
   plain?: boolean
   kind: string
   id: number
@@ -366,12 +277,11 @@ const localePath = useLocalePath()
 const { t } = useI18n()
 const { formatDateTime } = useDateFormat()
 const auth = useAuth()
-const unread = useActivityUnread()
 const top = ref<HTMLElement>()
 const summary = ref<HTMLElement>()
 const browseSorts = ['newest', 'oldest', 'title', 'reverse']
 const sorts = computed(() => {
-  if (!term.value.trim() || source.value === 'all') return browseSorts
+  if (!term.value.trim()) return browseSorts
   if (source.value === 'definitions' && (from.value || until.value)) return browseSorts
   return [
     'relevance',
@@ -385,7 +295,7 @@ const source = computed<Source>(() => {
   const value =
     queryStr(route.query.wave_source) || queryStr(route.query.source) || queryStr(route.query.feed)
   if (!route.query.wave_source && value === 'discussions') return 'comments'
-  return Object.hasOwn(sources, value) ? (value as Source) : 'all'
+  return Object.hasOwn(sources, value) ? (value as Source) : 'discussions'
 })
 const sort = computed(() => {
   const value = queryStr(route.query.sort_by)
@@ -395,36 +305,28 @@ const sort = computed(() => {
       ? 'oldest'
       : 'newest'
 })
-const threads = computed(() => source.value === 'mail' && route.query.group_by_thread === 'true')
+const isDiscussion = computed(() => source.value !== 'wiki' && source.value !== 'definitions')
+const threads = computed(() => isDiscussion.value && route.query.group_by_thread === 'true')
 const term = computed(() => queryStr(route.query.q).slice(0, 256))
 const semantic = computed(() => route.query.semantic === 'true')
 const ranked = computed(
   () =>
     !!term.value.trim() &&
     (['relevance', 'reactions', 'replies'].includes(sort.value) ||
-      (semantic.value && ['wiki', 'mail', 'discussions'].includes(source.value)))
+      (semantic.value && source.value !== 'definitions'))
 )
 const page = computed(() => {
   const n = Number(route.query.page)
   return Number.isSafeInteger(n) && n > 0 && n <= 2147483647 ? n : 1
 })
 const size = 20
-function validDate(value: string) {
-  return /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) ? value : ''
-}
-const from = computed(() => validDate(queryStr(route.query.from)))
-const until = computed(() => validDate(queryStr(route.query.until)))
+const from = computed(() => validActivityDate(queryStr(route.query.from)))
+const until = computed(() => validActivityDate(queryStr(route.query.until)))
 const draft = ref(term.value)
-const start = ref(from.value)
-const end = ref(until.value)
-const datesOpen = ref(!!start.value || !!end.value)
 watch(
   () => route.fullPath,
   () => {
     draft.value = term.value
-    start.value = from.value
-    end.value = until.value
-    if (start.value || end.value) datesOpen.value = true
   }
 )
 function boundary(value: string, next = false) {
@@ -434,50 +336,31 @@ function boundary(value: string, next = false) {
   return d.toISOString()
 }
 function apply(patch: Record<string, string | undefined> = {}) {
-  if (start.value && end.value && start.value > end.value) {
-    top.value?.querySelector('form')?.reportValidity()
-    return
-  }
   void router.push({
     query: {
       ...(source.value === 'definitions' && sort.value === 'relevance' && !('wave_source' in patch)
         ? { ...route.query, page: undefined }
         : {}),
       semantic: semantic.value && draft.value.trim() ? 'true' : undefined,
-      wave_source: source.value === 'all' ? undefined : source.value,
+      wave_source: source.value,
       group_by_thread: threads.value ? 'true' : undefined,
       sort_by: sort.value === 'newest' ? undefined : sort.value,
       q: draft.value.trim() || undefined,
-      from: start.value || undefined,
-      until: end.value || undefined,
+      from: from.value || undefined,
+      until: until.value || undefined,
       ...patch,
     },
-  })
-}
-function changeSource(value: string) {
-  apply({
-    wave_source: value === 'all' ? undefined : value,
-    group_by_thread: undefined,
-    sort_by:
-      value === 'all'
-        ? undefined
-        : sort.value === 'reactions' || sort.value === 'replies'
-          ? 'relevance'
-          : sort.value,
-    semantic: value === 'all' ? undefined : semantic.value ? 'true' : undefined,
   })
 }
 function changeSort(value: string) {
   apply({ sort_by: value === 'newest' ? undefined : value })
 }
-function clearSearch() {
-  if (!draft.value) apply()
-}
+usePageSearch(({ query }) => {
+  draft.value = query.slice(0, 256)
+  apply()
+})
 function reset() {
   draft.value = ''
-  start.value = ''
-  end.value = ''
-  datesOpen.value = false
   void router.push({ query: {} })
 }
 function pageLink(n: number) {
@@ -507,7 +390,7 @@ function destination(row: Row) {
     query: { thread_id: row.thread_id, comment_id: row.parent_id ?? undefined, scroll_to: row.id },
   }
 }
-type Hit = { relevance?: { excerpt: string } } & (
+type Hit = { relevance?: { excerpt: string; match_count?: number } } & (
   | {
       source: 'comment'
       import_source?: 'jbotcan' | 'freeforums'
@@ -533,7 +416,12 @@ const emptyFields = {
   tag: null,
 }
 function waveRow(hit: Hit): Row {
-  const base = { ...emptyFields, plain: true, excerpt: hit.relevance?.excerpt ?? '' }
+  const base = {
+    ...emptyFields,
+    plain: true,
+    excerpt: hit.relevance?.excerpt ?? '',
+    match_count: hit.relevance?.match_count ?? 0,
+  }
   if (hit.source === 'comment') {
     const c = hit.comment
     return {
@@ -562,7 +450,7 @@ function waveRow(hit: Hit): Row {
     kind: 'mail',
     id: m.id,
     title: m.subject || m.cleaned_subject || '',
-    subject: threads.value ? (m.cleaned_subject ?? null) : null,
+    subject: threads.value ? m.cleaned_subject?.trim() || null : null,
   }
 }
 async function rankedResults(signal: AbortSignal) {
@@ -622,8 +510,14 @@ async function rankedResults(signal: AbortSignal) {
     },
     signal
   )
+  if (!signal.aborted && reuseCounts.value)
+    rankedCounts.value = { discussions: 0, wiki: 0, mail: 0, ...data.source_counts }
   return { data: { version: 1, total: data.total, items: data.items.map(waveRow) } }
 }
+const reuseCounts = computed(
+  () => ranked.value && ['discussions', 'wiki', 'mail'].includes(source.value)
+)
+const rankedCounts = ref<Record<string, number>>({})
 const rows = ref<Row[]>([])
 const displayedThreads = ref(false)
 const displayedTerm = ref('')
@@ -661,12 +555,17 @@ onMounted(() => {
       }
       failed.value = false
       busy.value = true
+      rankedCounts.value = {}
       if (auth.state.isLoading) return
       const controller = new AbortController()
       cleanup(() => controller.abort())
       if (prev.length && prev[0] !== listingKey.value) {
         top.value?.closest('.feed-page__body')?.scrollTo({ top: 0 })
-        if (!top.value?.querySelector('form[role=search]')?.contains(document.activeElement))
+        if (
+          !document.activeElement?.matches('[data-live-search]') &&
+          !top.value?.querySelector('form')?.contains(document.activeElement) &&
+          !top.value?.querySelector('nav')?.contains(document.activeElement)
+        )
           summary.value?.focus({ preventScroll: true })
       }
       try {
@@ -699,15 +598,6 @@ onMounted(() => {
         displayedTerm.value = term.value
         rows.value = data.items
         hasLoadedOnce.value = true
-        if (
-          source.value === 'all' &&
-          page.value === 1 &&
-          sort.value === 'newest' &&
-          !term.value &&
-          !from.value &&
-          !until.value
-        )
-          void unread.markLatest()
       } catch {
         if (!controller.signal.aborted) failed.value = true
       } finally {

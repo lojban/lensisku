@@ -7,6 +7,8 @@ use crate::wiki::dto::{WikiSearchHit, WikiThreadSummary};
 
 #[derive(Debug, Serialize, ToSchema)]
 pub struct WaveRelevance {
+    /// Visible messages represented by this result after filtering.
+    pub match_count: i64,
     /// Reciprocal rank fusion score, not a probability.
     pub score: f64,
     pub lexical_match: bool,
@@ -182,12 +184,14 @@ pub enum ListingSort {
 #[into_params(parameter_in = Query)]
 #[serde(default)]
 pub struct ListingQuery {
+    /// Skip page retrieval and previews when only the totals are needed.
+    pub counts_only: bool,
     pub source: ListingSource,
     pub sort: ListingSort,
     pub search: Option<String>,
     pub from: Option<chrono::DateTime<chrono::Utc>>,
     pub before: Option<chrono::DateTime<chrono::Utc>>,
-    /// Group matching mail by normalized subject. Ignored for other sources.
+    /// Group matching comments by thread and mail by normalized subject.
     pub threads: bool,
     pub page: Option<i64>,
     pub per_page: Option<i64>,
@@ -215,6 +219,9 @@ pub struct ListingItem {
 
 #[derive(Debug, Serialize, ToSchema)]
 pub struct ListingResponse {
+    /// Visible literal matches by source, present on mixed listings.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub source_counts: Option<std::collections::BTreeMap<String, i64>>,
     pub version: u8,
     pub items: Vec<ListingItem>,
     pub total: i64,

@@ -194,12 +194,7 @@
     "logInLink": "ログイン"
   },
   "quickSearch": {
-    "title": "辞書を検索",
-    "shortcut": "検索ショートカット",
-    "off": "無効",
-    "custom": "カスタム",
-    "warning": "ブラウザーの操作と競合する場合があります。",
-    "browser": "アドレスバーから検索するには、ブラウザーのサイト内検索にこの URL を追加し、lj などのキーワードを設定してください。"
+    "title": "すべてのソースを検索"
   },
   "searchForm": {
     "selectSearchMode": "検索モードを選択",
@@ -475,7 +470,8 @@
     "threadTitle": "スレッド：{subject}"
   },
   "recentChanges": {
-    "news": "ニュース",
+    "allEvents": "すべてのイベント",
+    "news": "マイフィード",
     "recentChanges": "最近の更新",
     "allComments": "すべてのコメント",
     "allDefinitions": "すべての定義",
@@ -2054,19 +2050,24 @@
     "leave": "ページを離れる"
   },
   "listing": {
-    "messages": "メール",
+    "messages": "メッセージ",
     "threads": "スレッド",
     "comments": "投稿",
     "newest": "新しい順",
     "oldest": "古い順",
     "title": "タイトル昇順",
     "reverse": "タイトル降順",
+    "invalidDate": "有効な日付を {example} の形式で入力してください。",
+    "reversedDates": "終了日は開始日以降にしてください。",
+    "applyDates": "適用",
+    "anyTime": "全期間",
+    "days": "{n}日間",
     "dates": "期間",
     "from": "開始日",
     "until": "終了日",
     "search": "タイトルと本文を検索",
-    "threadHint": "件名でまとめ、条件に一致する最新のメールの日付を表示します。スレッドを開くと会話全体を読めます。",
-    "matches": "一致するメール：{count} 件",
+    "threadHint": "各スレッドに一致したメッセージを1件表示します。開くと会話全体を読めます。",
+    "matches": "一致するメッセージ：{count} 件",
     "range": "全 {total} 件中 {first}–{last} 件",
     "pages": "ページ番号",
     "go": "移動",
@@ -2077,7 +2078,7 @@
     "title": "アクティビティ",
     "sources": "ソース",
     "allSources": "すべてのソース",
-    "native": "Lensisku 内",
+    "native": "lensisku 内",
     "imported": "インポート済み",
     "importedWiki": "インポートされたウィキ",
     "filter": "アクティビティを絞り込む",
@@ -2094,7 +2095,6 @@
     "viewChanges": "変更を表示",
     "untitled": "タイトルなしのディスカッション",
     "searchFilters": "検索フィルター",
-    "backToFeed": "フィードに戻る",
     "search": "検索"
   },
   "dialogue": {

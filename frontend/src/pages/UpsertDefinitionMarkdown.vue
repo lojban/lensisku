@@ -129,7 +129,6 @@ import '@milkdown/crepe/theme/frame.css'
 import { useLocalePath } from '@/composables/useLocalePath'
 import { useCreationAccess } from '@/composables/useCreationAccess'
 import { useUnsavedChanges } from '@/composables/useUnsavedChanges'
-import { invalidateActivityFeed } from '@/composables/useActivityFeed'
 import { useAuth } from '@/composables/useAuth'
 import { useSeoHead } from '@/composables/useSeoHead'
 
@@ -353,7 +352,6 @@ async function submitValsi() {
 
     if (response.data.success || response.status === 200) {
       unsaved.reset()
-      invalidateActivityFeed()
       // Check for 200 status as well
       const definitionId = response.data.definition_id || editDefinitionId.value
       // Redirect to the entry page after successful save

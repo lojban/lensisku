@@ -56,6 +56,13 @@ These are the rules the lensisku backend follows, why, and where they are (or ar
   prerequisites, add-cards-to-level, level data in `export_collection_full`.
 - **Cache with explicit keys and invalidation.** `index.html` is cached in `utils/seo.rs` and
   reloaded when its mtime/size changes; locale catalogs are parsed once (`LazyLock`).
+- Cache the two parts of all-source search independently. Redis stores grouped dictionary pages
+  for 60 seconds under the existing definition invalidation prefixes. Include resolved popular
+  collection IDs in the key and recheck all cached cards against current public membership in
+  one query. A semantic hit skips embedding generation.
+  Cache source counts and the strongest source for 30 seconds under recent changes, scoped
+  to the viewer and visibility filters. Page changes reuse counts. Never cache discussion
+  bodies or degraded semantic results here. Redis timeouts and errors fall back to live search.
 - Public collection downloads accept one ID and one format. Filtered searches still require
   authentication. Each download checks public visibility and hashes PostgreSQL row versions
   for the collection, linked definitions, media and course structure. Edits invalidate all
@@ -116,29 +123,54 @@ These are the rules the lensisku backend follows, why, and where they are (or ar
   temporary tables on `LENSISKU_FEED_TEST_DATABASE_URL`.
   Home and collection text searches use the ranked search endpoint with a nonblank term.
 
-- Activity Browse lists current entities, newest first. News keeps the personalized changes feed.
+- Activity Browse lists current entities, newest first. My feed shows personalized changes.
   The listing query uses the canonical discussion index, comment visibility policy, and current
-  dictionary definitions. It filters before optional mail grouping, counts the same rows it pages,
+  dictionary definitions. It filters before optional thread grouping, counts the same rows it pages,
   and breaks sort ties by kind and ID. Numbered pages reflect the current database snapshot for
   each request. Live edits can move rows between requests.
-  The Search tab of Activity embeds Home’s search form, advanced filters, pagination and results.
-  The shared search field takes the full row. Discussion links still select comments mode.
-  Search uses the same reset and expand controls as Home. Activity retains its source, date and
+  Home and the first source tab, News, default to My feed and restore the last mode
+  from local storage. Explicit /activity?feed=events and /activity?feed=news links select
+  and remember the full timeline and My feed respectively. Switching modes starts a fresh
+  cursor and only My feed updates the news read marker. Dictionary filters stay on results pages.
+  An explicit scope=dictionary selects dictionary browsing
+  with an empty query. Typing on Home defaults to dictionary results. Home and Activity share
+  a source selector above the filters. Discussions groups native posts, Jbotcan, FreeForums and archived mail.
+  The source dropdown preserves the Messages or Threads choice between discussion sources.
+  Group after visibility, date and text filtering. Comments use their thread ID and mail uses
+  its cleaned subject in the separate mail tables. Keep blank subjects independent.
+  Browse selects the latest matching message. Ranked search selects the strongest match
+  and retrieves bodies only after pagination.
+  A query shows source counts above definitions. Keep the listing in place with zero dictionary
+  matches so the user can choose another source. Old Dictionary and Activity search links
+  open Home with their query and filters. Both event modes share a feed header
+  with definition and discussion actions. The same discussion button
+  opens the inline composer on the feed and links to the new thread page in search results.
+  Activity retains its source, date and
   sort filters. Search keeps the query and source-specific settings in the URL. The dictionary
   provides its own count. Discussions, wiki and mail share one ranked set of visible documents.
-  Each count opens Activity on page one with the selected source, query and relevance ranking.
-  The Activity filter and results read the same wave_source from the URL. Only definitions
-  inherit dictionary filters. An explicit return to Search suppresses automatic fallback even
-  after a reload.
-  Apply the category after ranking and optional mail grouping so counts agree with the results.
-  When the dictionary and priority collections are empty, use the strongest match unless the
-  user explicitly selected a source. Activity browsing continues to use literal matching.
+  Home and Activity share a topbar field. Each page keeps its own filters and handles its own searches.
+  On other pages the field opens all-source search. The navigation menu links to Home and My feed.
+  Keep the selected sort visible and group date controls in one dialog. Presets apply immediately.
+  One calendar and plain ISO date fields share a draft until Apply. Reject impossible dates
+  and reversed typed ranges. Activity date presets include
+  today and use local calendar days. Store the inclusive endpoints in the URL so shared ranges
+  stay fixed. Clearing dates preserves the other filters.
+  Switching sources carries the current input and resets pagination. Dictionary opens Home
+  with saved dictionary filters. Activity defaults to Discussions, including legacy All links.
+  Other sources open Activity with wave_source and default to relevance for a nonempty query.
+  Reuse counts from ranked results when they cover every forum. Reserve a fixed space for each count
+  so the source labels stay in place during loading.
+  Show counts even for empty searches. The mixed listing counts visible discussions, wiki and
+  mail in the same scan as its total. Other views request totals without loading previews.
+  Dictionary counts use Home preferences. Missing categories in a completed ranked response count as zero.
+  Apply the category after ranking and optional thread grouping so counts agree with the results.
+  Activity browsing continues to use literal matching.
   Bulk visibility joins readable_comment_threads, the same policy used for individual comments.
   Date sorting keeps titles out of the materialized list and retrieves them with the
   page excerpts. Fetch display markup only after pagination. Share WikiContent, DefinitionContent,
   CommentText, MailSubject and MailContent between Activity and the corresponding views.
   Cards own layout and actions. Content components own formatting so previews need no detail requests.
-  The page URL carries source, search, dates, mail grouping, sort and page.
+  The page URL carries source, search, dates, thread grouping, sort and page.
 
 - Mail and course pages use the subject or course name as the primary heading. The catalog
   exposes the displayed tab as a screen-reader heading without adding a second visible title.
@@ -162,7 +194,8 @@ These are the rules the lensisku backend follows, why, and where they are (or ar
   viewport proximity. If a render finishes after the target node changes, discard its result.
   The route host contains child margins so a full-width header cannot move the loading frame.
 - Header navigation uses disclosure buttons with native Tab order. Escape returns focus to
-  the toggle, and leaving a disclosure closes it. The mobile course drawer is a modal dialog,
+  the toggle, and leaving a disclosure closes it. Mobile language and theme selectors share a row
+  and wrap when space runs out. The mobile course drawer is a modal dialog,
   so focus stays inside until it closes. Study shortcuts defer to navigation controls.
 - The semantic graph lays out each search or overview once. Similarity sets the preferred
   edge length. The resulting two-dimensional distances are approximate. Viewport gestures
@@ -172,9 +205,8 @@ These are the rules the lensisku backend follows, why, and where they are (or ar
   cannot fit. A partially clipped label becomes a dot at the edge of the viewport.
   Show a maximum spanning forest at low zoom, then reveal additional similarity links when
   both endpoints fit. Export all original links and nodes, including suppressed ones.
-- Dictionary search uses the full page with its advanced filters and inline results. The header link
-  and opt-in shortcut focus the same field. By default all browser shortcuts remain available.
-  Search preferences live in the navigation menu and are available to guests.
+- Dictionary search uses the full page with its advanced filters and inline results.
+  Browsers can discover dictionary search through OpenSearch.
   Shared filters and their placeholders size the gaps and padding to the available column.
   Keep both mode and reset labels visible. Below 480 px the pager uses arrows and a numeric
   count, retaining localized names for assistive technology and space for the floating button.

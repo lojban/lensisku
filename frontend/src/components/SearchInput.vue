@@ -9,6 +9,7 @@ const { t } = useI18n()
 const attrs = useAttrs()
 
 const props = defineProps({
+  maxlength: { type: Number, default: undefined },
   ariaLabel: { type: String, default: '' },
   modelValue: {
     type: String,
@@ -104,15 +105,17 @@ defineExpose({ focus })
         ref="inputRef"
         v-model="query"
         type="text"
+        enterkeyhint="search"
         data-live-search
+        :maxlength="maxlength"
         :placeholder="placeholder"
         :aria-label="ariaLabel || placeholder"
         :search-icon="showSearchIcon"
-        input-class="input-field w-full min-w-0 sm:min-w-[200px] h-10 transition-colors"
+        input-class="input-field w-full min-w-0 h-10 transition-colors focus:!ring-0 focus:!border-blue-500 focus:!z-auto focus:![outline:none]"
         :class="{
           'rounded-l-none': joinedLeft,
           'rounded-r-none': joinedRight,
-          'pr-10': query.length > 0 || isLoading,
+          '!pr-10': query.length > 0 || isLoading,
         }"
         @keyup.enter="onKeyup"
       />
@@ -126,7 +129,7 @@ defineExpose({ focus })
         }"
         aria-hidden="true"
       />
-      <div class="absolute right-3 top-1/2 z-10 -translate-y-1/2 flex items-center gap-1">
+      <div class="absolute right-1 top-1/2 z-10 -translate-y-1/2 flex items-center gap-1">
         <Loader2
           v-if="isLoading"
           class="h-4 w-4 text-blue-500 animate-spin shrink-0"
@@ -134,6 +137,8 @@ defineExpose({ focus })
         />
         <IconButtonGhost
           v-else-if="query"
+          :title="t('components.searchInput.clearAria')"
+          class="!h-8 !w-8"
           compact
           :aria-label="t('components.searchInput.clearAria')"
           @click="onClear"

@@ -23,8 +23,8 @@ use crate::jbovlaste::{
     ValsiTypeListResponse, VoteRequest, VoteResponse, WikiByDefinitionResponse,
 };
 use crate::middleware::cache::{
-    generate_search_cache_key, generate_semantic_graph_cache_key,
-    generate_semantic_graph_preview_cache_key, RedisCache,
+    generate_semantic_graph_cache_key, generate_semantic_graph_preview_cache_key, search_key,
+    RedisCache,
 };
 use crate::middleware::cloudflare_cache::CloudflareCachePurger;
 use camxes_rs::camxes::peg::grammar::Peg;
@@ -95,6 +95,56 @@ async fn collection_ids_for_filtered_search(
     ids
 }
 
+/// Dictionary searches only include public collection cards. Recheck the
+/// returned cards on hits so a deletion or privacy change takes effect immediately.
+async fn cached_dictionary(
+    pool: &Pool,
+    redis: &RedisCache,
+    key: Option<&str>,
+) -> Option<DefinitionResponse> {
+    let response: DefinitionResponse = redis.search_get(key).await?;
+    if !response.filtered_collection_items.is_empty() {
+        let ids: Vec<_> = response
+            .filtered_collection_items
+            .iter()
+            .map(|hit| hit.item_id)
+            .collect();
+        let collections: Vec<_> = response
+            .filtered_collection_items
+            .iter()
+            .map(|hit| hit.collection_id)
+            .collect();
+        let visible: bool = pool.get().await.ok()?.query_one(
+            "SELECT NOT EXISTS (
+               SELECT FROM unnest($1::int[], $2::int[]) AS hit(item_id, collection_id)
+               WHERE NOT EXISTS (
+                 SELECT FROM collection_items i JOIN collections c USING (collection_id)
+                 WHERE i.item_id = hit.item_id AND i.collection_id = hit.collection_id AND c.is_public
+               )
+             )", &[&ids, &collections]
+        ).await.ok()?.try_get(0).ok()?;
+        if !visible {
+            return None;
+        }
+    }
+    Some(response)
+}
+
+async fn dictionary_cache_key(
+    pool: &Pool,
+    redis: &RedisCache,
+    query: &SearchDefinitionsQuery,
+    namespace: &str,
+) -> (Option<String>, Option<Vec<i32>>) {
+    let ids = if wants_filtered_and_global_groups(query) {
+        Some(collection_ids_for_filtered_search(pool, redis, query).await)
+    } else {
+        None
+    };
+    let key = search_key(namespace, (query, &ids));
+    (key, ids)
+}
+
 #[utoipa::path(
     get,
     tag = "jbovlaste",
@@ -144,8 +194,11 @@ pub async fn semantic_search(
         }));
     }
 
-    let cache_key = crate::middleware::cache::generate_semantic_search_cache_key(&query);
-    let use_groups = wants_filtered_and_global_groups(&query);
+    let (key, groups) = dictionary_cache_key(&pool, &redis_cache, &query, "semantic_search").await;
+    if let Some(response) = cached_dictionary(&pool, &redis_cache, key.as_deref()).await {
+        return HttpResponse::Ok().json(definition_list_from_response(response, page, per_page));
+    }
+    let ttl = groups.is_some().then(|| std::time::Duration::from_secs(60));
 
     // Prefer stored embedding when definition_id is set; otherwise embed the search text.
     let (embedding, search_term, exclude_definition_id) = if let Some(def_id) = definition_id {
@@ -194,35 +247,23 @@ pub async fn semantic_search(
         exclude_definition_id,
     };
 
-    let result = if use_groups {
-        // Skip redis cache: filtered groups include live collection rows.
-        let collection_ids =
-            collection_ids_for_filtered_search(pool.get_ref(), redis_cache.get_ref(), &query).await;
+    let result = if let Some(collection_ids) = groups {
         service::search_with_filtered_and_global_groups(
             &pool,
             params,
             collection_ids,
-            DictionarySearchMode::Semantic {
-                embedding: embedding.clone(),
-            },
+            DictionarySearchMode::Semantic { embedding },
             Some(&parsers),
             query.expand_collection_item,
         )
         .await
     } else {
-        redis_cache
-            .get_or_set(
-                &cache_key,
-                || async {
-                    service::semantic_search(&pool, params, embedding, Some(&parsers)).await
-                },
-                None,
-            )
-            .await
+        service::semantic_search(&pool, params, embedding, Some(&parsers)).await
     };
 
     match result {
         Ok(response) => {
+            redis_cache.search_put(key.as_deref(), &response, ttl).await;
             HttpResponse::Ok().json(definition_list_from_response(response, page, per_page))
         }
         Err(e) => HttpResponse::InternalServerError().body(format!("Error: {}", e.detail())),
@@ -524,7 +565,21 @@ pub async fn search_definitions(
 
     // Use fast search if explicitly requested via 'fast' parameter, or for non-logged-in users
     let use_fast_search = query.fast.unwrap_or(false) || claims.is_none();
-    let use_groups = wants_filtered_and_global_groups(&query);
+    let (key, groups) = dictionary_cache_key(
+        &pool,
+        &redis_cache,
+        &query,
+        if use_fast_search {
+            "fast_search"
+        } else {
+            "search"
+        },
+    )
+    .await;
+    if let Some(response) = cached_dictionary(&pool, &redis_cache, key.as_deref()).await {
+        return HttpResponse::Ok().json(definition_list_from_response(response, page, per_page));
+    }
+    let ttl = groups.is_some().then(|| std::time::Duration::from_secs(60));
 
     let (sort_by, sort_order) = match (query.sort_by.as_deref(), query.sort_order.as_deref()) {
         (Some(sort), Some(order)) => (sort.to_string(), order.to_string()),
@@ -558,9 +613,7 @@ pub async fn search_definitions(
         DictionarySearchMode::Keyword
     };
 
-    let result = if use_groups {
-        let collection_ids =
-            collection_ids_for_filtered_search(pool.get_ref(), redis_cache.get_ref(), &query).await;
+    let result = if let Some(collection_ids) = groups {
         service::search_with_filtered_and_global_groups(
             &pool,
             params,
@@ -570,29 +623,15 @@ pub async fn search_definitions(
             query.expand_collection_item,
         )
         .await
+    } else if use_fast_search {
+        service::fast_search_definitions(&pool, params, Some(&parsers)).await
     } else {
-        let cache_key = generate_search_cache_key(&query, use_fast_search);
-        redis_cache
-            .get_or_set(
-                &cache_key,
-                || async {
-                    match mode {
-                        DictionarySearchMode::Fast => {
-                            service::fast_search_definitions(&pool, params, Some(&parsers)).await
-                        }
-                        DictionarySearchMode::Keyword => {
-                            service::search_definitions(&pool, params, Some(&parsers)).await
-                        }
-                        DictionarySearchMode::Semantic { .. } => unreachable!(),
-                    }
-                },
-                None,
-            )
-            .await
+        service::search_definitions(&pool, params, Some(&parsers)).await
     };
 
     match result {
         Ok(response) => {
+            redis_cache.search_put(key.as_deref(), &response, ttl).await;
             HttpResponse::Ok().json(definition_list_from_response(response, page, per_page))
         }
         Err(e) => match &e {
@@ -2146,5 +2185,121 @@ pub async fn get_definition_link_handler(
         Ok(Some(link)) => HttpResponse::Ok().json(link),
         Ok(None) => HttpResponse::NotFound().finish(),
         Err(e) => HttpResponse::InternalServerError().body(format!("Error: {}", e.detail())),
+    }
+}
+
+#[cfg(test)]
+mod search_cache_tests {
+    use super::*;
+    use crate::test_db_guard::{disposable_database_url, disposable_redis_url};
+
+    #[actix_web::test]
+    #[ignore = "requires disposable PostgreSQL and Redis"]
+    async fn repeated_grouped_page_skips_dictionary_queries(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        use actix_web::{test, App};
+        let config = disposable_database_url("COLLECTIONS_TEST_DATABASE_URL").parse()?;
+        let pool = Pool::builder(deadpool_postgres::Manager::new(
+            config,
+            tokio_postgres::NoTls,
+        ))
+        .build()?;
+        let redis = RedisCache::new(
+            &disposable_redis_url("SECURITY_TEST_REDIS_URL"),
+            std::time::Duration::from_secs(60),
+        )?;
+        let app = test::init_service(
+            App::new()
+                .app_data(web::Data::new(pool.clone()))
+                .app_data(web::Data::new(redis))
+                .app_data(web::Data::new(Arc::new(HashMap::<i32, Peg>::new())))
+                .service(search_definitions),
+        )
+        .await;
+        let uri = format!(
+            "/definitions?search={}&languages=2,1&include_global_group=true&collection_ids=42",
+            uuid::Uuid::new_v4().simple()
+        );
+        let request = || test::TestRequest::get().uri(&uri).to_request();
+        let first = test::call_service(&app, request()).await;
+        assert!(
+            first.status().is_success(),
+            "cold lookup: {}",
+            first.status()
+        );
+        let expected = test::read_body(first).await;
+        // No collection hits to recheck. The same page must be served from Redis.
+        pool.close();
+        let second = test::call_service(&app, request()).await;
+        assert!(
+            second.status().is_success(),
+            "warm lookup: {}",
+            second.status()
+        );
+        assert_eq!(test::read_body(second).await, expected);
+        Ok(())
+    }
+
+    #[tokio::test]
+    #[ignore = "requires disposable PostgreSQL and Redis"]
+    async fn grouped_hits_require_live_public_cards() -> Result<(), Box<dyn std::error::Error>> {
+        let config = disposable_database_url("COLLECTIONS_TEST_DATABASE_URL").parse()?;
+        let pool = Pool::builder(deadpool_postgres::Manager::new(
+            config,
+            tokio_postgres::NoTls,
+        ))
+        .max_size(1)
+        .build()?;
+        pool.get()
+            .await?
+            .batch_execute(
+                "
+            CREATE TEMP TABLE collections(collection_id int, is_public boolean);
+            CREATE TEMP TABLE collection_items(collection_id int, item_id int);
+            INSERT INTO collections VALUES(42, true);
+            INSERT INTO collection_items VALUES(42, 17);",
+            )
+            .await?;
+        let redis = RedisCache::new(
+            &disposable_redis_url("SECURITY_TEST_REDIS_URL"),
+            std::time::Duration::from_secs(60),
+        )?;
+        let mut query: SearchDefinitionsQuery = serde_json::from_value(json!({
+            "search":"coi","collection_ids":"42","include_global_group":true,"languages":"2,1"
+        }))?;
+        let (key, groups) = dictionary_cache_key(&pool, &redis, &query, "search").await;
+        assert_eq!(groups, Some(vec![42]));
+        assert!(key.is_some());
+        let mut response = DefinitionResponse::plain(vec![], vec![], 199);
+        response.filtered_collection_items.push(serde_json::from_value(json!({
+            "item_id":17,"collection_id":42,"has_front_image":false,"has_back_image":false,"has_sound":false
+        }))?);
+        redis.search_put(key.as_deref(), &response, None).await;
+        let hit = cached_dictionary(&pool, &redis, key.as_deref())
+            .await
+            .ok_or("cache miss")?;
+        assert_eq!(hit.total, 199);
+        assert_eq!(hit.filtered_collection_items.len(), 1);
+        assert_ne!(
+            key,
+            dictionary_cache_key(&pool, &redis, &query, "fast_search")
+                .await
+                .0
+        );
+        query.expand_collection_item = Some(17);
+        assert_ne!(
+            key,
+            dictionary_cache_key(&pool, &redis, &query, "search")
+                .await
+                .0
+        );
+        pool.get()
+            .await?
+            .execute("UPDATE collections SET is_public=false", &[])
+            .await?;
+        assert!(cached_dictionary(&pool, &redis, key.as_deref())
+            .await
+            .is_none());
+        Ok(())
     }
 }

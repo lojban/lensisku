@@ -1,39 +1,26 @@
 <template>
-  <section
-    ref="rootEl"
-    :class="expanded ? 'toolbar-panel' : 'flex justify-end'"
-    @focusout="onFocusOut"
-  >
-    <Button v-if="!expanded" variant="toolbar" type="button" class="max-w-full" @click="expand">
-      <MessageCirclePlus class="h-4 w-4" aria-hidden="true" />
-      {{ t('creation.startDiscussion') }}
-    </Button>
-    <template v-else>
-      <p v-if="!canPost" class="text-sm text-amber-800 mb-3" role="status">
-        {{ t('creation.permissionRequired') }}
-      </p>
-      <CommentForm
-        v-else
-        :key="editorKey"
-        autofocus
-        :initial-values="initialValues"
-        compact
-        optional-title
-        require-body
-        :submit-label="t('creation.postDiscussion')"
-        :is-submitting="submitting"
-        disable-border
-        @draft-change="updateDraft"
-        @submit="post"
-      />
-      <p v-if="error" role="alert" class="text-sm text-red-700 mt-2">{{ error }}</p>
-    </template>
+  <section v-if="expanded" ref="rootEl" class="toolbar-panel" @focusout="onFocusOut">
+    <p v-if="!canPost" class="text-sm text-amber-800 mb-3" role="status">
+      {{ t('creation.permissionRequired') }}
+    </p>
+    <CommentForm
+      v-else
+      :key="editorKey"
+      autofocus
+      :initial-values="initialValues"
+      compact
+      optional-title
+      require-body
+      :submit-label="t('creation.postDiscussion')"
+      :is-submitting="submitting"
+      disable-border
+      @draft-change="updateDraft"
+      @submit="post"
+    />
+    <p v-if="error" role="alert" class="text-sm text-red-700 mt-2">{{ error }}</p>
   </section>
 </template>
 <script setup lang="ts">
-import { Button } from '@packages/ui'
-import { MessageCirclePlus } from '@lucide/vue'
-import { invalidateActivityFeed } from '@/composables/useActivityFeed'
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
@@ -123,7 +110,6 @@ async function post(form: { subject: string; content: unknown[] }) {
   try {
     const response = await addComment(form)
     if (!response.data?.thread_id) throw new Error(t('creation.postError'))
-    invalidateActivityFeed()
     clearDiscussionDraft()
     draft.value = { subject: '', markdown: '' }
     guard.reset()
@@ -139,4 +125,5 @@ async function post(form: { subject: string; content: unknown[] }) {
     submitting.value = false
   }
 }
+defineExpose({ expand, expanded })
 </script>

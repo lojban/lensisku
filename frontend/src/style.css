@@ -61,17 +61,6 @@ html:not([data-button-theme]) .btn-group-forced .ui-btn--group-item:nth-last-chi
   }
 }
 
-.activity-unread-dot {
-  position: absolute;
-  top: -2px;
-  right: -2px;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #2563eb;
-  border: 1px solid white;
-}
-
 .milkdown .milkdown-top-bar {
   position: sticky;
   top: 0;

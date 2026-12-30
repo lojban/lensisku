@@ -105,9 +105,16 @@ async fn missing_or_blank_search_is_rejected_before_retrieval() {
         deadpool_postgres::Manager::new(tokio_postgres::Config::new(), tokio_postgres::NoTls);
     let pool = deadpool_postgres::Pool::builder(manager).build().unwrap();
     pool.close();
+    // Constructing the client performs no I/O. Invalid input must never reach Redis.
+    let cache = crate::middleware::cache::RedisCache::new(
+        "redis://127.0.0.1:0",
+        std::time::Duration::from_secs(30),
+    )
+    .unwrap();
     let app = test::init_service(
         App::new()
             .app_data(web::Data::new(pool))
+            .app_data(web::Data::new(cache))
             .configure(super::configure),
     )
     .await;

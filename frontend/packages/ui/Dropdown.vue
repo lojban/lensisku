@@ -9,15 +9,13 @@
       <slot name="trigger" :open="open">
         <button
           type="button"
-          class="dropdown-action-trigger max-w-full min-w-0 shrink overflow-hidden"
+          class="ui-btn--toolbar dropdown-action-trigger"
           aria-haspopup="menu"
           :aria-expanded="open"
         >
-          <span
-            v-if="triggerLabel"
-            class="dropdown-trigger-label min-w-0 max-w-full truncate text-sm text-gray-600"
-            >{{ triggerLabel }}</span
-          >
+          <span v-if="triggerLabel" class="dropdown-trigger-label min-w-0 max-w-full truncate">{{
+            triggerLabel
+          }}</span>
           <EllipsisVertical class="h-4 w-4 shrink-0" />
         </button>
       </slot>

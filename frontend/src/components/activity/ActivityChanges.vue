@@ -9,7 +9,7 @@
         <div class="space-y-3">
           <RecentChangeItem
             v-for="(change, rowIndex) in group.changes"
-            :key="change.time"
+            :key="change.event_id ?? rowIndex"
             :eager="index + rowIndex < 3"
             :change="change"
           />
@@ -31,7 +31,7 @@ import RecentChangeItem from '@/components/RecentChangeItem.vue'
 
 const { t } = useI18n()
 
-type ActivityChangeRow = { time: number; [key: string]: unknown }
+type ActivityChangeRow = { event_id?: string; time: number; [key: string]: unknown }
 
 defineProps({
   groupedChanges: {

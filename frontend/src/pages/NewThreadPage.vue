@@ -44,7 +44,6 @@
   </UpsertPageLayout>
 </template>
 <script setup lang="ts">
-import { invalidateActivityFeed } from '@/composables/useActivityFeed'
 import { ref, computed, defineAsyncComponent } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
@@ -85,7 +84,6 @@ async function createNewThread(formData: { subject: string; content: unknown[] }
   try {
     const response = await addComment(formData)
     if (!response.data?.thread_id) throw new Error(t('creation.postError'))
-    invalidateActivityFeed()
     clearDiscussionDraft()
     guard.reset()
     await router.push({

@@ -194,12 +194,7 @@
     "logInLink": "co'a cmisau"
   },
   "quickSearch": {
-    "title": "sisku fi lo vlaste",
-    "shortcut": "sisku batke",
-    "off": "na se pilno",
-    "custom": "se cuxna be do",
-    "warning": "le batke ka'e basti lo kibyca'o minde",
-    "browser": "tezu'e lo nu sisku se pi'o lo judri linji kei ko jmina le judri lo liste be lo sisku tutci pe lo kibyca'o gi'e cuxna lo ckiku valsi mu'u zoi gy. lj .gy."
+    "title": "sisku ro lo krasi"
   },
   "searchForm": {
     "selectSearchMode": "cuxna lo sisku tadji",
@@ -478,7 +473,8 @@
     "threadTitle": "notci linsi — {subject}"
   },
   "recentChanges": {
-    "news": "nuzba",
+    "allEvents": "ro fasnu",
+    "news": "lo mi se benji",
     "recentChanges": "zi pu se galfi",
     "allComments": "ro pinka",
     "allDefinitions": "ro vlavelcki",
@@ -2127,11 +2123,16 @@
     "oldest": "lo laldo cu lidne",
     "title": "cmene lerfu porsi",
     "reverse": "fatne cmene lerfu porsi",
+    "invalidDate": "ko ciska lo drani detri tai mu'a {example}",
+    "reversedDates": "lo fanmo detri na purci lo krasi detri",
+    "applyDates": "pilno",
+    "anyTime": "roroi",
+    "days": "{n} djedi",
     "dates": "detri",
     "from": "cfari detri",
     "until": "fanmo detri",
     "search": "sisku fi lo'i cmene .e lo'i selci'a",
-    "threadHint": "lo notci cu girzu ma'i lo se casnu .i lo detri be ro linsi cu detri lo nu benji lo traji cnino mapti notci .i ko kargau lo linsi tezu'e lo nu tcidu lo mulno se casnu",
+    "threadHint": ".i pa mapti notci cu se jarco fi ro linsi .i ko kargau lo linsi tezu'e lo nu tcidu lo mulno se casnu",
     "matches": "mapti notci — {count}",
     "range": "li {first} bi'o li {last} pe lo {total} cmima",
     "pages": "papri namcu",
@@ -2143,7 +2144,7 @@
     "title": "se gasnu",
     "sources": "krasi",
     "allSources": "ro krasi",
-    "native": "krasi fa la .lensiskus.",
+    "native": "va'o la lensisku",
     "imported": "se lebna",
     "importedWiki": "se lebna uitki",
     "filter": "cuxna lo se gasnu",
@@ -2160,7 +2161,6 @@
     "viewChanges": "catlu lo se galfi",
     "untitled": "lo nu casnu poi claxu lo cmene",
     "searchFilters": "sisku jimte",
-    "backToFeed": "xrukla lo nuzba liste",
     "search": "sisku"
   },
   "levelHeading": {

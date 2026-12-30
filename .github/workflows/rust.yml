@@ -151,4 +151,4 @@ jobs:
         security_boundaries rafsi_authority_database wiki_dictionary_namespace_database
         activity_feed_fixtures personal_news_paginates_without_duplicates
         assistant:: collections:: comments:: dialogue:: export::
-        flashcards:: jbovlaste::bulk_delete_tests:: versions:: waves::
+        flashcards:: jbovlaste::bulk_delete_tests:: jbovlaste::controller::search_cache_tests:: versions:: waves::

@@ -14,8 +14,8 @@ use super::service;
         ("search" = String, Query, description = "Required nonblank search term"),
         ("from" = Option<String>, Query, description = "Inclusive start timestamp"),
         ("before" = Option<String>, Query, description = "Exclusive end timestamp"),
-        ("category" = Option<String>, Query, description = "Return source counts and select discussions, mail or wiki. Dictionary requests counts only."),
-        ("threads" = Option<bool>, Query, description = "Group matching mail by subject when category is provided"),
+        ("category" = Option<String>, Query, description = "Return source counts and select discussions (including mail), mail only or wiki. Dictionary requests counts only."),
+        ("threads" = Option<bool>, Query, description = "Group comments by thread and mail by subject when category is provided"),
         ("semantic" = Option<bool>, Query, description = "Include semantic candidates (default true)"),
         ("collection_id" = Option<i32>, Query, description = "Restrict results to comments in a collection"),
         ("page" = Option<i64>, Query, description = "Page number"),
@@ -35,13 +35,14 @@ use super::service;
 #[get("/search")]
 pub async fn search_waves(
     pool: web::Data<Pool>,
+    redis: web::Data<crate::middleware::cache::RedisCache>,
     query: web::Query<WavesSearchQuery>,
     claims: Option<Claims>,
 ) -> crate::error::AppResult<HttpResponse> {
     if query.search.trim().is_empty() {
         return Ok(HttpResponse::BadRequest().finish());
     }
-    let results = super::relevance::search(&pool, &query, claims.map(|c| c.sub)).await?;
+    let results = super::relevance::search(&pool, &redis, &query, claims.map(|c| c.sub)).await?;
     Ok(HttpResponse::Ok()
         .insert_header(("Cache-Control", "private, no-store"))
         .json(results))

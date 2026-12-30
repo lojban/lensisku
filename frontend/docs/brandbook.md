@@ -68,6 +68,8 @@ Every concept below has **three** glyphs. They share one hue. **One** is the sin
 | **Favorite / collection**    | `StarIcon` (Lucide `Star`)            | `StarsIcon` (star with the left half of a star beside it)                         | `StarCreateIcon` (Lucide `StarPlus`)                                                                                    | amber: `.fab-menu-icon--collection`                                                                                                   |
 | **Entry** (valsi / headword) | `EntryIcon` (`BookA`)                 | —                                                                                 | —                                                                                                                       | blue chip: `.entry-chip`. Page title inherits text color. A new dictionary sense is **create definition**, not a separate entry-plus. |
 
+Below 1024 px the source bar uses `Bell` for News, `DefinitionsIcon` for Dictionary, `MessagesSquare` for Discussions and `WikisIcon` for Wiki. Keep the localized names available to screen readers and show counts below the icons on phones. Show the active listing heading below the icons and above its controls. News uses its All events and My feed tabs without a separate heading. Dictionary results keep their existing heading.
+
 **Which variant**
 
 1. **One** — a single thing: “In definition”, “In entry”, one wiki chip, one comment, one favorite.
@@ -200,8 +202,8 @@ Use `PaginationComponent compact` when the result range already appears above th
 ## 7. Forms & inputs
 
 - Text fields: **`.input-field`**, **`.textarea-field`** (inner shadow, blue focus ring).
-- Tall toolbar triggers (filters): **`.dropdown-trigger`** (height aligned with `h-10` inputs).
-- Action / overflow menus (ellipsis): **`.dropdown-action-trigger`** — Aqua uses glossy button chrome; Flat uses the select pill **without** inner shadow.
+- Use **`.ui-btn--toolbar`** for both direct actions and ellipsis menus. `Button variant="toolbar"`, the default `Dropdown` trigger and `ToolbarSelectDropdown trigger-icon="ellipsis"` all supply it. Within each theme they share the same border, radius, shadow, padding, type and 24 px height. Keep these styles on the shared class. **`.dropdown-action-trigger`** handles menu layout only.
+- Filter and value selectors use **`.dropdown-trigger`** with a chevron and an inset field shadow.
 - Password fields: **`.input-field-password-toggle`** for the eye toggle; pair with **`pr-10`** on the input.
 - File picking: **`.file-input-label`** pattern for accessible focus rings.
 - **Do not** recreate `rounded-full border border-gray-300 shadow-inner` ad hoc—use the classes above.

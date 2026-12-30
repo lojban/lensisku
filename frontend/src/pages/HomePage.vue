@@ -1,24 +1,23 @@
 <template>
-  <div :class="embedded ? 'contents' : 'feed-page'">
+  <div class="feed-page">
     <FeedPageBody :notice-pending="!showTrendingHome && showFirstLoadSkeleton">
-      <h1 v-if="!embedded" class="sr-only">{{ t('seo.publicTitles.Home') }}</h1>
-      <div class="space-y-3 pb-3 sm:space-y-4">
+      <h1 class="sr-only">{{ t('seo.publicTitles.Home') }}</h1>
+      <ActivitySearchStats
+        :term="similarDefinitionId ? '' : searchQuery.trim()"
+        :semantic="searchMode === 'semantic'"
+        :active="
+          showTrendingHome ? 'events' : searchMode === 'comments' ? 'discussions' : 'dictionary'
+        "
+        :dictionary-count="isLoading ? undefined : total"
+      />
+      <div v-if="!showTrendingHome" class="space-y-3 pb-3 sm:space-y-4">
         <!-- Skeletons: keep real controls out of the flow (no h-0 + space-y gap CLS) -->
         <template v-if="isInitialLoading">
-          <SearchFormSkeleton />
           <CombinedFiltersSkeleton
             v-if="searchMode === 'dictionary' || searchMode === 'semantic'"
           />
         </template>
         <template v-else>
-          <SearchForm
-            ref="searchFormRef"
-            :initial-query="searchQuery"
-            :initial-mode="searchMode"
-            :initial-group-by-thread="groupByThread"
-            class="w-full"
-            @search="performSearch"
-          />
           <CombinedFilters
             v-if="searchMode === 'dictionary' || searchMode === 'semantic'"
             v-model="filters"
@@ -31,32 +30,14 @@
         </template>
       </div>
 
-      <ActivityFeed v-if="showTrendingHome" />
+      <ActivityFeed v-if="showTrendingHome" :mode="preferredEventMode" />
 
       <div v-else ref="searchResultsRef">
-        <slot
-          v-if="embedded"
-          name="before-results"
-          :query="searchQuery"
-          :mode="searchMode"
-          :dictionary-count="total"
-          :languages="filters.selectedLanguages"
-          :dictionary-ready="!isInitialLoading && !isLoading && !error"
-          :has-priority-results="collectionMatches.length > 0"
-        />
-        <button
-          v-else
-          type="button"
-          class="text-sm text-blue-700 mb-3 hover:underline"
-          @click="backToFeed"
-        >
-          {{ $t('activityFeed.backToFeed') }}
-        </button>
         <div class="space-y-4">
-          <div
-            class="flex w-full min-w-0 flex-wrap items-center justify-between gap-3 sm:w-auto sm:space-x-4 ml-auto"
-          >
-            <h2 class="min-w-0 text-xl font-bold text-gray-800 select-none sm:text-2xl">
+          <div class="flex w-full min-w-0 flex-wrap items-center gap-2">
+            <h2
+              class="mr-auto min-w-0 flex-1 text-lg font-bold text-gray-800 select-none sm:text-2xl"
+            >
               {{
                 similarDefinitionId
                   ? $t('home.searchResultsTitle.similar')
@@ -74,12 +55,9 @@
               aria-hidden="true"
             >
               <!-- Match dropdown-action-trigger + addDefinition label width -->
-              <div
-                class="dropdown-action-trigger pointer-events-none border border-gray-200 bg-gray-100"
-              >
-                <span class="invisible inline-flex items-center select-none">
-                  <span>{{ $t('home.addDefinition') }}</span>
-                </span>
+              <div class="ui-btn--toolbar dropdown-action-trigger pointer-events-none invisible">
+                <span>{{ $t('home.addDefinition') }}</span>
+                <span class="w-4" />
               </div>
             </div>
 
@@ -91,7 +69,6 @@
                 v-if="auth.state.isLoggedIn && decodedRole !== 'Unconfirmed'"
                 :aria-label="$t('home.addDefinition')"
                 trigger-icon="ellipsis"
-                trigger-class="dropdown-action-trigger"
               >
                 <template #label>{{ $t('home.addDefinition') }}</template>
                 <ToolbarSelectDropdownItem @click="router.push(localePath('/valsi/add'))">
@@ -119,19 +96,7 @@
               </ToolbarSelectDropdown>
             </div>
 
-            <div
-              v-else-if="searchMode === 'comments'"
-              class="flex flex-col sm:flex-row items-end sm:items-center gap-3 sm:space-x-4 ml-auto"
-            >
-              <IconButton
-                v-if="auth.state.isLoggedIn"
-                :label="$t('home.newFreeThread')"
-                button-classes="ui-btn--neutral"
-                @click="handleNewFreeComment"
-              >
-                <template #icon> <WaveCreateIcon class="wave-icon h-4 w-4" /> </template>
-              </IconButton>
-            </div>
+            <StartDiscussionButton />
 
             <div
               v-if="searchMode === 'comments'"
@@ -401,7 +366,7 @@
 <script setup lang="ts">
 import { jwtDecode } from 'jwt-decode'
 import { MessageSquare, X } from '@lucide/vue'
-import { ref, onMounted, watch, computed, onBeforeUnmount, nextTick } from 'vue'
+import { ref, onMounted, watch, computed, nextTick } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 
 import {
@@ -427,9 +392,7 @@ import {
   Button,
   DefinitionCreateIcon,
   ExportIcon,
-  IconButton,
   StarCreateIcon,
-  WaveCreateIcon,
   ToolbarSelectDropdown,
   ToolbarSelectDropdownItem,
   SortFieldOrderDropdown,
@@ -437,13 +400,15 @@ import {
 import LoadingSpinner from '@/components/LoadingSpinner.vue'
 import PageSkeleton from '@/components/skeletons/PageSkeleton.vue'
 import PaginationComponent from '@/components/PaginationComponent.vue'
+import StartDiscussionButton from '@/components/activity/StartDiscussionButton.vue'
+import ActivitySearchStats from '@/components/activity/ActivitySearchStats.vue'
 import ActivityFeed from '@/components/activity/ActivityFeed.vue'
 import FeedPageBody from '@/components/layout/FeedPageBody.vue'
 import { useFeedPaginationHost } from '@/composables/useFeedPaginationHost'
+import { preferredEventMode } from '@/composables/useEventMode'
 import { useLocalePath } from '@/composables/useLocalePath'
-import SearchForm from '@/components/SearchForm.vue'
+import { usePageSearch } from '@/composables/useTopbarSearch'
 import CombinedFiltersSkeleton from '@/components/skeletons/CombinedFiltersSkeleton.vue'
-import SearchFormSkeleton from '@/components/skeletons/SearchFormSkeleton.vue'
 import { useAuth } from '@/composables/useAuth'
 import { useCollectionsCache } from '@/composables/useCollectionsCache'
 import { useLanguageSelection } from '@/composables/useLanguageSelection'
@@ -456,7 +421,6 @@ import {
   combinedFiltersToQuery,
   commitHomeQuery,
   compactQuery,
-  hasActiveSearchFilters,
   queryStr,
   restorableHomeQuery,
   wordTypesToQueryParam,
@@ -577,7 +541,7 @@ function normalizeWaveThreadItems(items: unknown[]) {
   })
 }
 
-defineEmits(['search', 'view-message', 'view-thread'])
+defineEmits(['view-message', 'view-thread'])
 
 const { getInitialLanguages, saveLanguages } = useLanguageSelection()
 const { collections, preload: preloadCollections, setCollections } = useCollectionsCache()
@@ -609,9 +573,6 @@ const clearCollectionItemExpand = () => {
 }
 const auth = useAuth()
 const localePath = useLocalePath()
-const backToFeed = () => {
-  return router.push({ path: localePath(), query: {} })
-}
 const decodedToken = computed((): JwtUserPayload | null => {
   if (typeof window === 'undefined') return null
   const token = localStorage.getItem('accessToken')
@@ -626,14 +587,9 @@ const decodedToken = computed((): JwtUserPayload | null => {
   return null
 })
 
-onBeforeUnmount(() => {
-  window.removeEventListener('lensisku:clear-search', handleLogoClear)
-})
-
 const decodedRole = computed(() => decodedToken.value?.role || '')
 
 const props = defineProps({
-  embedded: Boolean,
   urlSearchQuery: {
     type: String,
     default: '',
@@ -762,7 +718,6 @@ const showFirstLoadSkeleton = computed(
 )
 const isInitialLoading = ref(true) // Loading state for initial component setup (languages etc.)
 const error = ref(null)
-const searchFormRef = ref(null)
 const searchResultsRef = ref(null)
 
 const { t, locale } = useI18n()
@@ -804,16 +759,15 @@ const pageDescription = computed(() => {
   return t('home.metaDescription')
 })
 
-if (!props.embedded)
-  useSeoHead({ title: pageTitle, description: pageDescription, pathWithoutLocale: '' })
+useSeoHead({ title: pageTitle, description: pageDescription, pathWithoutLocale: '' })
 
-/** When true, show the home activity/definitions feeds; when false, show search / waves results. */
-const showTrendingHome = computed(() => {
-  if (route.query.mode || queryStr(route.query.langs)) return false
-  if (similarDefinitionId.value) return false
-  const q = (searchQuery.value || '').trim()
-  return !q && !hasActiveSearchFilters(filters.value)
-})
+const showTrendingHome = computed(
+  () =>
+    route.query.scope !== 'dictionary' &&
+    searchMode.value !== 'comments' &&
+    !similarDefinitionId.value &&
+    !searchQuery.value.trim()
+)
 
 const waveSourceLabels = computed(() => ({
   all: t('home.waveSourceAll'),
@@ -1279,9 +1233,6 @@ const handleFiltersReset = async () => {
   searchQuery.value = ''
   similarDefinitionId.value = null
   similarAnchorDefinition.value = null
-  // if (searchFormRef.value) {
-  //   searchFormRef.value.query = ''
-  // }
   updateUrlWithFilters()
 }
 
@@ -1316,8 +1267,8 @@ const performSearch = ({ query, mode }: { query: string; mode: string }) => {
   const updateParams = commitHomeQuery({
     ...route.query,
     q: query || undefined, // Use undefined if query is empty
-    ...(props.embedded && query !== searchQuery.value ? { scope: undefined } : {}),
     mode: effectiveMode,
+    feed: undefined,
     definition_id: undefined,
     group_by_thread: groupByThread.value ? 'true' : undefined,
     page: undefined, // Always reset to page 1 for a new search
@@ -1333,7 +1284,7 @@ const performSearch = ({ query, mode }: { query: string; mode: string }) => {
   const isHomeRoute =
     route.name === 'Home' || (typeof route.name === 'string' && route.name.startsWith('Home-'))
 
-  if (!isHomeRoute && !props.embedded) {
+  if (!isHomeRoute) {
     // If we're not on the home page, redirect to home with the search params
     const currentLocale = route.path.split('/')[1] || 'en'
     router.push({ path: `/${currentLocale}`, query: updateParams })
@@ -1360,11 +1311,7 @@ const performSearch = ({ query, mode }: { query: string; mode: string }) => {
   router.push({ query: updateParams })
 }
 
-const handleLogoClear = () => {
-  searchFormRef.value?.focusInput()
-  similarDefinitionId.value = null
-  performSearch({ query: '', mode: searchMode.value })
-}
+usePageSearch(performSearch)
 
 const goToSearchExport = () => {
   const mode =
@@ -1384,10 +1331,6 @@ const goToSearchExport = () => {
 }
 
 // Navigation handlers
-const handleNewFreeComment = () => {
-  router.push(localePath('/comments/new-thread'))
-}
-
 const handleReply = (commentId: number) => {
   router.push({
     path: '/comments',
@@ -1524,7 +1467,6 @@ onMounted(async () => {
     if (restored) void router.replace({ query: commitHomeQuery(restored) })
     else commitHomeQuery(route.query)
   }
-  window.addEventListener('lensisku:clear-search', handleLogoClear)
   try {
     const languagesResponse = await getLanguages()
     const initialLangs = getInitialLanguages(route, languagesResponse.data)
@@ -1555,8 +1497,8 @@ onMounted(async () => {
       showTrendingHome.value
     ) {
       await nextTick()
-      if (searchFormRef.value && !isInitialLoading.value) {
-        searchFormRef.value.focusInput()
+      if (!isInitialLoading.value) {
+        document.querySelector<HTMLInputElement>('.app-header-bar input[data-live-search]')?.focus()
       }
     }
   }
@@ -1601,6 +1543,7 @@ watch(
   () => route.query,
   async (newQuery, oldQuery) => {
     const relevantParamsChanged =
+      newQuery.scope !== oldQuery?.scope ||
       newQuery.q !== oldQuery?.q ||
       newQuery.mode !== oldQuery?.mode ||
       newQuery.page !== oldQuery?.page ||
@@ -1649,7 +1592,6 @@ watch(
         // Localized home routes are named Home-<locale> (e.g. Home-en), so match the prefix.
         typeof route.name === 'string' &&
         route.name.startsWith('Home') &&
-        searchFormRef.value &&
         !isInitialLoading.value &&
         !showTrendingHome.value
       ) {

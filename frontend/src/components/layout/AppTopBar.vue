@@ -1,8 +1,8 @@
 <template>
   <header class="app-header-bar">
     <div class="app-header-inner">
-      <div class="flex h-12 items-center justify-between">
-        <div class="flex items-center">
+      <div class="flex h-12 items-center gap-1 sm:gap-2">
+        <nav class="flex items-center">
           <div ref="menu" class="lg:hidden">
             <button
               type="button"
@@ -18,14 +18,11 @@
             </button>
             <slot name="menu" />
           </div>
-          <a
-            :href="homePath"
-            :title="quickSearch ? t('quickSearch.title') : undefined"
-            :aria-label="
-              quickSearch ? [t('logoText'), t('quickSearch.title')].join(' — ') : t('logoText')
-            "
-            :aria-keyshortcuts="shortcut || undefined"
-            class="input-field flex items-center gap-2 max-[439px]:!px-2 !h-10 !py-1 no-underline cursor-pointer select-none"
+          <RouterLink
+            :to="{ path: homePath, query: { mode: 'dictionary' } }"
+            :aria-label="t('quickSearch.title')"
+            :title="t('quickSearch.title')"
+            class="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full hover:bg-blue-50"
             @click="emit('logo', $event)"
           >
             <div
@@ -41,16 +38,23 @@
               ></div>
               <!-- eslint-enable vue/no-v-html -->
             </div>
-            <span class="select-none font-medium italic leading-none">{{ t('logoText') }}</span>
-            <kbd
-              v-if="hint"
-              class="hidden rounded border bg-white px-1 text-xs text-slate-600 xl:inline"
-              >{{ hint }}</kbd
-            >
-          </a>
-        </div>
+          </RouterLink>
+        </nav>
+        <SearchForm
+          :key="route.path + (state.activity ? ':activity' : '')"
+          class="min-w-0 flex-1"
+          role="search"
+          all-sources
+          :submit-only="state.submitOnly"
+          :activity="state.activity"
+          :initial-query="state.query"
+          :initial-mode="state.mode"
+          @search="search"
+        />
         <slot />
-        <div class="flex items-center space-x-1 lg:space-x-2">
+        <div
+          class="flex items-center space-x-1 lg:space-x-2 max-[380px]:[&>a]:!min-w-10 max-[380px]:[&>a]:!px-2"
+        >
           <slot name="actions" />
         </div>
       </div>
@@ -59,25 +63,32 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { Menu, X } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
+import SearchForm from '@/components/SearchForm.vue'
+import { useTopbarSearch } from '@/composables/useTopbarSearch'
+import { topbarSearchState } from '@/utils/routeQuery'
 import logoSvgRaw from '../../../public/assets/icons/favicon.svg?raw'
 
 const { t } = useI18n()
-withDefaults(
-  defineProps<{
-    homePath: string
-    menuId: string
-    open: boolean
-    dialog?: boolean
-    quickSearch?: boolean
-    shortcut?: string
-    hint?: string
-    animate?: boolean
-  }>(),
-  { shortcut: '', hint: '' }
-)
+const props = defineProps<{
+  homePath: string
+  menuId: string
+  open: boolean
+  dialog?: boolean
+  animate?: boolean
+}>()
+const route = useRoute()
+const router = useRouter()
+const pageSearch = useTopbarSearch()
+const state = computed(() => topbarSearchState(props.homePath, route.path, route.query))
+function search(payload: { query: string; mode: string }) {
+  if (pageSearch?.value) return pageSearch.value(payload)
+  if (payload.query)
+    void router.push({ path: props.homePath, query: { q: payload.query, mode: 'dictionary' } })
+}
 const emit = defineEmits<{ toggle: []; logo: [event: MouseEvent] }>()
 const menu = ref<HTMLElement | null>(null)
 defineExpose({ menu })

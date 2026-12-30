@@ -40,7 +40,11 @@ export function useNewsUnread() {
   function markNewsOpened() {
     if (typeof window === 'undefined') return
     const now = Math.floor(Date.now() / 1000)
-    localStorage.setItem(NEWS_LAST_OPENED_KEY, String(now))
+    try {
+      localStorage.setItem(NEWS_LAST_OPENED_KEY, String(now))
+    } catch {
+      // A blocked read marker must not turn a successful feed request into an error.
+    }
     unreadCount.value = 0
   }
 

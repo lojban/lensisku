@@ -1,9 +1,11 @@
 use crate::error::{AppError, AppResult};
+use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
 use redis::{AsyncCommands, Client, RedisError};
 use serde::{de::DeserializeOwned, Serialize};
 use std::time::Duration;
 
-use crate::jbovlaste::{SearchDefinitionsQuery, SemanticGraphQuery};
+use crate::jbovlaste::SemanticGraphQuery;
+use sha2::{Digest, Sha256};
 
 /// Cached default for Home/Fast Search collections+authors filter (top popular / recent authors).
 pub const FILTER_PICKER_POPULAR_CACHE_KEY: &str = "filter_picker:popular_v1";
@@ -115,61 +117,33 @@ impl RedisCache {
     }
 }
 
-/// Cache key for definition search. `use_fast_search` must match the actual path
-/// (fast vs full) so logged-in users don't get cached fast-search results with score 0.
-pub fn generate_search_cache_key(query: &SearchDefinitionsQuery, use_fast_search: bool) -> String {
-    let prefix = if use_fast_search {
-        "fast_search"
-    } else {
-        "search"
-    };
-    format!(
-        "{}:{}:{}:{}:{}:{}:{}:{}:{}:{}:{}:{}:{}:{}:{}:{}:{}",
-        prefix,
-        query.page.unwrap_or(1),
-        query.per_page.unwrap_or(20),
-        query.search.as_deref().unwrap_or(""),
-        query.sort_by.as_deref().unwrap_or("word"),
-        query.sort_order.as_deref().unwrap_or("asc"),
-        query.include_comments.unwrap_or(false),
-        query.languages.as_deref().unwrap_or(""),
-        query.selmaho.as_deref().unwrap_or(""),
-        query.word_type.as_deref().unwrap_or(""),
-        query.username.as_deref().unwrap_or(""),
-        query.exclude_usernames.as_deref().unwrap_or(""),
-        query.source_langid.unwrap_or(1),
-        query.search_in_phrases.map(i32::from).unwrap_or(-1),
-        query.collection_ids.as_deref().unwrap_or(""),
-        query.include_global_group.map(i32::from).unwrap_or(0),
-        query
-            .include_popular_collections
-            .map(i32::from)
-            .unwrap_or(0)
-    )
+/// Keep search text and viewer identifiers out of Redis keys. Hash structured
+/// fields so punctuation in a term cannot collide with an adjacent filter.
+pub(crate) fn search_key(namespace: &str, fields: impl Serialize) -> Option<String> {
+    let digest = Sha256::digest(serde_json::to_vec(&fields).ok()?);
+    Some(format!("{namespace}:v2:{}", URL_SAFE_NO_PAD.encode(digest)))
 }
 
-pub fn generate_semantic_search_cache_key(query: &SearchDefinitionsQuery) -> String {
-    // Key includes search term and all filter/pagination options relevant to semantic search
-    format!(
-        "semantic_search:{}:{}:{}:{}:{}:{}:{}:{}:{}:{}:{}:{}:{}:{}",
-        query.search.as_deref().unwrap_or(""),
-        query.definition_id.unwrap_or(0),
-        query.page.unwrap_or(1),
-        query.per_page.unwrap_or(20),
-        query.languages.as_deref().unwrap_or(""),
-        query.selmaho.as_deref().unwrap_or(""),
-        query.username.as_deref().unwrap_or(""),
-        query.exclude_usernames.as_deref().unwrap_or(""),
-        query.word_type.as_deref().unwrap_or(""),
-        query.source_langid.unwrap_or(1),
-        query.search_in_phrases.map(i32::from).unwrap_or(-1),
-        query.collection_ids.as_deref().unwrap_or(""),
-        query.include_global_group.map(i32::from).unwrap_or(0),
-        query
-            .include_popular_collections
-            .map(i32::from)
-            .unwrap_or(0)
-    )
+// Cache availability must not determine whether search succeeds.
+const SEARCH_CACHE_TIMEOUT: Duration = Duration::from_millis(250);
+impl RedisCache {
+    pub(crate) async fn search_get<T: DeserializeOwned>(&self, key: Option<&str>) -> Option<T> {
+        tokio::time::timeout(SEARCH_CACHE_TIMEOUT, self.get(key?))
+            .await
+            .ok()?
+            .ok()?
+    }
+
+    pub(crate) async fn search_put<T: Serialize>(
+        &self,
+        key: Option<&str>,
+        value: &T,
+        ttl: Option<Duration>,
+    ) {
+        if let Some(key) = key {
+            let _ = tokio::time::timeout(SEARCH_CACHE_TIMEOUT, self.set(key, value, ttl)).await;
+        }
+    }
 }
 
 /// Cache key for semantic similarity graph (embedding neighbors + pairwise edges).

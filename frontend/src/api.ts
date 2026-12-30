@@ -788,8 +788,32 @@ export const getTrendingComments = (params?: Record<string, unknown>) =>
 
 export const getTopComments = () => api.get('/comments/top')
 
-export const listActivity = (params: Record<string, unknown>, signal: AbortSignal) =>
-  api.get('/waves/listing', { params, signal })
+export async function listActivity(params: Record<string, unknown>, signal: AbortSignal) {
+  const response = await api.get('/waves/listing', { params, signal })
+  // Earlier v1 servers omit mixed counts. Only browse views need this fallback:
+  // ranked search already supplies its own category totals.
+  if (
+    params.source === 'all' &&
+    !params.search &&
+    response.data.version === 1 &&
+    !response.data.source_counts
+  ) {
+    const totals = await Promise.allSettled(
+      ['discussions', 'wiki', 'mail'].map(async (source) => {
+        const { data } = await api.get('/waves/listing', {
+          params: { source, from: params.from, before: params.before, per_page: 1 },
+          signal,
+        })
+        return [source, data.total]
+      })
+    )
+    // A missing badge must not prevent the listing itself from rendering.
+    response.data.source_counts = Object.fromEntries(
+      totals.flatMap((result) => (result.status === 'fulfilled' ? [result.value] : []))
+    )
+  }
+  return response
+}
 
 export const searchWaves = (params?: Record<string, unknown>, signal?: AbortSignal) =>
   api.get('/waves/search', { params, signal })

@@ -10,7 +10,9 @@
           :aria-expanded="open"
           class="w-auto max-w-full min-w-0 shrink overflow-hidden flex-nowrap"
           :class="[
-            triggerIcon === 'ellipsis' ? 'dropdown-action-trigger' : 'dropdown-trigger',
+            triggerIcon === 'ellipsis'
+              ? 'ui-btn--toolbar dropdown-action-trigger'
+              : 'dropdown-trigger',
             variant === 'role' ? 'max-w-[min(100vw-4rem,14rem)]' : '',
             triggerClass,
           ]"

@@ -90,6 +90,12 @@ Reserve page height in the overview and reveal stats together with the flashcard
 The score-filter test read application database settings and deleted an existing cache entry.
 Use the shared test database guard and a fresh language with its own definitions and votes.
 
+### Extensions in disposable databases
+
+The search fixture used the vector type in an empty feed_test database. The CI schema
+enabled pgvector only in lensisku_test. Enable each required extension in the fixture's
+own database and transaction.
+
 ### News cursor ties
 
 Mirrored Wiki articles and native edits can share a timestamp and ID. Assign each independent

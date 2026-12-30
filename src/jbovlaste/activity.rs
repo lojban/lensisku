@@ -40,45 +40,59 @@ pub(crate) fn is_valid_feed_cursor(cursor: &str) -> bool {
     decode_feed_cursor(cursor).is_some()
 }
 
-pub(crate) fn activity_feed_query(mut query: String, source: &str) -> String {
-    let (kind, source_expr, name_expr, marker) = if query.contains("FROM comments c") {
-        // Optional thread contexts must not eliminate free waves or imported comments.
-        query = query.replace("JOIN valsi v ON t.valsiid = v.valsiid", "LEFT JOIN valsi v ON t.valsiid = v.valsiid")
+#[derive(Clone, Copy)]
+enum Branch {
+    Comment,
+    Definition,
+    Valsi,
+    Message,
+    MirroredWiki,
+    NativeWiki,
+}
+
+fn activity_feed_query(branch: Branch, mut query: String, source: &str) -> String {
+    let (kind, source_expr, name_expr, marker) = match branch {
+        Branch::Comment => {
+            // Optional thread contexts must not eliminate free waves or imported comments.
+            query = query.replace("JOIN valsi v ON t.valsiid = v.valsiid", "LEFT JOIN valsi v ON t.valsiid = v.valsiid")
             .replace("JOIN definitions d ON d.definitionid = t.definitionid", "LEFT JOIN definitions d ON d.definitionid = t.definitionid")
             .replace("WHERE u.username != 'officialdata'", "WHERE u.username != 'officialdata' AND (t.collection_id IS NULL OR EXISTS (SELECT 1 FROM collections col WHERE col.collection_id = t.collection_id AND col.is_public))");
-        (
-            "comment",
-            "CASE WHEN c.import_source IS NULL THEN 'native' ELSE 'imported' END",
-            "COALESCE(c.import_source, 'lensisku')",
-            "WHERE u.username != 'officialdata'",
-        )
-    } else if query.contains("FROM messages m") {
-        ("message", "'imported'", "'mail'", "WHERE NOT EXISTS")
-    } else if query.contains("FROM wiki_articles wa") {
-        (
+            (
+                "comment",
+                "CASE WHEN c.import_source IS NULL THEN 'native' ELSE 'imported' END",
+                "COALESCE(c.import_source, 'lensisku')",
+                "WHERE u.username != 'officialdata'",
+            )
+        }
+        Branch::Message => ("message", "'imported'", "'mail'", "WHERE NOT EXISTS"),
+        Branch::MirroredWiki => (
             "mirrored_wiki",
             "'imported'",
             "'mw.lojban.org'",
             "WHERE NOT wa.is_redirect",
-        )
-    } else if query.contains("WHERE v.typeid = 16") {
-        query = query.replace(
-            "WHERE v.typeid = 16",
-            "WHERE v.typeid = 16 AND dv.mw_revid IS NULL",
-        );
-        (
-            "native_wiki",
-            "'native'",
-            "'lensisku'",
-            "WHERE v.typeid = 16",
-        )
-    } else {
-        (
-            "definition",
+        ),
+        Branch::NativeWiki => {
+            query = query.replace(
+                "WHERE v.typeid = 16",
+                "WHERE v.typeid = 16 AND dv.mw_revid IS NULL",
+            );
+            (
+                "native_wiki",
+                "'native'",
+                "'lensisku'",
+                "WHERE v.typeid = 16",
+            )
+        }
+        Branch::Definition | Branch::Valsi => (
+            if matches!(branch, Branch::Valsi) {
+                "valsi"
+            } else {
+                "definition"
+            },
             "'native'",
             "'lensisku'",
             "WHERE u.username != 'officialdata'",
-        )
+        ),
     };
     let columns = format!("SELECT '{kind}'::text AS event_kind, ({source_expr})::text AS source, ({name_expr})::text AS source_name,");
     query = query.replacen("SELECT", &columns, 1);
@@ -114,6 +128,9 @@ pub(crate) fn recent_change_queries(
         t.split(',').collect()
     } else if home {
         vec!["comment", "definition", "wiki"]
+    } else if feed {
+        // Existing feed clients omit new words unless explicitly requested.
+        vec!["comment", "definition", "message", "wiki"]
     } else {
         vec!["comment", "definition", "valsi", "message", "wiki"]
     };
@@ -123,13 +140,20 @@ pub(crate) fn recent_change_queries(
             requested_types.push("comment");
         }
         // The feed comment branch covers roots and replies exactly once.
-        requested_types.retain(|t| *t != "free_wave" && *t != "valsi");
+        requested_types.retain(|t| *t != "free_wave");
     }
     if home {
         requested_types.retain(|t| *t != "valsi");
     }
 
     let mut queries = Vec::new();
+    let mut push = |branch, query| {
+        queries.push(if feed {
+            activity_feed_query(branch, query, source)
+        } else {
+            query
+        });
+    };
 
     // Comment branch: cursor_id = c.commentid. Compare (time, -type_sort_order, cursor_id) for ORDER BY time DESC, type_sort ASC, cursor_id DESC.
     if requested_types.contains(&"comment") {
@@ -149,8 +173,10 @@ pub(crate) fn recent_change_queries(
                 ),
             ),
         };
-        queries.push(format!(
-            "(SELECT
+        push(
+            Branch::Comment,
+            format!(
+                "(SELECT
     'comment' AS change_type,
     c.subject AS word,
     c.content AS content,
@@ -181,8 +207,9 @@ JOIN definitions d ON d.definitionid = t.definitionid
 LEFT JOIN languages l ON d.langid = l.langid
 WHERE u.username != 'officialdata' {}
 {})",
-            where_extra, order_limit
-        ));
+                where_extra, order_limit
+            ),
+        );
     }
 
     // Definition branch: cursor_id = dv.version_id
@@ -200,8 +227,10 @@ WHERE u.username != 'officialdata' {}
                 format!("ORDER BY dv.created_at DESC, type_sort_order ASC, dv.version_id DESC LIMIT {}", limit_val),
             ),
         };
-        queries.push(format!(
-            "(SELECT
+        push(
+            Branch::Definition,
+            format!(
+                "(SELECT
     'definition' AS change_type,
     v.word,
     to_jsonb(dv.message) as content,
@@ -235,8 +264,9 @@ JOIN users u ON dv.user_id = u.userid
 LEFT JOIN languages l ON dv.langid = l.langid
 WHERE u.username != 'officialdata' AND dv.mw_revid IS NULL AND v.typeid != 16 {}
 {})",
-            where_extra, order_limit
-        ));
+                where_extra, order_limit
+            ),
+        );
     }
 
     // Valsi branch: cursor_id = v.valsiid
@@ -257,8 +287,10 @@ WHERE u.username != 'officialdata' AND dv.mw_revid IS NULL AND v.typeid != 16 {}
                 ),
             ),
         };
-        queries.push(format!(
-            "(SELECT
+        push(
+            Branch::Valsi,
+            format!(
+                "(SELECT
     'valsi' AS change_type,
     v.word,
     '{{}}'::jsonb as content,
@@ -285,8 +317,9 @@ FROM valsi v
 JOIN users u ON v.userid = u.userid
 WHERE u.username != 'officialdata' AND v.typeid <> 16 {}
 {})",
-            where_extra, order_limit
-        ));
+                where_extra, order_limit
+            ),
+        );
     }
 
     // Message branch: cursor_id = m.id
@@ -310,8 +343,10 @@ WHERE u.username != 'officialdata' AND v.typeid <> 16 {}
                 ),
             ),
         };
-        queries.push(format!(
-            "(SELECT
+        push(
+            Branch::Message,
+            format!(
+                "(SELECT
     'message' AS change_type,
     COALESCE(m.subject, '') AS word,
     to_jsonb(COALESCE(m.content, '')) as content,
@@ -341,8 +376,9 @@ WHERE NOT EXISTS (
     WHERE msv.message_id = m.id
 ) {}
 {})",
-            where_extra, order_limit
-        ));
+                where_extra, order_limit
+            ),
+        );
     }
 
     // The first comment of each context-free thread is a news item.
@@ -353,8 +389,10 @@ WHERE NOT EXISTS (
             }
             None => String::new(),
         };
-        queries.push(format!(
-            "(SELECT
+        push(
+            Branch::Comment,
+            format!(
+                "(SELECT
     'comment' AS change_type,
     c.subject AS word,
     c.content AS content,
@@ -386,8 +424,9 @@ WHERE t.valsiid IS NULL AND t.natlangwordid IS NULL
   AND c.commentnum = 1 AND c.import_source IS NULL
   AND u.username != 'officialdata' {}
 ORDER BY c.time DESC, type_sort_order ASC, c.commentid DESC LIMIT {})",
-            where_extra, limit_val
-        ));
+                where_extra, limit_val
+            ),
+        );
     }
 
     // Mirrored mw.lojban.org articles (wiki_articles.last_edited).
@@ -411,8 +450,10 @@ ORDER BY c.time DESC, type_sort_order ASC, c.commentid DESC LIMIT {})",
                 ),
             ),
         };
-        queries.push(format!(
-            "(SELECT
+        push(
+            Branch::MirroredWiki,
+            format!(
+                "(SELECT
     'wiki' AS change_type,
     wa.title AS word,
     to_jsonb(LEFT(wa.plain_text, 200)) as content,
@@ -440,8 +481,9 @@ LEFT JOIN definition_versions dv ON dv.mw_revid = wa.revision_id
 LEFT JOIN users u ON u.userid = dv.user_id
 WHERE NOT wa.is_redirect AND wa.last_edited IS NOT NULL {}
 {})",
-            where_extra, order_limit
-        ));
+                where_extra, order_limit
+            ),
+        );
 
         // Native (internal) wiki pages: valsi typeid 16 definition versions.
         // Native version IDs and mirrored article IDs occupy independent sequences.
@@ -460,8 +502,10 @@ WHERE NOT wa.is_redirect AND wa.last_edited IS NOT NULL {}
                 format!("ORDER BY dv.created_at DESC, type_sort_order ASC, dv.version_id DESC LIMIT {}", limit_val),
             ),
         };
-        queries.push(format!(
-            "(SELECT
+        push(
+            Branch::NativeWiki,
+            format!(
+                "(SELECT
     'wiki' AS change_type,
     v.word,
     to_jsonb(dv.message) as content,
@@ -494,15 +538,9 @@ JOIN valsi v ON d.valsiid = v.valsiid
 JOIN users u ON dv.user_id = u.userid
 WHERE v.typeid = 16 AND u.username != 'officialdata' {}
 {})",
-            native_where_extra, native_order_limit
-        ));
-    }
-
-    if feed {
-        queries = queries
-            .into_iter()
-            .map(|query| activity_feed_query(query, source))
-            .collect();
+                native_where_extra, native_order_limit
+            ),
+        );
     }
 
     queries

@@ -1,7 +1,7 @@
 -- Temporary tables shadow application tables; the test transaction rolls them back.
 CREATE TEMP TABLE users (userid integer, username text);
 CREATE TEMP TABLE languages (langid integer, realname text, englishname text, lojbanname text, tag text);
-CREATE TEMP TABLE valsi (valsiid integer, word text, typeid smallint, source_langid integer);
+CREATE TEMP TABLE valsi (valsiid integer, word text, typeid smallint, source_langid integer, userid integer, time integer);
 CREATE TEMP TABLE definitions (definitionid integer, valsiid integer, langid integer);
 CREATE TEMP TABLE definition_versions (version_id bigint, definition_id integer, langid integer, user_id integer, created_at timestamptz, message text, mw_revid bigint);
 CREATE TEMP TABLE threads (threadid integer, valsiid integer, natlangwordid integer, definitionid integer, definition_link_id integer, target_user_id integer, collection_id integer);
@@ -12,7 +12,7 @@ CREATE TEMP TABLE message_spam_votes (message_id bigint);
 CREATE TEMP TABLE wiki_articles (id bigint, title text, plain_text text, revision_id bigint, last_edited timestamptz, is_redirect boolean);
 INSERT INTO users VALUES (1, 'alice'), (2, 'officialdata');
 INSERT INTO languages VALUES (1, 'Lojban', 'Lojban', 'lojban', 'jbo'), (316, 'Guaspi', 'Guaspi', 'Guaspi', 'art-guaspi');
-INSERT INTO valsi VALUES (1, 'wiki page', 16, 1), (2, 'word', 15, 316);
+INSERT INTO valsi VALUES (1, 'wiki page', 16, 1, 1, 1000), (2, 'word', 15, 316, 1, 1000);
 INSERT INTO definitions VALUES (1, 1, 1), (2, 2, 1);
 INSERT INTO definition_versions VALUES
  (10, 1, 1, 1, to_timestamp(1000), 'create wiki', NULL),

@@ -678,6 +678,16 @@ export const setupRouterGuards = (router: Router, isClient: boolean) => {
 
     const baseToName = typeof to.name === 'string' ? to.name.split('-')[0] : undefined
 
+    // Old search bookmarks open the unified homepage with their filters intact.
+    const oldSearch = baseToName === 'Activity' && to.query.feed === 'search'
+    if (oldSearch) {
+      const query = { ...to.query }
+      delete query.scope
+      delete query.feed
+      const path = to.path.replace(/\/activity\/?$/, '')
+      return { path, query, hash: to.hash, replace: true }
+    }
+
     if (isClient) {
       const authRoutes = ['Login', 'Signup', 'ResetPassword', 'ConfirmEmail']
       const isNotFoundRoute = baseToName === 'NotFound'

@@ -1,35 +1,41 @@
 <template>
   <div class="search-form max-w-3xl mx-auto w-full">
-    <div class="relative flex w-full min-w-0">
-      <SearchInput
-        ref="searchInput"
-        class="flex-1"
-        :model-value="query"
-        :placeholder="getPlaceholder"
-        :is-loading="isSearching"
-        @update:model-value="handleQueryUpdate"
-        @search="handleSearch"
-        @clear="handleClear"
-      />
-    </div>
+    <SearchInput
+      ref="searchInput"
+      :model-value="query"
+      :aria-label="getPlaceholder"
+      :placeholder="allSources && narrow ? t('activityFeed.search') : getPlaceholder"
+      :maxlength="activity ? 256 : undefined"
+      :is-loading="isSearching"
+      @update:model-value="handleQueryUpdate"
+      @search="handleSearch"
+      @clear="handleClear"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, ref, watch, onBeforeUnmount } from 'vue'
+import { useMediaQuery } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import SearchInput from '@/components/SearchInput.vue'
+import { useTopbarDraft } from '@/composables/useTopbarSearch'
 import { normalizeSearchQuery } from '@/utils/searchQueryUtils'
 
 const { t } = useI18n()
 
 const props = defineProps({
+  allSources: Boolean,
+  activity: Boolean,
+  submitOnly: Boolean,
   initialQuery: { type: String, default: '' },
   initialMode: { type: String, default: 'semantic' },
 })
 
 const emit = defineEmits(['search'])
 
+const draft = props.allSources ? useTopbarDraft() : undefined
+const narrow = useMediaQuery('(max-width: 519px)')
 const searchInput = ref<InstanceType<typeof SearchInput> | null>(null)
 const query = ref(normalizeSearchQuery(props.initialQuery))
 // Existing discussion links still supply comments mode. CombinedFilters owns semantic search.
@@ -38,9 +44,13 @@ const isSearching = ref(false)
 let searchTimeout: number | null = null
 
 const getPlaceholder = computed(() =>
-  modeValue.value === 'comments'
-    ? t('searchForm.placeholder.comments')
-    : t('searchForm.placeholder.dictionary')
+  props.activity
+    ? t('listing.search')
+    : modeValue.value === 'comments'
+      ? t('searchForm.placeholder.comments')
+      : props.allSources
+        ? t('quickSearch.title')
+        : t('searchForm.placeholder.dictionary')
 )
 
 function clearSearchTimeout() {
@@ -58,7 +68,9 @@ function emitSearch() {
 
 function handleQueryUpdate(value: string) {
   query.value = value
+  if (draft) draft.value = value
   clearSearchTimeout()
+  if (props.submitOnly) return
   if (!value.trim()) {
     emitSearch()
     return
@@ -82,6 +94,7 @@ watch(
   () => props.initialQuery,
   (newValue) => {
     clearSearchTimeout()
+    if (draft) draft.value = undefined
     query.value = normalizeSearchQuery(newValue)
   }
 )
@@ -89,6 +102,7 @@ watch(
 watch(() => props.initialMode, clearSearchTimeout)
 
 onBeforeUnmount(() => {
+  if (draft) draft.value = undefined
   clearSearchTimeout()
 })
 

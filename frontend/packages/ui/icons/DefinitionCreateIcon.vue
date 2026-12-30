@@ -22,9 +22,9 @@ defineOptions({ name: 'DefinitionCreateIcon', inheritAttrs: false })
     aria-hidden="true"
     v-bind="$attrs"
   >
-    <path d="M14 2H3" />
-    <path d="M14 6H8" />
-    <path d="M14 10H8" />
+    <path d="M21 2H3" />
+    <path d="M21 6H8" />
+    <path d="M21 10H8" />
     <path d="M3 6v5" />
     <path d="M15 18h6" />
     <path d="M18 15v6" />

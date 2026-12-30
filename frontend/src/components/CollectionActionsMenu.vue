@@ -2,7 +2,6 @@
   <ToolbarSelectDropdown
     v-if="auth.state.isLoggedIn || collection?.is_public"
     trigger-icon="ellipsis"
-    trigger-class="dropdown-action-trigger"
   >
     <template #label>{{
       downloading ? t('searchExport.generating') : t('collectionDetail.actions')

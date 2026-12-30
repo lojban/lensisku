@@ -4,12 +4,7 @@
     class="fixed lg:hidden top-12 max-h-[calc(100dvh-3rem)] overflow-y-auto left-0 right-0 bg-white shadow-md py-2 space-y-2 z-50"
   >
     <div class="nav-menu-grid">
-      <NavLink
-        to="/lingo/courses"
-        class="mobile-nav-row"
-        :class="{ 'nav-menu-grid__full': !auth.state.isLoggedIn }"
-        @click="$emit('close')"
-      >
+      <NavLink to="/lingo/courses" class="mobile-nav-row" @click="$emit('close')">
         <GraduationCap class="h-5 w-5" /> {{ t('nav.learn') }}
       </NavLink>
       <NavLink
@@ -38,9 +33,6 @@
       <NavLink to="/create" class="mobile-nav-row" @click="$emit('close')">
         <FilePlus class="h-5 w-5" /> {{ t('creation.create') }}
       </NavLink>
-      <NavLink to="/activity" class="mobile-nav-row" @click="$emit('close')"
-        ><Clock4 class="h-5 w-5" />{{ t('activityFeed.title') }}</NavLink
-      >
       <NavLink
         v-if="auth.state.isLoggedIn"
         to="/users"
@@ -86,30 +78,19 @@
       </NavLink>
     </div>
     <div class="my-2 border-t border-gray-200" />
-    <div class="nav-menu-grid">
-      <LocaleSelect />
-      <ButtonThemeSelect />
-      <SearchShortcutSettings />
+    <div class="mobile-nav-settings flex flex-wrap items-center gap-2 px-2">
+      <LocaleSelect class="!w-fit max-w-full" />
+      <ButtonThemeSelect class="!w-fit max-w-full" />
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { Button, DownloadIcon, ExportIcon, ImportIcon, StarsIcon } from '@packages/ui'
-import {
-  Users,
-  LogOut,
-  Clock4,
-  GraduationCap,
-  BookmarkCheck,
-  Bot,
-  Share2,
-  FilePlus,
-} from '@lucide/vue'
+import { Users, LogOut, GraduationCap, BookmarkCheck, Bot, Share2, FilePlus } from '@lucide/vue'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import NavLink from '@/components/NavLink.vue'
-import SearchShortcutSettings from '@/components/layout/SearchShortcutSettings.vue'
 import ButtonThemeSelect from '@/components/layout/ButtonThemeSelect.vue'
 import LocaleSelect from '@/components/layout/LocaleSelect.vue'
 import { useAuth } from '@/composables/useAuth'
@@ -124,3 +105,20 @@ const { t } = useI18n()
 const auth = useAuth()
 const canBulkImport = computed(() => Boolean(auth.state.authorities?.includes('bulk_import')))
 </script>
+
+<style scoped>
+.mobile-nav-settings :deep(select) {
+  field-sizing: content;
+}
+.nav-menu-grid > .mobile-nav-row {
+  min-height: 2.75rem;
+  padding-inline: 0.5rem;
+}
+
+@media (max-width: 379px) {
+  .nav-menu-grid > .mobile-nav-row {
+    font-size: 0.875rem;
+    overflow-wrap: anywhere;
+  }
+}
+</style>

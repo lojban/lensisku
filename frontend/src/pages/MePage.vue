@@ -1,6 +1,6 @@
 <template>
   <div class="feed-page">
-    <div class="feed-page__header feed-page__header--tabs">
+    <div class="feed-page__header feed-page__header--tabs me-tabs">
       <TabbedPageHeader
         :tabs="tabs"
         :active-tab="activeTab"
@@ -11,8 +11,11 @@
     </div>
 
     <FeedPageBody>
-      <h2 class="page-section-title my-2 block md:hidden">{{ pageTitle }}</h2>
+      <h2 v-if="activeTab !== 'feed'" class="page-section-title my-2 block md:hidden">
+        {{ pageTitle }}
+      </h2>
       <ProfilePage v-if="activeTab === 'profile'" embedded />
+      <ActivityFeed v-else-if="activeTab === 'feed'" mode="news" />
       <div v-else-if="isLoading" class="space-y-4">
         <SkeletonActivityItem v-for="n in 5" :key="n" />
       </div>
@@ -50,13 +53,14 @@
 </template>
 
 <script setup lang="ts">
-import { BookmarkCheck, User, MessageSquare } from '@lucide/vue'
+import { Bell, BookmarkCheck, User, MessageSquare } from '@lucide/vue'
 import { ref, computed, onMounted, watch, nextTick } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter, useRoute } from 'vue-router'
 
 import { getBookmarks, getMyReactions, getUserComments, getUserVotes } from '@/api'
 import ActivityBookmarks from '@/components/activity/ActivityBookmarks.vue'
+import ActivityFeed from '@/components/activity/ActivityFeed.vue'
 import ActivityComments from '@/components/activity/ActivityComments.vue'
 import ActivityReactions from '@/components/activity/ActivityReactions.vue'
 import ActivityVotes from '@/components/activity/ActivityVotes.vue'
@@ -73,7 +77,7 @@ import { useError } from '@/composables/useError'
 import { useSeoHead } from '@/composables/useSeoHead'
 import { queryStr } from '@/utils/routeQuery'
 
-const ME_TABS = ['profile', 'comments', 'votes', 'reactions', 'bookmarked']
+const PAGED_TABS = ['comments', 'votes', 'reactions', 'bookmarked']
 
 const router = useRouter()
 const route = useRoute()
@@ -94,12 +98,12 @@ const total = ref(0)
 
 const totalPages = computed(() => Math.ceil(total.value / perPage.value))
 const showPagination = computed(
-  () => activeTab.value !== 'profile' && !isLoading.value && totalPages.value > 1
+  () => PAGED_TABS.includes(activeTab.value) && !isLoading.value && totalPages.value > 1
 )
 
 function normalizeTab(tabQ: string | undefined) {
   if (tabQ === 'bookmarks') return 'bookmarked'
-  if (tabQ && ME_TABS.includes(tabQ)) return tabQ
+  if (tabs.value.some((tab) => tab.key === tabQ)) return tabQ
   return 'profile'
 }
 
@@ -109,7 +113,7 @@ function scrollFeedBodyToTop() {
 }
 
 const fetchData = async (tabKey) => {
-  if (tabKey === 'profile') {
+  if (!PAGED_TABS.includes(tabKey)) {
     isLoading.value = false
     return
   }
@@ -187,6 +191,7 @@ const handleTabClick = async (tabKey) => {
 
 const tabs = computed(() => [
   { key: 'profile', label: t('mePage.profile'), icon: User },
+  { key: 'feed', label: t('recentChanges.news'), icon: Bell },
   { key: 'comments', label: t('mePage.comments'), icon: MessageSquare },
   { key: 'reactions', label: t('mePage.reactions'), icon: ReactionIcon },
   { key: 'bookmarked', label: t('mePage.bookmarks'), icon: BookmarkCheck },
@@ -218,3 +223,24 @@ onMounted(() => {
   )
 })
 </script>
+
+<style scoped>
+.me-tabs :deep(.ui-tab-strip) {
+  flex-wrap: nowrap;
+  gap: 0.25rem;
+  overflow-x: auto;
+}
+.me-tabs :deep(.ui-tab) {
+  flex-shrink: 0;
+  gap: 0.25rem;
+  padding-inline: 0.375rem;
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+@media (max-width: 767px) {
+  .me-tabs :deep(.ui-tab) {
+    flex: 1 0 2.75rem;
+    justify-content: center;
+  }
+}
+</style>

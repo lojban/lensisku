@@ -42,28 +42,51 @@ before served files change. Metadata is replaced atomically before any asset del
    `src/collections/import_tests.rs` cover version 2.)
 4. Update this page in the same commit.
 
-## Dictionary keyboard shortcut
+## Browser search
 
-The local browser preference `lensisku.searchShortcut` contains JSON with `version` 1, a `mode`
-(`off`, `s`, `/`, `primary` or `custom`) and a lowercase ASCII `letter` for the custom shortcut.
-Missing, invalid or unsupported versions leave shortcuts disabled. OpenSearch 1.1 discovery
-uses `/opensearch.xml`. The browser chooses the keyword and the settings menu also provides
-a site search URL for the active interface locale.
+The HTML search link advertises the OpenSearch 1.1 description at `/opensearch.xml`.
+The browser substitutes `{searchTerms}` into the dictionary search URL.
 
 ## Search categories
 
 On `GET /waves/search`, the optional `category` selects `discussions`, `wiki` or `mail`.
 Use `dictionary` to request only the other sources’ counts. The response adds `source_counts`
 for nonempty categories and `best_source` for the strongest match when available.
-`semantic=false` selects lexical matches. With a category, `threads=true` groups matching mail
-by nonblank subject before counting and paging. Optional timestamps use inclusive `from` and
+The `discussions` count includes mail. The `mail` count is a subset.
+`semantic=false` selects lexical matches. With a category, `threads=true` groups matching
+comments by thread ID and mail by nonblank cleaned subject before counting and paging.
+The strongest matching message represents each thread. Its `relevance.match_count` gives
+the number of visible matches in that thread. Optional timestamps use inclusive `from` and
 exclusive `before` boundaries. Requests without a category retain the existing
 response shape.
+
+### Redis search entries
+
+Search cache keys use `<namespace>:v2:<digest>`. The digest is SHA-256 of structured JSON,
+encoded as unpadded URL-safe Base64. The dictionary namespaces `search`, `fast_search` and
+`semantic_search` store the internal definition response for the request and resolved collection
+IDs. The `recent_changes:wave_counts` namespace stores only `source_counts` and `best_source`.
+The key includes viewer, trimmed term, semantic mode, source, collection, thread grouping
+and date range. Pagination and sort do not change these counts. Older keys expire unused.
+
+## All events and My feed
+
+The local storage key `lensisku:eventMode:v1` stores `events` or `news`. Missing, invalid
+or inaccessible values default to `news` (My feed).
+
+All events requests `GET /jbovlaste/changes?view=feed&types=comment,definition,valsi,message,wiki`.
+Include `valsi` explicitly for new dictionary entries. The default feed still omits them.
+Each event has a stable `event_id`. Pass the opaque `feed-v1:` cursor back as `after`.
+My feed uses `types=news` without `view=feed` and keeps its own cursor format.
 
 ## Activity listing
 
 `GET /waves/listing` returns JSON version 1 with `items`, `total`, `page`, and `per_page`.
-A row is identified by `kind` and `id`. Only mail with `threads=true` groups by cleaned subject.
+Mixed listings also return `source_counts` with visible `discussions`, `wiki` and `mail` totals.
+With `counts_only=true`, the listing returns the same totals and an empty `items` array.
+A row is identified by `kind` and `id`.
+With `threads=true`, comments group by thread ID and mail by nonblank cleaned subject.
+The `discussions` source includes mail, which remains independently selectable with `source=mail`.
 The newest matching message represents the group and `match_count` counts matching messages.
 Messages without a subject stay separate. Dates use inclusive `from` and exclusive `before`
 timestamps. The client rejects unknown versions. The `excerpt` string is a bounded display

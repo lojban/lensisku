@@ -6,16 +6,16 @@
     :open="showSidebar"
     dialog
     @toggle="openSidebar"
-    @logo.prevent="handleLogoClick"
   >
     <template #actions>
       <Button
         v-if="!auth.state.isLoading && auth.state.isLoggedIn"
         variant="topbar"
+        :aria-label="t('nav.logout')"
         @click="handleLogout"
       >
         <LogOut class="h-5 w-5" />
-        <span>{{ t('nav.logout') }}</span>
+        <span class="hidden sm:inline">{{ t('nav.logout') }}</span>
       </Button>
     </template>
   </AppTopBar>
@@ -79,13 +79,6 @@ const homePath = computed(() => {
   const localeMatch = route.path.match(localeCaptureGroupRegex)
   return `/${localeMatch ? localeMatch[1] : (locale.value as string) || 'en'}`
 })
-
-async function handleLogoClick() {
-  drawer.value?.close()
-  await router.push({ path: homePath.value, query: {} })
-  await nextTick()
-  document.querySelector('.feed-page__body')?.scrollTo({ top: 0, behavior: 'instant' })
-}
 
 function handleLogout() {
   auth.logout()

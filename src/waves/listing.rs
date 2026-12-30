@@ -70,12 +70,23 @@ async fn select(
         ListingSource::Wiki => "wiki",
         ListingSource::Definitions => "definitions",
     };
-    let threads = matches!(query.source, ListingSource::Mail) && query.threads;
+    let threads = query.threads
+        && !matches!(
+            query.source,
+            ListingSource::Definitions | ListingSource::Wiki
+        );
     let (page, per_page, offset) =
         crate::pagination::page_window(query.page, query.per_page, 20, 100);
+    let limit = if query.counts_only { 0 } else { per_page };
     let search = query.search.as_deref().and_then(pattern);
+    // Only wiki-capable scopes need the mirror subquery. Planning it for the
+    // whole archive can trigger expensive JIT compilation even when unused.
+    let canonical = match query.source {
+        ListingSource::All | ListingSource::Wiki => include_str!("canonical.sql"),
+        _ => "TRUE",
+    };
     let sql = include_str!("listing.sql")
-        .replace("/*CANONICAL*/", include_str!("canonical.sql"))
+        .replace("/*CANONICAL*/", canonical)
         .replace("/*ORDER*/", &ordering(query.sort, ""))
         .replace("/*PAGE_ORDER*/", &ordering(query.sort, "p."));
     let rows = client
@@ -88,17 +99,25 @@ async fn select(
                 &query.before,
                 &viewer,
                 &threads,
-                &per_page,
+                &limit,
                 &offset,
                 &matches!(query.sort, ListingSort::Title | ListingSort::Reverse),
                 &(PREVIEW_LENGTH + 1),
             ],
         )
         .await?;
+    let mut source_counts = None;
     let mut total = 0;
     let mut items = Vec::with_capacity(rows.len());
     for row in rows {
         total = row.try_get("total")?;
+        if matches!(query.source, ListingSource::All) && source_counts.is_none() {
+            source_counts = Some(std::collections::BTreeMap::from([
+                ("discussions".into(), row.try_get("discussions")?),
+                ("wiki".into(), row.try_get("wiki")?),
+                ("mail".into(), row.try_get("mail")?),
+            ]));
+        }
         // The outer join supplies the total even when the page is empty.
         let Some(id) = row.try_get("id")? else {
             continue;
@@ -121,6 +140,7 @@ async fn select(
         });
     }
     Ok(ListingResponse {
+        source_counts,
         version: 1,
         items,
         total,
@@ -266,6 +286,65 @@ mod tests {
             }
             assert_eq!(ids.len(), 131);
         }
+        for (source, threads, expected) in [
+            (ListingSource::Discussions, false, 128),
+            (ListingSource::Discussions, true, 125),
+            (ListingSource::Jbotcan, false, 2),
+            (ListingSource::Jbotcan, true, 1),
+            (ListingSource::Freeforums, true, 1),
+        ] {
+            let result = select(
+                &client,
+                ListingQuery {
+                    source,
+                    threads,
+                    ..Default::default()
+                },
+                None,
+            )
+            .await?;
+            assert_eq!(result.total, expected);
+            if threads && matches!(source, ListingSource::Jbotcan | ListingSource::Discussions) {
+                let item = result.items.iter().find(|i| i.source == "jbotcan").unwrap();
+                assert_eq!((item.thread_id, item.id, item.match_count), (Some(1), 4, 2));
+            }
+        }
+        let reply_only = select(
+            &client,
+            ListingQuery {
+                source: ListingSource::Discussions,
+                threads: true,
+                search: Some("Reply".into()),
+                ..Default::default()
+            },
+            None,
+        )
+        .await?;
+        assert_eq!(reply_only.total, 1);
+        assert_eq!(reply_only.items[0].match_count, 1);
+        let private = select(
+            &client,
+            ListingQuery {
+                source: ListingSource::Discussions,
+                threads: true,
+                search: Some("Hidden".into()),
+                ..Default::default()
+            },
+            None,
+        )
+        .await?;
+        assert_eq!(private.total, 0);
+        let grouped = select(
+            &client,
+            ListingQuery {
+                threads: true,
+                counts_only: true,
+                ..Default::default()
+            },
+            None,
+        )
+        .await?;
+        assert_eq!(grouped.source_counts.unwrap()["discussions"], 125);
         let mail = || ListingQuery {
             source: ListingSource::Mail,
             threads: true,
@@ -335,6 +414,22 @@ mod tests {
             assert!(!policy.get::<_, bool>(2));
             let result = select(&client, ListingQuery::default(), viewer).await?;
             assert_eq!(result.total, expected);
+            let counts = result.source_counts.as_ref().unwrap();
+            assert_eq!(counts["discussions"], expected - 3);
+            assert_eq!(counts["wiki"], 2);
+            assert_eq!(counts["mail"], 125);
+            let totals = select(
+                &client,
+                ListingQuery {
+                    counts_only: true,
+                    ..Default::default()
+                },
+                viewer,
+            )
+            .await?;
+            assert!(totals.items.is_empty());
+            assert_eq!(totals.total, expected);
+            assert_eq!(totals.source_counts, result.source_counts);
             assert_eq!(
                 result.items.iter().any(|item| item.title == "Hidden"),
                 viewer == Some(42)

@@ -470,7 +470,6 @@
 </template>
 
 <script setup lang="ts">
-import { invalidateActivityFeed } from '@/composables/useActivityFeed'
 import { ArrowRight, Search, CirclePlus, CircleMinus, Eye } from '@lucide/vue'
 import { isAxiosError } from 'axios'
 import { useLocalePath } from '@/composables/useLocalePath'
@@ -1104,7 +1103,6 @@ const submitValsi = async () => {
 
     if (response.data.success) {
       unsaved.reset()
-      invalidateActivityFeed()
       const existingWord = response.data.existing_word || false
       const warningCode = typeof response.data.warning === 'string' ? response.data.warning : ''
       if (warningCode.startsWith('RAFSI_OVERLAP|') || warningCode.startsWith('RAFSI_CONFLICT|')) {

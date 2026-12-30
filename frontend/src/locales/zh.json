@@ -194,12 +194,7 @@
     "logInLink": "登录"
   },
   "quickSearch": {
-    "title": "搜索词典",
-    "shortcut": "搜索快捷键",
-    "off": "已禁用",
-    "custom": "自定义",
-    "warning": "此快捷键可能覆盖浏览器命令。",
-    "browser": "要从地址栏搜索，请将此网址添加到浏览器的站内搜索设置，并设置关键字（如 lj）。"
+    "title": "搜索所有来源"
   },
   "searchForm": {
     "selectSearchMode": "选择搜索模式",
@@ -475,7 +470,8 @@
     "threadTitle": "串：{subject}"
   },
   "recentChanges": {
-    "news": "新闻",
+    "allEvents": "全部动态",
+    "news": "我的动态",
     "recentChanges": "最近更新",
     "allComments": "全部评论",
     "allDefinitions": "全部释义",
@@ -2059,19 +2055,24 @@
     "leave": "离开页面"
   },
   "listing": {
-    "messages": "邮件",
+    "messages": "消息",
     "threads": "主题串",
     "comments": "讨论帖",
     "newest": "最新优先",
     "oldest": "最早优先",
     "title": "标题升序",
     "reverse": "标题降序",
+    "invalidDate": "请输入有效日期，例如 {example}。",
+    "reversedDates": "结束日期不能早于开始日期。",
+    "applyDates": "应用",
+    "anyTime": "不限时间",
+    "days": "{n} 天",
     "dates": "日期",
     "from": "开始日期",
     "until": "结束日期",
     "search": "搜索标题和正文",
-    "threadHint": "邮件按主题分组，日期为最近一封匹配邮件的日期。打开主题串即可阅读完整对话。",
-    "matches": "匹配邮件数：{count}",
+    "threadHint": "每个讨论串显示一条匹配的消息。打开即可阅读完整对话。",
+    "matches": "匹配消息数：{count}",
     "range": "第 {first}–{last} 条，共 {total} 条",
     "pages": "页码",
     "go": "前往",
@@ -2082,7 +2083,7 @@
     "title": "动态",
     "sources": "来源",
     "allSources": "所有来源",
-    "native": "Lensisku 原生",
+    "native": "在 lensisku 中",
     "imported": "导入内容",
     "importedWiki": "导入的维基",
     "filter": "筛选动态",
@@ -2099,7 +2100,6 @@
     "viewChanges": "查看更改",
     "untitled": "无标题讨论",
     "searchFilters": "搜索筛选",
-    "backToFeed": "返回动态",
     "search": "搜索"
   },
   "dialogue": {

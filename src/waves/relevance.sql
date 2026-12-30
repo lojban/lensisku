@@ -80,41 +80,49 @@ WITH scoped AS NOT MATERIALIZED (
 ), fused AS (
     SELECT document_id, sum(score)::double precision AS score FROM votes GROUP BY document_id
 ), ranked AS (
-    SELECT d.*, f.score, coalesce(l.match_priority, 0) AS match_priority,
+    -- Keep bodies, vectors and search indexes out of the grouping and paging worktables.
+    SELECT d.document_id, d.kind, d.source_id, d.source, d.title, d.edited_at, f.score, coalesce(l.match_priority, 0) AS match_priority,
         l.document_id IS NOT NULL AS lexical_match,
         (dr.document_id IS NOT NULL OR cr.document_id IS NOT NULL) AS semantic_match,
-        b.content AS semantic_excerpt,
         coalesce(cc.total_reactions, 0) AS reactions, coalesce(cc.total_replies, 0) AS replies
     FROM fused f JOIN scoped d USING (document_id)
     LEFT JOIN lexical l USING (document_id)
     LEFT JOIN document_ranked dr USING (document_id)
     LEFT JOIN chunk_ranked cr USING (document_id)
-    LEFT JOIN best_chunk b USING (document_id)
     LEFT JOIN comment_activity_counters cc ON d.kind = 'comment' AND cc.comment_id = d.source_id
-), grouped_mail AS (
-    -- An unnamed message remains its own thread. Pick the strongest passage per subject.
-    SELECT DISTINCT ON (subject, singleton) document_id
-    FROM (
-        SELECT r.document_id, r.match_priority, r.score, nullif(btrim(m.cleaned_subject), '') AS subject,
-               CASE WHEN nullif(btrim(m.cleaned_subject), '') IS NULL THEN r.document_id END AS singleton
-        FROM ranked r JOIN messages m ON m.id = r.source_id WHERE $10::boolean AND r.kind = 'mail'
-    ) mail
-    ORDER BY subject, singleton, match_priority DESC, score DESC, document_id
+), thread_keys AS (
+    SELECT r.*, c.threadid, nullif(btrim(m.cleaned_subject), '') AS subject
+    FROM ranked r
+    LEFT JOIN comments c ON r.kind = 'comment' AND c.commentid = r.source_id
+    LEFT JOIN messages m ON r.kind = 'mail' AND m.id = r.source_id
+    WHERE $10::boolean AND r.kind IN ('comment','mail')
+), grouped AS (
+    -- Rank only visible matches. A blank subject stays an independent message.
+    SELECT document_id, count(*) OVER thread AS match_count, row_number() OVER thread AS position
+    FROM thread_keys
+    WINDOW thread AS (PARTITION BY kind, threadid, subject,
+        CASE WHEN threadid IS NULL AND subject IS NULL THEN document_id END
+        ORDER BY match_priority DESC, score DESC, document_id
+        ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
 ), matches AS (
-    SELECT r.*, CASE WHEN kind = 'comment' THEN 'discussions' ELSE source END AS category
-    FROM ranked r WHERE NOT $10 OR kind <> 'mail' OR document_id IN (SELECT document_id FROM grouped_mail)
+    SELECT r.*, CASE WHEN kind IN ('comment','mail') THEN 'discussions' ELSE source END AS category,
+           coalesce(g.match_count, 1) AS match_count
+    FROM ranked r LEFT JOIN grouped g USING (document_id)
+    WHERE NOT $10 OR kind NOT IN ('comment','mail') OR g.position = 1
 ), selected AS (
-    SELECT * FROM matches WHERE $9::text IS NULL OR category = $9
+    SELECT * FROM matches WHERE $9::text IS NULL OR category = $9 OR ($9 = 'mail' AND kind = 'mail')
 )
 -- Aggregate the page separately so empty/deep pages still return the correct total.
 SELECT (SELECT count(*) FROM selected) AS total,
-       CASE WHEN $9 IS NOT NULL THEN coalesce((SELECT jsonb_object_agg(category, n)
-           FROM (SELECT category, count(*) AS n FROM matches GROUP BY category) counts), '{}'::jsonb) END AS source_counts,
+       CASE WHEN $9 IS NOT NULL THEN jsonb_strip_nulls(jsonb_build_object(
+           'discussions', nullif(count(*) FILTER (WHERE category = 'discussions'),0),
+           'mail', nullif(count(*) FILTER (WHERE kind = 'mail'),0),
+           'wiki', nullif(count(*) FILTER (WHERE category = 'wiki'),0))) END AS source_counts,
        CASE WHEN $9 IS NOT NULL THEN (SELECT category FROM matches
            ORDER BY match_priority DESC, score DESC, document_id LIMIT 1) END AS best_source,
        coalesce((SELECT jsonb_agg(to_jsonb(page)) FROM (
            SELECT document_id, kind, source_id, source, title, edited_at, score,
-                  lexical_match, semantic_match, match_priority,
+                  lexical_match, semantic_match, match_priority, match_count,
                   CASE WHEN strpos(lower(body), lower($1)) > 0
                        THEN substring(body FROM greatest(strpos(lower(body), lower($1)) - 120, 1) FOR 500)
                        WHEN to_tsvector('simple', body) @@ q.simple
@@ -123,7 +131,10 @@ SELECT (SELECT count(*) FROM selected) AS total,
                        WHEN to_tsvector('english', body) @@ q.english
                        THEN left(ts_headline('english', body, q.english,
                            'StartSel="",StopSel="",MaxWords=70,MinWords=20,MaxFragments=1'), 500)
-                       ELSE coalesce(semantic_excerpt, substring(body FOR 500)) END AS excerpt
-           FROM selected CROSS JOIN q
-           ORDER BY /*ORDER*/ LIMIT $6 OFFSET $7
+                       ELSE coalesce(b.content, substring(body FOR 500)) END AS excerpt
+           FROM (SELECT * FROM selected ORDER BY /*ORDER*/ LIMIT $6 OFFSET $7) hits
+           JOIN (SELECT document_id, body FROM wave_search_documents) bodies USING (document_id)
+           LEFT JOIN best_chunk b USING (document_id)
+           CROSS JOIN q ORDER BY /*ORDER*/
        ) page), '[]'::jsonb) AS hits
+FROM matches

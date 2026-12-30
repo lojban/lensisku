@@ -7783,6 +7783,20 @@ mod activity_feed_tests {
     }
 
     #[test]
+    fn all_events_includes_new_words_only_when_requested() {
+        let types = "comment,definition,valsi,message,wiki";
+        let queries = recent_change_queries(Some(types), false, true, "all", None, 20);
+        assert_eq!(queries.len(), 6);
+        assert!(queries
+            .iter()
+            .any(|q| q.contains("'valsi'::text AS event_kind")));
+        assert_eq!(
+            recent_change_queries(None, false, true, "all", None, 20).len(),
+            5
+        );
+    }
+
+    #[test]
     fn cursor_sort_must_be_a_known_branch() {
         for sort in [i32::MIN, -1, 10, i32::MAX] {
             assert!(
@@ -7893,7 +7907,7 @@ mod activity_feed_tests {
             let mut events = Vec::new();
             loop {
                 let queries = recent_change_queries(
-                    Some("comment,free_wave,definition,wiki,message"),
+                    Some("comment,free_wave,definition,wiki,message,valsi"),
                     false,
                     true,
                     source,
@@ -7929,6 +7943,7 @@ mod activity_feed_tests {
                     "comment:2",
                     "comment:3",
                     "definition:11",
+                    "valsi:2",
                     "native_wiki:10",
                     "native_wiki:12",
                 ],
@@ -7940,6 +7955,7 @@ mod activity_feed_tests {
                     "comment:4",
                     "comment:5",
                     "definition:11",
+                    "valsi:2",
                     "native_wiki:10",
                     "native_wiki:12",
                     "message:100",

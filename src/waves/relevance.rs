@@ -1,8 +1,9 @@
 //! Hybrid ranking across every public discussion source, with document-level RRF.
 use crate::error::AppError;
+use crate::middleware::cache::{search_key, RedisCache};
 use deadpool_postgres::Pool;
 use pgvector::Vector;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
 use super::dto::{
@@ -15,6 +16,7 @@ type SearchError = AppError;
 
 #[derive(Deserialize)]
 struct RankedHit {
+    match_count: i64,
     kind: String,
     source_id: i32,
     source: String,
@@ -37,12 +39,55 @@ fn order_clause(sort_by: &str, asc: bool) -> String {
     }
 }
 
+/// The dictionary stats request has no hits. Never cache discussion bodies,
+/// mail, reactions or other viewer-specific rows with these counts.
+#[derive(Serialize, Deserialize)]
+struct CachedCounts {
+    source_counts: std::collections::BTreeMap<String, i64>,
+    best_source: Option<String>,
+}
+
+fn counts_key(query: &WavesSearchQuery, viewer: Option<i32>, semantic: bool) -> Option<String> {
+    if !matches!(query.category, Some(SearchCategory::Dictionary)) {
+        return None;
+    }
+    search_key(
+        "recent_changes:wave_counts",
+        (
+            "discussion-threads-v1",
+            viewer,
+            query.search.trim(),
+            semantic,
+            query.source.as_deref().unwrap_or("all"),
+            query.collection_id,
+            query.threads.unwrap_or(false),
+            query.from,
+            query.before,
+        ),
+    )
+}
+
 pub(super) async fn search(
     pool: &Pool,
+    redis: &RedisCache,
     query: &WavesSearchQuery,
     current_user_id: Option<i32>,
 ) -> Result<WavesSearchResponse, SearchError> {
-    let embedding = if query.semantic == Some(false) || embeddings_disabled() {
+    let semantic = query.semantic != Some(false) && !embeddings_disabled();
+    let key = counts_key(query, current_user_id, semantic);
+    if let Some(cached) = redis.search_get::<CachedCounts>(key.as_deref()).await {
+        let (page, per_page, _) =
+            crate::pagination::page_window(query.page, query.per_page, 20, 100);
+        return Ok(WavesSearchResponse {
+            source_counts: Some(cached.source_counts),
+            best_source: cached.best_source,
+            items: Vec::new(),
+            total: 0,
+            page,
+            per_page,
+        });
+    }
+    let embedding = if !semantic {
         None
     } else {
         match get_embedding(query.search.trim()).await {
@@ -53,7 +98,18 @@ pub(super) async fn search(
             }
         }
     };
-    search_with_embedding(pool, query, current_user_id, embedding).await
+    let complete = !semantic || embedding.is_some();
+    let result = search_with_embedding(pool, query, current_user_id, embedding).await?;
+    if let (true, Some(key), Some(counts)) = (complete, key.as_deref(), &result.source_counts) {
+        let cached = CachedCounts {
+            source_counts: counts.clone(),
+            best_source: result.best_source.clone(),
+        };
+        redis
+            .search_put(Some(key), &cached, Some(std::time::Duration::from_secs(30)))
+            .await;
+    }
+    Ok(result)
 }
 
 async fn search_with_embedding(
@@ -114,7 +170,7 @@ async fn search_with_embedding(
     let total: i64 = row.try_get("total")?;
     let counts: Option<tokio_postgres::types::Json<_>> = row.try_get("source_counts")?;
     let best_source = row.try_get("best_source")?;
-    let hits: Vec<RankedHit> = serde_json::from_value(row.get("hits"))?;
+    let hits: Vec<RankedHit> = serde_json::from_value(row.try_get("hits")?)?;
 
     let comment_ids: Vec<i32> = hits
         .iter()
@@ -190,6 +246,7 @@ async fn search_with_embedding(
     let mut items = Vec::with_capacity(hits.len());
     for hit in hits {
         let relevance = Some(WaveRelevance {
+            match_count: hit.match_count,
             score: hit.score,
             lexical_match: hit.lexical_match,
             semantic_match: hit.semantic_match,
@@ -271,7 +328,8 @@ mod tests {
             .replace("/*ORDER*/", &order_clause("relevance", false));
         for (category, grouped, semantic, expected) in [
             ("dictionary", false, false, 0_i64),
-            ("discussions", false, false, 1),
+            ("discussions", false, false, 6),
+            ("discussions", true, false, 4),
             ("mail", false, false, 4),
             ("mail", true, false, 3),
             ("wiki", false, true, 2),
@@ -297,13 +355,82 @@ mod tests {
                 )
                 .await?;
             let counts: serde_json::Value = row.try_get("source_counts")?;
-            assert_eq!(counts["discussions"], 1);
+            let hits: Vec<RankedHit> = serde_json::from_value(row.try_get("hits")?)?;
+            assert_eq!(hits.len(), usize::from(expected > 0));
+            if category == "discussions" {
+                assert_eq!(hits[0].kind, "comment");
+                assert_eq!(hits[0].match_count, if grouped { 2 } else { 1 });
+            }
+            assert_eq!(counts["discussions"], if grouped { 4 } else { 6 });
             assert_eq!(counts["mail"], if grouped { 3 } else { 4 });
             assert_eq!(counts["wiki"], if semantic { 2 } else { 1 });
             assert_eq!(row.try_get::<_, i64>("total")?, expected);
             assert_eq!(row.try_get::<_, String>("best_source")?, "wiki");
         }
         tx.rollback().await?;
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod count_cache_tests {
+    use super::*;
+    use crate::test_db_guard::{disposable_database_url, disposable_redis_url};
+
+    #[tokio::test]
+    #[ignore = "requires disposable PostgreSQL with pgvector and Redis"]
+    async fn repeated_counts_reuse_ranking_only_for_the_same_viewer(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let config = disposable_database_url("LENSISKU_FEED_TEST_DATABASE_URL").parse()?;
+        let pool = Pool::builder(deadpool_postgres::Manager::new(
+            config,
+            tokio_postgres::NoTls,
+        ))
+        .max_size(1)
+        .build()?;
+        let redis = RedisCache::new(
+            &disposable_redis_url("SECURITY_TEST_REDIS_URL"),
+            std::time::Duration::from_secs(60),
+        )?;
+        let schema = format!("counts_{}", uuid::Uuid::new_v4().simple());
+        let fixture = include_str!("../../tests/fixtures/search_categories.sql")
+            .replace("category_test", &schema)
+            .replace("SET LOCAL search_path", "SET search_path");
+        pool.get().await?.batch_execute(&fixture).await?;
+        let mut query: WavesSearchQuery = serde_json::from_value(serde_json::json!({
+            "search":"blanu", "category":"dictionary","semantic":false
+        }))?;
+        let viewer = Some(std::process::id() as i32);
+        let key = counts_key(&query, viewer, false);
+        assert!(key.is_some());
+        assert_ne!(key, counts_key(&query, viewer, true));
+        assert_ne!(key, counts_key(&query, None, false));
+        query.threads = Some(true);
+        assert_ne!(key, counts_key(&query, viewer, false));
+        query.threads = Some(false);
+        let first = search(&pool, &redis, &query, viewer).await?;
+        let counts = first.source_counts.ok_or("missing counts")?;
+        assert_eq!(counts.get("mail"), Some(&4));
+        pool.get()
+            .await?
+            .batch_execute("DELETE FROM wave_search_documents WHERE kind='mail'")
+            .await?;
+        query.page = Some(2);
+        let hit = search(&pool, &redis, &query, viewer).await?;
+        assert_eq!(hit.page, 2);
+        assert_eq!(hit.source_counts, Some(counts));
+        assert!(hit.items.is_empty());
+        let other = search(&pool, &redis, &query, Some(-1)).await?;
+        assert!(!other
+            .source_counts
+            .ok_or("missing counts")?
+            .contains_key("mail"));
+        query.category = Some(SearchCategory::Mail);
+        assert!(counts_key(&query, viewer, false).is_none());
+        pool.get()
+            .await?
+            .batch_execute(&format!("DROP SCHEMA {schema} CASCADE"))
+            .await?;
         Ok(())
     }
 }

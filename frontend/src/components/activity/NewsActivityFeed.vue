@@ -20,7 +20,7 @@
       role="alert"
     >
       <p>{{ t('activityFeed.error') }}</p>
-      <button type="button" class="mt-2 underline" @click="load()">
+      <button type="button" class="mt-2 underline" @click="load(!!cursor)">
         {{ t('activityFeed.retry') }}
       </button>
     </div>
@@ -43,8 +43,10 @@ import SkeletonActivityItem from '@/components/activity/SkeletonActivityItem.vue
 import { useDateFormat } from '@/composables/useDateFormat'
 import { useNewsUnread } from '@/composables/useNewsUnread'
 import { useI18n } from 'vue-i18n'
+import type { EventMode } from '@/utils/routeQuery'
 
-type ChangeRow = { time: number; [key: string]: unknown }
+const props = defineProps<{ mode: EventMode }>()
+type ChangeRow = { event_id?: string; time: number; [key: string]: unknown }
 const { t } = useI18n()
 const { formatDate } = useDateFormat()
 const { markNewsOpened } = useNewsUnread()
@@ -77,12 +79,19 @@ async function load(append = false) {
   error.value = false
   try {
     const response = await getRecentChanges(
-      { limit: 20, types: 'news', ...(append && cursor.value ? { after: cursor.value } : {}) },
+      {
+        limit: 20,
+        ...(props.mode === 'events'
+          ? { view: 'feed', types: 'comment,definition,valsi,message,wiki' }
+          : { types: 'news' }),
+        ...(append && cursor.value ? { after: cursor.value } : {}),
+      },
       request.signal
     )
-    if (request !== controller) return
+    if (request !== controller || request.signal.aborted) return
     const incoming = (response.data.changes ?? []) as ChangeRow[]
     const rowKey = (row: ChangeRow) =>
+      row.event_id ??
       `${row.time}:${row.change_type}:${row.word}:${row.comment_id ?? ''}:${row.version_id ?? ''}`
     const seen = new Set(append ? rows.value.map(rowKey) : [])
     rows.value = [
@@ -95,7 +104,7 @@ async function load(append = false) {
       }),
     ]
     cursor.value = response.data.next_cursor ?? null
-    markNewsOpened()
+    if (props.mode === 'news') markNewsOpened()
   } catch {
     if (request === controller && !request.signal.aborted) error.value = true
   } finally {
@@ -113,7 +122,7 @@ function reload() {
 }
 
 watch(
-  [() => auth.state.userId, () => auth.state.isLoading],
+  [() => props.mode, () => auth.state.userId, () => auth.state.isLoading],
   () => {
     if (auth.state.isLoading) return
     reload()

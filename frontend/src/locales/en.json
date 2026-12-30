@@ -194,12 +194,7 @@
     "logInLink": "Log in"
   },
   "quickSearch": {
-    "title": "Search dictionary",
-    "shortcut": "Search shortcut",
-    "off": "Disabled",
-    "custom": "Custom",
-    "warning": "This shortcut may override a browser command.",
-    "browser": "For address bar search, add this URL to your browser’s site search and choose a keyword such as lj."
+    "title": "Search all sources"
   },
   "searchForm": {
     "selectSearchMode": "Select search mode",
@@ -478,7 +473,8 @@
     "threadTitle": "Thread: {subject}"
   },
   "recentChanges": {
-    "news": "News",
+    "allEvents": "All events",
+    "news": "My feed",
     "recentChanges": "Recent changes",
     "allComments": "All comments",
     "allDefinitions": "All definitions",
@@ -2127,11 +2123,16 @@
     "oldest": "Oldest first",
     "title": "Title A–Z",
     "reverse": "Title Z–A",
+    "invalidDate": "Enter a valid date like {example}.",
+    "reversedDates": "The end date must be on or after the start date.",
+    "applyDates": "Apply",
+    "anyTime": "Any time",
+    "days": "{n} days",
     "dates": "Dates",
     "from": "From",
     "until": "Through",
     "search": "Search titles and text",
-    "threadHint": "Threads are grouped by subject and dated by the latest matching message. Open a thread to read the full conversation.",
+    "threadHint": "Each thread shows one matching message. Open it to read the conversation.",
     "matches": "Matching messages: {count}",
     "range": "{first}–{last} of {total}",
     "pages": "Page number",
@@ -2143,7 +2144,7 @@
     "title": "Activity",
     "sources": "Sources",
     "allSources": "All sources",
-    "native": "Native Lensisku",
+    "native": "in lensisku",
     "imported": "Imported",
     "importedWiki": "Imported Wiki",
     "filter": "Filter activity",
@@ -2160,7 +2161,6 @@
     "viewChanges": "View changes",
     "untitled": "Untitled discussion",
     "searchFilters": "Search filters",
-    "backToFeed": "Back to feed",
     "search": "Search"
   },
   "levelHeading": {

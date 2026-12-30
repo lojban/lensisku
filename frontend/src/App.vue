@@ -32,12 +32,9 @@
       :home-path="homePath"
       menu-id="mobile-navigation"
       :open="isMenuOpen"
-      quick-search
-      :shortcut="shortcut"
-      :hint="searchHint"
       :animate="showPyro"
       @toggle="isMenuOpen = !isMenuOpen"
-      @logo="handleLogoClick"
+      @logo="triggerPyro"
     >
       <template #menu>
         <AppMobileNavMenu
@@ -48,18 +45,12 @@
         />
       </template>
       <!-- Desktop Navigation - Hidden on mobile -->
-      <nav class="hidden lg:ml-4 lg:flex items-center space-x-0 md:space-x-1 lg:space-x-2">
+      <nav class="hidden lg:flex items-center">
         <NavLink to="/lingo/courses" class="navbar-item">
           <GraduationCap class="h-5 w-5" /> {{ $t('nav.learn') }}
         </NavLink>
         <NavLink v-if="auth.state.isLoggedIn" to="/library" class="navbar-item">
           <StarsIcon class="h-5 w-5" /> {{ $t('nav.library') }}
-        </NavLink>
-        <NavLink to="/activity" class="navbar-item relative">
-          <span class="navbar-item-badge-wrap"
-            ><Clock4 class="h-5 w-5" /><span v-if="hasNewActivity" class="activity-unread-dot"
-          /></span>
-          {{ $t('activityFeed.title') }}
         </NavLink>
         <div
           ref="moreNavRef"
@@ -137,7 +128,6 @@
               <div class="nav-menu-stack grid grid-cols-1 gap-2 px-2" @click.stop>
                 <LocaleSelect />
                 <ButtonThemeSelect />
-                <SearchShortcutSettings />
               </div>
             </div>
           </div>
@@ -148,13 +138,10 @@
         <template v-if="!auth.state.isLoading">
           <template v-if="auth.state.isLoggedIn">
             <NavLink
-              :to="{ path: '/activity', query: { feed: 'news' } }"
-              class="navbar-item lg:hidden"
-              :aria-label="$t('recentChanges.news')"
+              to="/library"
+              class="navbar-item lg:hidden max-[439px]:!hidden"
+              :aria-label="$t('nav.library')"
             >
-              <Bell class="h-5 w-5" />
-            </NavLink>
-            <NavLink to="/library" class="navbar-item lg:hidden" :aria-label="$t('nav.library')">
               <StarsIcon class="h-5 w-5" />
             </NavLink>
             <NavLink to="/mi" class="navbar-item" :aria-label="$t('mePage.profile')">
@@ -172,14 +159,14 @@
             </Button>
           </template>
           <template v-else>
-            <!-- Mobile guests: labelled Learn entry instead of the news bell. -->
+            <!-- Mobile guests: Learn entry. -->
             <NavLink
               to="/lingo/courses"
-              class="navbar-item lg:hidden"
+              class="navbar-item lg:hidden max-[439px]:!hidden"
               :aria-label="$t('nav.learn')"
             >
               <GraduationCap class="h-5 w-5" />
-              <span class="hidden min-[380px]:inline">{{ $t('nav.learn') }}</span>
+              <span class="hidden sm:inline">{{ $t('nav.learn') }}</span>
             </NavLink>
             <NavLink to="/login" class="btn-login" :aria-label="$t('nav.logIn')">
               <LogIn class="h-5 w-5" />
@@ -285,7 +272,6 @@
                 v-on="
                   isHomePage
                     ? {
-                        search: performSearch,
                         'view-message': viewMessage,
                         'view-thread': viewThread,
                       }
@@ -319,12 +305,10 @@ import {
   LogIn,
   LogOut,
   ChevronDown,
-  Clock4,
   GraduationCap,
   BookmarkCheck,
   Bot,
   Share2,
-  Bell,
   FilePlus,
 } from '@lucide/vue'
 import { ref, onMounted, onBeforeUnmount, watch, computed, nextTick } from 'vue'
@@ -341,15 +325,12 @@ import { resendConfirmation } from '@/api'
 import { Button, DownloadIcon, ExportIcon, ImportIcon, StarsIcon } from '@packages/ui'
 
 import BackgroundComponent from './components/BackgroundComponent.vue'
-import { useGlobalSearchShortcut, useSearchShortcut } from '@/composables/useSearchShortcut'
 import AppFixedBanners from './components/layout/AppFixedBanners.vue'
 import AppMobileNavMenu from './components/layout/AppMobileNavMenu.vue'
-import SearchShortcutSettings from '@/components/layout/SearchShortcutSettings.vue'
 import ButtonThemeSelect from './components/layout/ButtonThemeSelect.vue'
 import LocaleSelect from './components/layout/LocaleSelect.vue'
 import NavLink from './components/NavLink.vue'
-import { normalizeSearchQuery } from '@/utils/searchQueryUtils'
-import { compactQuery, queryStr } from '@/utils/routeQuery'
+import { provideTopbarSearch } from '@/composables/useTopbarSearch'
 import { provideAuth } from './composables/useAuth'
 import { useCollectionsCache } from './composables/useCollectionsCache'
 import { provideError } from './composables/useError'
@@ -359,7 +340,6 @@ import {
 } from './composables/useSuccessToast'
 import { useNotifications } from '@/services/messaging/NotificationService'
 import { useButtonTheme } from './composables/useButtonTheme'
-import { useActivityUnread } from './composables/useActivityUnread'
 import CreateMenu from './components/CreateMenu.vue'
 import LoadingSpinner from './components/LoadingSpinner.vue'
 import PublicDomainNotice from './components/PublicDomainNotice.vue'
@@ -381,6 +361,7 @@ const $t = i18n.t
 const $locale = i18n.locale
 
 const router = useRouter()
+provideTopbarSearch()
 const route = useRoute()
 const routeStageRef = ref<HTMLElement | null>(null)
 
@@ -457,12 +438,9 @@ function metaProps(p: unknown): Record<string, unknown> {
     ? (p as Record<string, unknown>)
     : {}
 }
-const searchQuery = ref('')
-const searchMode = ref('messages')
 const auth = provideAuth()
 const { preload: preloadCollections, clear: clearCollectionsCache } = useCollectionsCache()
 const { initButtonTheme } = useButtonTheme()
-const { hasNewActivity, refresh: refreshActivityBadge } = useActivityUnread()
 const { error, clearError } = provideError()
 const { successToast, clearSuccess } = provideSuccessToast()
 const isMenuOpen = ref(false)
@@ -535,53 +513,6 @@ const triggerPyro = () => {
   pyroTimer = setTimeout(() => {
     showPyro.value = false
   }, 3000)
-}
-
-const { shortcut, hint: searchHint } = useSearchShortcut()
-const focusDictionary = async () => {
-  closeNavMenus()
-  if (!isHomePage.value) {
-    // HomePage focuses the search field when the initial filters finish loading.
-    await router.push({ path: homePath.value, query: { mode: 'dictionary' } })
-    return
-  }
-  if (route.query.mode && !['dictionary', 'semantic'].includes(queryStr(route.query.mode))) {
-    await router.push({ query: { ...route.query, mode: 'dictionary' } })
-    await nextTick()
-  }
-  document.querySelector('.feed-page__body')?.scrollTo({ top: 0, behavior: 'instant' })
-  const input = document.querySelector<HTMLInputElement>('.search-form input[type="text"]')
-  input?.focus()
-  input?.select()
-}
-useGlobalSearchShortcut(focusDictionary)
-
-const handleLogoClick = (event: MouseEvent) => {
-  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
-  event.preventDefault()
-  triggerPyro()
-  void focusDictionary()
-}
-
-const performSearch = ({ query, mode }: { query: string; mode: string }) => {
-  searchQuery.value = normalizeSearchQuery(query) as string
-  searchMode.value = mode
-  updateRouteParams()
-}
-
-const updateRouteParams = () => {
-  router.push({
-    query: compactQuery({
-      ...route.query,
-      q: searchQuery.value || undefined,
-      mode: searchMode.value,
-    }),
-  })
-}
-
-const syncFromRoute = () => {
-  searchQuery.value = normalizeSearchQuery(queryStr(route.query.q)) as string
-  searchMode.value = queryStr(route.query.mode) || 'messages'
 }
 
 const closeNavMenus = () => {
@@ -677,8 +608,6 @@ watch(
   { immediate: true }
 )
 
-watch(() => route.query, syncFromRoute, { deep: true })
-
 // Preload the user's collection list so CollectionWidget opens instantly.
 watch(
   () => [auth.state.isLoading, auth.state.isLoggedIn] as const,
@@ -721,9 +650,6 @@ const removeNavError = router.onError(endNavigation)
 
 onMounted(async () => {
   await router.isReady()
-  // The default Activity listing marks the latest event after its first successful load.
-  if (seoRouteName.value !== 'Activity' || Object.keys(route.query).length)
-    void refreshActivityBadge()
   if (auth.state.isLoading) {
     await new Promise<void>((resolve) => {
       const stop = watch(

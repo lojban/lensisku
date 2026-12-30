@@ -176,7 +176,6 @@
 </template>
 
 <script setup lang="ts">
-import { invalidateActivityFeed } from '@/composables/useActivityFeed'
 import { Input, Select } from '@packages/ui'
 import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -382,7 +381,6 @@ async function submitWiki() {
 
     if (response.data.success) {
       unsaved.reset()
-      invalidateActivityFeed()
       router.push({
         path: localePath(`/wiki/${encodeURIComponent(word.value.trim().replace(/ /g, '_'))}`),
         query: isRedirect.value ? { redirect: 'no' } : {},

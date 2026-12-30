@@ -110,33 +110,56 @@ export function compactQuery(query: Record<string, unknown>): Record<string, str
   return out
 }
 
-export function activityResultQuery(
-  scope: 'dictionary' | 'discussions' | 'wiki' | 'mail',
-  term: string,
-  semantic: boolean,
-  query: LocationQuery,
-  languages: number[]
-) {
-  const dictionary = scope === 'dictionary'
-  return compactQuery({
-    ...(dictionary ? combinedFiltersToQuery(combinedFiltersFromQuery(query)) : {}),
-    langs: dictionary ? csvOrUndefined(languages) : undefined,
-    wave_source: dictionary ? 'definitions' : scope,
-    q: term,
-    semantic: semantic ? 'true' : undefined,
-    sort_by: 'relevance',
-  })
+export type EventMode = 'events' | 'news'
+
+export function eventMode(query: LocationQuery): EventMode | undefined {
+  return query.feed === 'events' || query.feed === 'news' ? query.feed : undefined
 }
 
-// Explicit tab navigation must not auto-redirect an empty dictionary search.
-export function activitySearchTabQuery(current: LocationQuery, previous: LocationQuery) {
-  if (previous.feed === 'search' && previous.q === current.q) return previous
+export function topbarSearchState(home: string, path: string, params: LocationQuery) {
+  const current = path.replace(/\/$/, '')
+  const activity = current === home + '/activity' && !eventMode(params)
+  const onHome = current === home
+  const query = queryStr(params.q)
   return {
-    feed: 'search',
-    q: current.q,
-    ...(current.q ? { scope: 'dictionary' } : {}),
-    ...(current.semantic === 'true' ? { mode: 'semantic' } : {}),
+    activity,
+    submitOnly: !activity && !onHome,
+    query: activity ? query.slice(0, 256) : onHome ? query : '',
+    mode:
+      onHome && (params.mode === 'comments' || params.mode === 'messages')
+        ? 'comments'
+        : 'dictionary',
   }
+}
+
+export type SearchSource =
+  'dictionary' | 'discussions' | 'wiki' | 'mail' | 'comments' | 'jbotcan' | 'freeforums'
+
+/** Source changes start on page one. Dictionary preferences are restored by Home. */
+export function activityResultQuery(
+  scope: SearchSource,
+  term: string,
+  semantic: boolean,
+  activity?: LocationQuery
+) {
+  if (scope === 'dictionary') {
+    return compactQuery({
+      q: term || undefined,
+      scope: term ? undefined : 'dictionary',
+      mode: semantic ? 'semantic' : 'dictionary',
+    })
+  }
+  const sort = queryStr(activity?.sort_by)
+  const browse = ['oldest', 'newest', 'title', 'reverse'].includes(sort)
+  return compactQuery({
+    q: term || undefined,
+    wave_source: scope,
+    group_by_thread: scope !== 'wiki' && activity?.group_by_thread === 'true' ? 'true' : undefined,
+    semantic: term && semantic ? 'true' : undefined,
+    sort_by: browse ? sort : term ? 'relevance' : undefined,
+    from: activity?.from,
+    until: activity?.until,
+  })
 }
 
 export function combinedFiltersToQuery(
