@@ -3,7 +3,7 @@
     <RouterLink
       :to="to"
       :aria-current="active ? 'page' : 'false'"
-      class="ui-tab-button-link ui-choice-link flex-row max-lg:justify-evenly max-lg:gap-0.5 max-lg:px-0.5 max-[479px]:text-[11px]"
+      class="ui-tab-button-link ui-choice-link flex-row max-lg:justify-start max-lg:gap-2 max-lg:px-2 min-[400px]:max-[540px]:gap-1 min-[400px]:max-[540px]:px-1 max-[479px]:text-[11px]"
       :title="label"
     >
       <component
@@ -12,7 +12,7 @@
         aria-hidden="true"
         class="size-5 shrink-0 max-[479px]:size-4 lg:hidden"
       />
-      <span class="flex min-w-0 flex-col items-center lg:flex-row lg:gap-1">
+      <span class="flex min-w-0 flex-col items-start lg:flex-row lg:items-center lg:gap-1">
         <span class="max-w-full truncate">{{ label }}</span>
         <span
           v-if="count !== undefined"
