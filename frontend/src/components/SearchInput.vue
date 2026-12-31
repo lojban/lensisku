@@ -9,6 +9,7 @@ const { t } = useI18n()
 const attrs = useAttrs()
 
 const props = defineProps({
+  alwaysShowClear: Boolean,
   maxlength: { type: Number, default: undefined },
   ariaLabel: { type: String, default: '' },
   modelValue: {
@@ -64,6 +65,8 @@ const query = computed({
   set: (value: string) => emit('update:modelValue', normalizeSearchQuery(value) as string),
 })
 
+const showClear = computed(() => props.alwaysShowClear || query.value.length > 0)
+
 const mode = computed({
   get: () => props.modeValue,
   set: (value: string | number) => emit('update:modeValue', String(value)),
@@ -75,8 +78,13 @@ function onKeyup(e: KeyboardEvent) {
   }
 }
 
-function onClear() {
-  query.value = ''
+function onClear(event: MouseEvent) {
+  if (props.alwaysShowClear && event.currentTarget instanceof HTMLElement) {
+    // Let the native change event commit before clearing the model.
+    blur()
+    event.currentTarget.blur()
+  }
+  if (query.value) query.value = ''
   emit('clear')
 }
 
@@ -119,7 +127,7 @@ defineExpose({ focus, blur })
         :class="{
           'rounded-l-none': joinedLeft,
           'rounded-r-none': joinedRight,
-          '!pr-10': query.length > 0 || isLoading,
+          '!pr-10': showClear || isLoading,
         }"
         @keyup.enter="onKeyup"
       />
@@ -129,7 +137,7 @@ defineExpose({ focus, blur })
         class="search-input-placeholder-fade"
         :class="{
           'rounded-r-none': joinedRight,
-          'search-input-placeholder-fade--trailing': isLoading,
+          'search-input-placeholder-fade--trailing': showClear || isLoading,
         }"
         aria-hidden="true"
       />
@@ -140,11 +148,12 @@ defineExpose({ focus, blur })
           aria-hidden="true"
         />
         <IconButtonGhost
-          v-else-if="query"
+          v-else-if="showClear"
           :title="t('components.searchInput.clearAria')"
           class="!h-8 !w-8"
           compact
           :aria-label="t('components.searchInput.clearAria')"
+          @mousedown="!query && $event.preventDefault()"
           @click="onClear"
         >
           <X class="h-4 w-4" />

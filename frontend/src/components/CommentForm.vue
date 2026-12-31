@@ -47,7 +47,7 @@
                 :aria-label="t('components.editorToolbar.visual')"
                 @pointerdown.prevent="toggleRawMode"
               >
-                <span class="milkdown-icon" v-html="sourceToolbarIcon" />
+                <SourceToolbarIcon />
               </button>
             </div>
             <Button
@@ -97,7 +97,7 @@ import {
   attachTopBarToggle,
   crepeToolbarFeatures,
   placeHeadingLast,
-  sourceToolbarIcon,
+  SourceToolbarIcon,
 } from '@/utils/crepeToolbar'
 
 const { t } = useI18n()

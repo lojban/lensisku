@@ -1,8 +1,9 @@
 <template>
-  <div class="search-form max-w-3xl mx-auto w-full">
+  <div ref="form" class="search-form max-w-3xl mx-auto w-full">
     <SearchInput
       ref="searchInput"
       :model-value="query"
+      :always-show-clear="allSources && focused"
       :aria-label="getPlaceholder"
       :placeholder="allSources && narrow ? t('activityFeed.search') : getPlaceholder"
       :maxlength="activity ? 256 : undefined"
@@ -16,7 +17,7 @@
 
 <script setup lang="ts">
 import { computed, ref, watch, onBeforeUnmount } from 'vue'
-import { useMediaQuery } from '@vueuse/core'
+import { useFocusWithin, useMediaQuery } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import SearchInput from '@/components/SearchInput.vue'
 import { useTopbarDraft } from '@/composables/useTopbarSearch'
@@ -35,6 +36,8 @@ const props = defineProps({
 const emit = defineEmits(['search'])
 
 const draft = props.allSources ? useTopbarDraft() : undefined
+const form = ref<HTMLElement | null>(null)
+const { focused } = useFocusWithin(form)
 const narrow = useMediaQuery('(max-width: 519px)')
 const searchInput = ref<InstanceType<typeof SearchInput> | null>(null)
 const query = ref(normalizeSearchQuery(props.initialQuery))
@@ -85,7 +88,7 @@ function handleSearch() {
 }
 
 function handleClear() {
-  if (props.allSources && window.matchMedia('(width < 1024px)').matches) {
+  if (props.allSources) {
     searchInput.value?.blur()
     return
   }

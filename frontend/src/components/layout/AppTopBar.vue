@@ -101,16 +101,17 @@ defineExpose({ menu })
 </script>
 
 <style scoped>
-@media (width < 1024px) {
-  .topbar-actions {
-    display: grid;
-    grid-template-columns: 1fr;
-    transition:
-      grid-template-columns 200ms,
-      opacity 200ms,
-      visibility 200ms;
-  }
+.topbar-actions,
+:deep(.topbar-links) {
+  display: grid;
+  grid-template-columns: 1fr;
+  transition:
+    grid-template-columns 200ms,
+    opacity 200ms,
+    visibility 200ms;
+}
 
+@media (width < 1024px) {
   .search-form:focus-within ~ .topbar-actions {
     grid-template-columns: 0fr;
     overflow: clip;
@@ -120,8 +121,17 @@ defineExpose({ menu })
   }
 }
 
+.search-form:focus-within ~ :deep(nav .topbar-links) {
+  grid-template-columns: 0fr;
+  overflow: clip;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .topbar-actions {
+  .topbar-actions,
+  :deep(.topbar-links) {
     transition: none;
   }
 }

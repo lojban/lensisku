@@ -1658,7 +1658,7 @@ export default {
           '@apply bg-slate-50': {},
         },
         '.ui-tab-button': {
-          '@apply flex min-w-0 items-center border border-slate-400 text-slate-700 hover:border-blue-500':
+          '@apply flex min-w-0 items-center border border-slate-300 text-slate-700 hover:border-blue-500':
             {},
           '&.ui-tab-button--active': {
             '@apply border-blue-800 bg-blue-700 text-white': {},

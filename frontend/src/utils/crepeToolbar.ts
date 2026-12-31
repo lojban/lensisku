@@ -1,4 +1,5 @@
 import { Crepe } from '@milkdown/crepe'
+import { h } from 'vue'
 
 /** Fixed toolbar. The slash menu and block handles stay off. */
 export const crepeToolbarFeatures = {
@@ -22,9 +23,19 @@ function looksLikeHost(value: string): boolean {
 const TOP_BAR_LINE = 44
 
 /** Document icon for the raw-source toolbar control. */
-export const sourceToolbarIcon = `
+const sourceIconPath =
+  'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zm1 7V3.5L19.5 9H15zM8 12h8v1.5H8V12zm0 3h8v1.5H8V15z'
+
+export function SourceToolbarIcon() {
+  return h('span', { class: 'milkdown-icon', 'aria-hidden': 'true' }, [
+    h('svg', { width: 24, height: 24, viewBox: '0 0 24 24' }, [h('path', { d: sourceIconPath })]),
+  ])
+}
+
+// Crepe's toolbar API takes an SVG string.
+const sourceToolbarIcon = `
 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
-  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zm1 7V3.5L19.5 9H15zM8 12h8v1.5H8V12zm0 3h8v1.5H8V15z"/>
+  <path d="${sourceIconPath}"/>
 </svg>`
 
 type SourceToolbarBuilder = {

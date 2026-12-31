@@ -10,7 +10,7 @@
             :disabled="disabled"
             @pointerdown.prevent="toggleRawMode"
           >
-            <span class="milkdown-icon" v-html="sourceToolbarIcon" />
+            <SourceToolbarIcon />
           </button>
         </div>
       </div>
@@ -45,7 +45,7 @@ import {
   crepeToolbarFeatures,
   placeHeadingLast,
   resolveEditorHref,
-  sourceToolbarIcon,
+  SourceToolbarIcon,
 } from '@/utils/crepeToolbar'
 
 const props = withDefaults(
