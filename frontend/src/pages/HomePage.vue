@@ -8,6 +8,7 @@
         :active="
           showTrendingHome ? 'events' : searchMode === 'comments' ? 'discussions' : 'dictionary'
         "
+        :active-loading="isLoading"
         :dictionary-count="isLoading || error ? undefined : total"
       />
       <ActivityFeed v-if="showTrendingHome" :mode="preferredEventMode" />

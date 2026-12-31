@@ -8,6 +8,7 @@
       :label="item.label"
       :icon="item.icon"
       :count="item.key === 'events' ? undefined : (item.count?.toLocaleString(locale) ?? '')"
+      :count-loading="item.count == null && loadingCount(item.key, item.active)"
       :menu-label="t('wiki.discussions')"
     >
       <template v-if="item.key === 'discussions'" #menu>
@@ -76,6 +77,7 @@ const props = defineProps<{
   active?: SearchSource | 'events'
   dictionaryCount?: number
   activeCount?: number
+  activeLoading?: boolean
   semantic?: boolean
   rankedCounts?: Record<string, number>
   from?: string
@@ -91,6 +93,7 @@ const counts = ref<Record<string, number>>({})
 const mixed = ref<Record<string, number>>({})
 const dictionary = ref<number>()
 const failed = ref(false)
+const loadingTotals = ref(true)
 const retry = ref(0)
 const activity = computed(
   () => route.path.replace(/\/$/, '') === localePath('/activity') && !eventMode(route.query)
@@ -124,6 +127,13 @@ const useRanking = computed(
       props.semantic ||
       !['newest', 'oldest', 'title', 'reverse'].includes(String(route.query.sort_by)))
 )
+function loadingCount(key: (typeof sources)[number]['key'], active: boolean) {
+  if (key === 'events') return false
+  if (active && (activity.value || key === 'dictionary')) return props.activeLoading
+  if (key !== 'dictionary' && useRanking.value && props.rankedCounts) return props.activeLoading
+  return loadingTotals.value
+}
+
 function countFor(key: (typeof sources)[number]['key'], active: boolean) {
   if (active && activity.value) return props.activeCount
   if (key === 'dictionary')
@@ -243,6 +253,7 @@ onMounted(() => {
       useRanking,
     ],
     async (_, __, cleanup) => {
+      loadingTotals.value = true
       failed.value = false
       counts.value = {}
       mixed.value = {}
@@ -272,7 +283,9 @@ onMounted(() => {
           })
         )
       const results = await Promise.allSettled(requests)
-      if (!signal.aborted) failed.value = results.some((result) => result.status === 'rejected')
+      if (signal.aborted) return
+      loadingTotals.value = false
+      failed.value = results.some((result) => result.status === 'rejected')
     },
     { immediate: true }
   )
@@ -283,9 +296,15 @@ onMounted(() => {
 .source-strip {
   grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr) minmax(0, 1.36fr) minmax(0, 0.8fr);
 }
-@media (max-width: 539px) {
+@media (width < 1024px) {
   .source-strip {
-    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1fr);
+    grid-template-columns: repeat(4, minmax(0, auto));
+  }
+}
+@media (width < 400px) {
+  .source-strip {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 </style>

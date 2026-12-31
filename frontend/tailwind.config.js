@@ -1667,13 +1667,9 @@ export default {
         '.ui-tab-button-link': {
           '@apply flex min-h-10 min-w-0 flex-1 items-center justify-center gap-1 px-1 text-xs font-medium !text-inherit sm:text-sm':
             {},
-          '@media (max-width: 539px)': {
-            '@apply flex-col gap-0 px-0.5': {},
-          },
         },
         '.ui-tab-count': {
-          '@apply h-4 w-[8ch] max-w-full shrink-0 text-center text-xs tabular-nums text-blue-900':
-            {},
+          '@apply h-4 w-[8ch] max-w-full text-center text-xs tabular-nums text-blue-900': {},
         },
         '.ui-tab-button-menu': {
           '@apply flex h-10 w-9 items-center justify-center rounded-r-lg border-l border-slate-400 max-[539px]:w-7':

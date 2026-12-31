@@ -3,14 +3,28 @@
     <RouterLink
       :to="to"
       :aria-current="active ? 'page' : 'false'"
-      class="ui-tab-button-link ui-choice-link"
+      class="ui-tab-button-link ui-choice-link flex-row max-lg:justify-evenly max-lg:gap-0.5 max-lg:px-0.5 max-[479px]:text-[11px]"
       :title="label"
     >
-      <component :is="icon" v-if="icon" aria-hidden="true" class="size-5 shrink-0 lg:hidden" />
-      <span :class="icon ? 'sr-only lg:not-sr-only lg:truncate' : 'truncate'">{{ label }}</span>
-      <span v-if="count !== undefined" class="ui-tab-count" :class="{ invisible: count === '' }">{{
-        count
-      }}</span>
+      <component
+        :is="icon"
+        v-if="icon"
+        aria-hidden="true"
+        class="size-5 shrink-0 max-[479px]:size-4 lg:hidden"
+      />
+      <span class="flex min-w-0 flex-col items-center lg:flex-row lg:gap-1">
+        <span class="max-w-full truncate">{{ label }}</span>
+        <span
+          v-if="count !== undefined"
+          class="ui-tab-count shrink-0 max-[479px]:w-[7ch] max-[479px]:text-[11px]"
+          :aria-hidden="count === ''"
+          :class="{
+            'skeleton-pulse bg-slate-200': count === '' && countLoading,
+            invisible: count === '' && !countLoading,
+          }"
+          >{{ count }}</span
+        >
+      </span>
     </RouterLink>
     <ToolbarSelectDropdown v-if="$slots.menu">
       <template #trigger="{ open }">
@@ -21,7 +35,12 @@
           aria-haspopup="menu"
           :aria-expanded="open"
         >
-          <ChevronDown class="size-4" aria-hidden="true" />
+          <ExpandChevron
+            class="size-4"
+            :class="{ '[--chevron-pulse-color:currentColor]': active }"
+            :expanded="open"
+            pulse
+          />
         </button>
       </template>
       <slot name="menu" />
@@ -32,7 +51,7 @@
 <script setup lang="ts">
 import type { Component } from 'vue'
 import { RouterLink, type RouteLocationRaw } from 'vue-router'
-import { ChevronDown } from '@lucide/vue'
+import ExpandChevron from './ExpandChevron.vue'
 import ToolbarSelectDropdown from './ToolbarSelectDropdown.vue'
 
 defineProps<{
@@ -42,6 +61,7 @@ defineProps<{
   icon?: Component
   /** Pass a formatted count, an empty string to reserve space, or omit the badge. */
   count?: string
+  countLoading?: boolean
   menuLabel?: string
 }>()
 </script>

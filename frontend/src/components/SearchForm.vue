@@ -85,6 +85,10 @@ function handleSearch() {
 }
 
 function handleClear() {
+  if (props.allSources && window.matchMedia('(width < 1024px)').matches) {
+    searchInput.value?.blur()
+    return
+  }
   searchInput.value?.focus()
 }
 

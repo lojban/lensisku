@@ -22,11 +22,11 @@
     v-else
     class="comment-item bg-white border rounded-lg p-3 my-2 hover:border-blue-300 transition-colors min-w-48"
   >
-    <div class="flex flex-col md:flex-row justify-between gap-2">
-      <div class="space-x-2">
+    <div class="flex flex-col gap-2">
+      <div class="flex flex-wrap items-center gap-x-2 gap-y-1 [overflow-wrap:anywhere]">
         <span
           :class="getTypeClass(change.change_type)"
-          class="inline-block px-2 py-1 text-xs font-medium rounded-full mb-2"
+          class="inline-block px-2 py-1 text-xs font-medium rounded-full"
         >
           {{
             change.change_type === 'wiki' && change.source === 'imported'
@@ -43,52 +43,59 @@
             :link-local="change.change_type !== 'message' && change.change_type !== 'wiki'"
           />
         </span>
-        <div class="text-sm">
-          <RouterLink
-            :to="localePath(getChangeLink(change))"
-            class="font-medium text-blue-600 hover:text-blue-800 hover:underline flex items-center"
+        <span v-if="sourceLanguage && !targetLanguage" class="ml-auto text-xs text-gray-600">
+          {{ sourceLanguage }}
+        </span>
+      </div>
+      <div class="text-sm">
+        <RouterLink
+          :to="localePath(getChangeLink(change))"
+          class="font-medium text-blue-600 hover:text-blue-800 hover:underline flex items-center [overflow-wrap:anywhere]"
+        >
+          <template v-if="change.change_type === 'comment' && !change.word">
+            <MessageCircle class="h-4 w-4 mr-1" />
+            <span>{{ t('recentChanges.commentFallback') }}</span>
+          </template>
+          <span v-else>{{ change.word }}</span>
+        </RouterLink>
+        <div
+          v-if="sourceLanguage && targetLanguage"
+          dir="ltr"
+          class="mt-1 flex items-center gap-1.5 text-xs text-gray-600 [overflow-wrap:anywhere]"
+        >
+          <bdi
+            ><span class="sr-only">{{ t('exportPairs.fromLanguage') }} </span
+            >{{ sourceLanguage }}</bdi
           >
-            <template v-if="change.change_type === 'comment' && !change.word">
-              <MessageCircle class="h-4 w-4 mr-1" />
-              <span>{{ t('recentChanges.commentFallback') }}</span>
-            </template>
-            <span v-else>{{ change.word }}</span>
-            <span
-              v-if="
-                change.source_language_tag && ['definition', 'valsi'].includes(change.change_type)
-              "
-              class="ml-2 text-xs font-normal text-gray-600"
-            >
-              {{ change.source_language_name || change.source_language_tag }}
-            </span>
-          </RouterLink>
-          <span
-            v-if="change.language_name && change.change_type === 'definition'"
-            class="italic text-gray-600"
+          <ArrowRight class="size-4 shrink-0" aria-hidden="true" />
+          <bdi
+            ><span class="sr-only">{{ t('exportPairs.toLanguage') }} </span
+            >{{ targetLanguage }}</bdi
           >
-            {{ t('recentChanges.in', { language: changeLanguage }) }}
-          </span>
-          <DefinitionDiff
-            v-if="change.change_type === 'definition' || change.change_type === 'wiki'"
-            :eager="eager"
-            :changes="change.diff?.changes"
-            :source-tag="change.source_language_tag"
-          />
+        </div>
+        <span v-else-if="targetLanguage" class="italic text-gray-600">
+          {{ t('recentChanges.in', { language: targetLanguage }) }}
+        </span>
+        <DefinitionDiff
+          v-if="change.change_type === 'definition' || change.change_type === 'wiki'"
+          :eager="eager"
+          :changes="change.diff?.changes"
+          :source-tag="change.source_language_tag"
+        />
 
-          <div
-            v-else-if="
-              (change.change_type === 'message' || change.change_type === 'wiki') && change.content
+        <div
+          v-else-if="
+            (change.change_type === 'message' || change.change_type === 'wiki') && change.content
+          "
+          class="prose prose-sm max-w-none text-gray-700 mb-3"
+        >
+          <LazyMathJax
+            :eager="eager"
+            :content="
+              typeof change.content === 'string' ? change.content : String(change.content ?? '')
             "
-            class="prose prose-sm max-w-none text-gray-700 mb-3"
-          >
-            <LazyMathJax
-              :eager="eager"
-              :content="
-                typeof change.content === 'string' ? change.content : String(change.content ?? '')
-              "
-              :enable-markdown="true"
-            />
-          </div>
+            :enable-markdown="true"
+          />
         </div>
       </div>
     </div>
@@ -97,7 +104,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { MessageCircle } from '@lucide/vue'
+import { ArrowRight, MessageCircle } from '@lucide/vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { getTypeClass } from '@/utils/wordTypeUtils'
@@ -124,7 +131,14 @@ const props = defineProps({
   },
 })
 
-const changeLanguage = computed(() => {
+const sourceLanguage = computed(() => {
+  const c = props.change
+  if (!['definition', 'valsi'].includes(c.change_type)) return
+  return c.source_language_name || c.source_language_tag
+})
+
+const targetLanguage = computed(() => {
+  if (props.change.change_type !== 'definition') return
   const c = props.change
   if (locale.value === 'jbo') {
     return c.language_lojban_name || c.language_name

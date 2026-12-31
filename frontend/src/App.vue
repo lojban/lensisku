@@ -723,7 +723,7 @@ onBeforeUnmount(() => {
 </script>
 
 <style lang="postcss">
-.app-header-bar :is(button, a, select, summary, input):focus-visible {
+.app-header-bar :is(button, a, select, summary, input:not([data-live-search])):focus-visible {
   outline: 2px solid #1d4ed8;
   outline-offset: 2px;
 }

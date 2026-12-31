@@ -120,17 +120,11 @@
             @click="toggleExpanded"
           >
             <template #icon>
-              <span
-                class="inline-flex shrink-0"
-                :class="{ 'filters-expand-chevron-pulse': shouldPulseExpandChevron }"
-              >
-                <ChevronDown
-                  class="h-5 w-5 shrink-0 transition-transform duration-200"
-                  :class="{ 'rotate-180': expanded }"
-                  :stroke-width="2"
-                  aria-hidden="true"
-                />
-              </span>
+              <ExpandChevron
+                class="size-5"
+                :expanded="expanded"
+                :pulse="shouldPulseExpandChevron"
+              />
             </template>
           </Button>
         </div>
@@ -365,10 +359,11 @@
 </template>
 
 <script setup lang="ts">
-import { ChevronDown, X } from '@lucide/vue'
+import { X } from '@lucide/vue'
 import {
   Button,
   Checkbox,
+  ExpandChevron,
   IconButtonGhost,
   Input,
   MultiSelectDropdown,
@@ -1385,15 +1380,6 @@ watch(
   animation: filtersExpandBorderPulse 1.4s ease-in-out infinite;
 }
 
-.filters-expand-chevron-pulse {
-  color: rgb(8 145 178);
-  animation: filtersExpandChevronPulse 1.2s ease-in-out infinite;
-}
-
-.filters-expand-chevron-pulse svg {
-  color: inherit;
-}
-
 @keyframes filtersExpandBorderPulse {
   0%,
   100% {
@@ -1406,19 +1392,6 @@ watch(
     border-color: rgb(6 182 212);
     background-color: rgb(207 250 254 / 0.7);
     box-shadow: 0 0 0 3px rgb(6 182 212 / 0.35);
-  }
-}
-
-@keyframes filtersExpandChevronPulse {
-  0%,
-  100% {
-    opacity: 0.45;
-    transform: scale(1);
-  }
-
-  50% {
-    opacity: 1;
-    transform: scale(1.28);
   }
 }
 </style>

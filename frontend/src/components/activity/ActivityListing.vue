@@ -4,6 +4,7 @@
       :active="source === 'definitions' ? 'dictionary' : source"
       :term="term.trim()"
       :semantic="semantic"
+      :active-loading="busy"
       :active-count="busy || failed ? undefined : total"
       :ranked-counts="reuseCounts ? rankedCounts : undefined"
       :from="boundary(from)"

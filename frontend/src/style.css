@@ -4,7 +4,7 @@
 
 @layer components {
   .source-title {
-    @apply text-lg font-bold text-gray-800 sm:text-2xl;
+    @apply text-base font-bold text-gray-800 sm:text-xl;
   }
 
   /* Keep the check inside the content layer so Aqua can draw its gloss. */

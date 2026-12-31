@@ -86,7 +86,11 @@ function focus() {
   inputRef.value?.focus()
 }
 
-defineExpose({ focus })
+function blur() {
+  inputRef.value?.input?.blur()
+}
+
+defineExpose({ focus, blur })
 </script>
 
 <template>
