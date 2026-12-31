@@ -1,12 +1,12 @@
 <template>
   <dialog
     ref="dialog"
-    class="rounded-xl p-5 max-w-sm w-[calc(100%-2rem)] border shadow-xl backdrop:bg-black/40"
+    class="ui-window rounded-xl p-5 max-w-sm w-[calc(100%-2rem)] border shadow-xl backdrop:bg-black/40"
     aria-labelledby="unsaved-title"
     aria-describedby="unsaved-description"
     @cancel.prevent="resolveUnsavedPrompt(false)"
   >
-    <h2 id="unsaved-title" class="text-lg font-semibold text-gray-900">
+    <h2 id="unsaved-title" class="ui-window-title text-lg font-semibold text-gray-900">
       {{ t('creation.unsavedTitle') }}
     </h2>
     <p id="unsaved-description" class="mt-3 text-sm text-gray-700">{{ t('creation.unsaved') }}</p>

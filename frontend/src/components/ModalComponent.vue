@@ -6,10 +6,10 @@
       @click="close"
     >
       <div
-        class="bg-white rounded-lg max-w-2xl w-full p-3 sm:p-5 max-h-[90vh] flex flex-col overflow-hidden"
+        class="ui-window bg-white rounded-lg max-w-2xl w-full p-3 sm:p-5 max-h-[90vh] flex flex-col overflow-hidden"
         @click.stop
       >
-        <div class="mb-4 flex shrink-0 items-center justify-between">
+        <div class="ui-window-title mb-4 flex shrink-0 items-center justify-between">
           <h3 class="text-lg font-medium select-none">{{ title }}</h3>
           <Button variant="neutral" class="text-gray-400 hover:text-gray-600" @click="close">
             <span class="text-xl font-medium">

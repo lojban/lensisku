@@ -1,7 +1,7 @@
 <template>
   <div
     v-show="show"
-    class="fixed lg:hidden top-12 max-h-[calc(100dvh-3rem)] overflow-y-auto left-0 right-0 bg-white shadow-md py-2 space-y-2 z-50"
+    class="app-nav-drawer fixed lg:hidden top-12 max-h-[calc(100dvh-3rem)] overflow-y-auto left-0 right-0 bg-white shadow-md py-2 space-y-2 z-50"
   >
     <div class="nav-menu-grid">
       <NavLink to="/lingo/courses" class="mobile-nav-row" @click="$emit('close')">

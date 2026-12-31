@@ -420,12 +420,12 @@ export function buildAquaButtonGroupLayer() {
      * `.btn-group-forced`.
      */
     '.btn-group': {
-      /* Same inset as `.shadow-bounds` — keep the pill shadow inside any overflow ancestor. */
-      '@apply flex flex-wrap gap-2 min-w-0 overflow-visible px-3 pt-1 pb-3': {},
+      /* Equal shadow gutters keep grouped controls centered beside standalone buttons. */
+      '@apply flex flex-wrap items-center gap-2 min-w-0 overflow-visible px-3 py-2': {},
     },
     /** Fused segment control at every breakpoint (spacing + item joins; use where wrapping must stay one bar). */
     '.btn-group-forced': {
-      '@apply gap-0 overflow-visible px-3 pt-1 pb-3': {},
+      '@apply items-center gap-0 overflow-visible px-3 py-2': {},
       [`& > :nth-child(1 of ${list})`]: {
         '@apply rounded-l-full': {},
       },
@@ -482,5 +482,301 @@ export function buildAquaToggleSwitchThemeRules() {
       boxShadow:
         '0 0.12em 0.25em rgba(0, 0, 0, 0.35), 0 0 0.05em rgba(0, 0, 0, 0.2), inset 0 0.1em 0.15em rgba(255, 255, 255, 0.85)',
     },
+  }
+}
+
+const aquaBlueSurface = {
+  background: 'linear-gradient(#b6d2ed, #8ebbe8 35%, #63a1df 36%, #b9edff)',
+  borderColor: '#5397e7 #5397e7 #70acf3',
+  boxShadow: '0 2px 3px #0003, inset 0 4px 3px -2px #fffd, inset 0 0 3px #164c88aa',
+}
+
+/** Cheetah GTK notebook surfaces and linked buttons for route selectors. */
+export function buildAquaChoiceThemeRules() {
+  const raised = {
+    color: '#000',
+    background: 'linear-gradient(#f5f5f5 40%, #fff 75%)',
+    borderColor: '#bbb #aaa #848484',
+    boxShadow: '0 2px 3px #0003, inset 0 6px 3px -2px white, inset 0 0 3px #0003',
+    '&:hover': { borderColor: '#6984a0' },
+  }
+  return {
+    'ui-tab-bar': {
+      gap: '3px',
+      background: '#f5f5f5',
+      borderColor: '#bbb #aaa #848484',
+      borderRadius: '9px',
+      boxShadow: 'inset 0 1px white, 0 1px 3px #0003',
+    },
+    'ui-tab-button': {
+      ...raised,
+      borderRadius: '6px',
+      background: 'linear-gradient(#d0d0d0 40%, #fff)',
+      '&.ui-tab-button--active, &:has(> .ui-tab-button-link:active)': aquaBlueSurface,
+    },
+    'ui-tab-count': {
+      background: 'transparent',
+      color: '#14365a',
+      '&.skeleton-pulse': { background: '#23466a33' },
+    },
+    'ui-tab-button-menu': {
+      borderColor: '#0004',
+      '&:hover, &[aria-expanded="true"]': { background: '#21589d26' },
+    },
+    'ui-choice-group': {
+      background: 'transparent',
+      border: 'none',
+      padding: '4px 0',
+      '& > .ui-choice-link': {
+        ...raised,
+        borderWidth: '1px',
+        borderRadius: '0',
+        paddingBlock: '4px',
+        '&:first-child': { borderRadius: '4px 0 0 4px' },
+        '&:last-child': { borderRadius: '0 4px 4px 0' },
+        '&:not(:first-child)': { marginInlineStart: '-1px' },
+        '&[aria-current="page"], &:active': { ...aquaBlueSurface, zIndex: '1' },
+        '&:focus-visible': { outline: '2px solid #185bb0', outlineOffset: '2px', zIndex: '2' },
+      },
+    },
+  }
+}
+
+const aquaMenuHighlight = {
+  background: 'linear-gradient(#3475c6, #205eb8 52%, #174eaa)',
+  color: 'white',
+  textShadow: '0 1px 1px #123769',
+}
+
+/** Cheetah's 5px menu stripes under an AquaOS-style translucent popover. */
+export function buildAquaDropdownThemeRules() {
+  const panel = {
+    backgroundColor: 'rgb(255 255 255 / 94%)',
+    backgroundImage: 'linear-gradient(transparent 35%, #61758c1a 40% 64%, transparent 85%)',
+    backgroundSize: '100% 5px',
+    backdropFilter: 'blur(12px)',
+    borderColor: '#8b94a0',
+    borderRadius: '4px 4px 8px 8px',
+    boxShadow: 'inset 0 1px white, 0 2px 4px #0002, 0 9px 18px #14233b40',
+  }
+  return {
+    'dropdown-menu-panel': {
+      ...panel,
+      paddingInline: '0',
+      '& [role="menuitemradio"]:enabled:is(:hover, :focus-visible)': aquaMenuHighlight,
+    },
+    'dropdown-menu-item': {
+      '&[aria-pressed="true"]': { backgroundColor: '#cde4ff' },
+      '&:enabled:is(:hover, :focus-visible, :active)': aquaMenuHighlight,
+      '&:focus-visible': { outline: '1px solid #082f77', outlineOffset: '-1px' },
+      '&:disabled': { color: '#707070', background: 'transparent' },
+    },
+    'dropdown-menu-separator': {
+      borderColor: '#b5bcc6',
+      boxShadow: '0 1px white',
+    },
+    'dropdown-floating-panel': {
+      ...panel,
+      '& [role="option"][aria-selected="true"] > label': { backgroundColor: '#deedff' },
+      '& label:has(> input:enabled):is(:hover, :focus-within)': {
+        background: 'linear-gradient(#deefff, #b6d7ff)',
+      },
+    },
+    'dropdown-trigger[aria-expanded="true"]': {
+      borderColor: '#3675bc',
+      background: 'linear-gradient(#c9e2ff, #f8fcff)',
+    },
+  }
+}
+
+/** Cheetah window and study controls, with AquaOS Finder and QuickTime finishes. */
+export function buildAquaWidgetThemeRules() {
+  const metal = 'linear-gradient(#fff, #edf0f4 48%, #d2d7de 51%, #f5f6f7)'
+  const sidebar = {
+    background: 'repeating-linear-gradient(#edf4fc 0 2px, #e1ebf7 2px 4px)',
+    borderColor: '#98aac1',
+    boxShadow: 'inset 0 1px white, 0 4px 12px #20304730',
+  }
+  const current = {
+    background: 'linear-gradient(#467fc7, #215aab)',
+    color: 'white',
+    borderColor: '#2c5e9f',
+    textShadow: '0 1px #183e77',
+  }
+  const frame = {
+    background: '#fafbfc',
+    border: '1px solid #87909a',
+    borderRadius: '9px',
+    boxShadow: '0 12px 35px #0f172a55, 0 2px 6px #0003, inset 0 1px white',
+  }
+  const title = {
+    background: metal,
+    borderBottom: '1px solid #99a2ad',
+    color: '#202733',
+    textShadow: '0 1px white',
+    boxShadow: 'inset 0 1px white, 0 1px white',
+  }
+  const segments = {
+    '& > button': {
+      background: metal,
+      color: '#202935',
+      border: '1px solid #939da9',
+      borderRadius: '0',
+      boxShadow: 'inset 0 1px white, 0 1px 2px #0002',
+      '&::before, &::after': { display: 'none' },
+      '&:first-child': { borderRadius: '5px 0 0 5px' },
+      '&:last-child': { borderRadius: '0 5px 5px 0' },
+      '& + button': { marginInlineStart: '-1px' },
+      '&:hover': { borderColor: '#3978bd', zIndex: '1' },
+      '&:is([aria-selected="true"], [aria-pressed="true"], :active)': {
+        color: '#09264c',
+        background: 'linear-gradient(#a8d1ff, #74adeb 48%, #67a4e6 51%, #c1eeff)',
+        borderColor: '#5397e7',
+        boxShadow: 'inset 0 1px 3px #22558b66',
+        zIndex: '1',
+      },
+      '&:focus-visible': { outline: '2px solid #184f98', outlineOffset: '-2px', zIndex: '2' },
+    },
+  }
+  return {
+    'search-form': {
+      '& input[data-live-search]': {
+        borderColor: '#9daab8',
+        boxShadow: 'inset 0 2px 4px #10274630, 0 1px white',
+        '&:focus': {
+          borderColor: '#3674bd',
+          boxShadow: 'inset 0 1px 3px #19345633, 0 0 0 3px #72baff80',
+        },
+        '&::placeholder': { color: '#64748b' },
+      },
+      '& .input-field-leading-icon': { color: '#47617c' },
+    },
+    'app-nav-drawer': sidebar,
+    'nav-dropdown-sheet': sidebar,
+    'mobile-nav-row': {
+      paddingInline: '0.5rem',
+      color: '#15263b',
+      transition: 'none',
+      '&:is(:hover, :focus-visible, .nav-link-active)': aquaMenuHighlight,
+    },
+    'lingo-sidebar-rail': {
+      ...sidebar,
+      '& :is(.lingo-btn--sidebar-active, .lingo-btn--sidebar-course-active)': {
+        ...current,
+        '& .lingo-sidebar-course__desc': { color: 'white' },
+      },
+    },
+    'ui-window': {
+      ...frame,
+      '--window-pad': '1rem',
+      padding: 'var(--window-pad)',
+      '& > form': { padding: 0 },
+      '& .ui-window-title': {
+        '@apply not-sr-only': {},
+        ...title,
+        margin: 'calc(-1 * var(--window-pad)) calc(-1 * var(--window-pad)) 0.875rem',
+        padding: '0.5rem var(--window-pad)',
+        borderRadius: '8px 8px 0 0',
+        fontWeight: '600',
+        textAlign: 'center',
+      },
+    },
+    'auth-window.ui-window': {
+      '--window-pad': 'clamp(1rem, 5vw, 2rem)',
+      background: 'repeating-linear-gradient(#fbfcfe 0 2px, #f1f4f8 2px 4px)',
+      '& .ui-window-title': {
+        alignSelf: 'stretch',
+        marginBottom: 'var(--window-pad)',
+        fontSize: '1.125rem',
+        lineHeight: '1.5',
+        background: `repeating-linear-gradient(90deg, #fff2 0 1px, transparent 1px 3px), ${metal}`,
+      },
+      '& label': { color: '#202936', textShadow: '0 1px white' },
+      '& .input-field': {
+        borderRadius: '4px',
+        borderColor: '#8b94a0 #aeb6bf #c1c8ce',
+        boxShadow: 'inset 0 2px 3px #16263730, 0 1px white',
+        color: '#121a25',
+        '&::placeholder': { color: '#657184' },
+        '&:focus': {
+          zIndex: 'auto',
+          borderColor: '#3674bd',
+          boxShadow: 'inset 0 2px 3px #16263726, 0 0 0 3px #66a5f080',
+        },
+        '&:user-invalid': { borderColor: '#b42318' },
+      },
+      '& :is(.input-field-trailing-icon, .input-field-password-toggle)': {
+        color: '#52657b',
+      },
+      '& :is(button, a):focus-visible': { outline: '2px solid #185bb0', outlineOffset: '2px' },
+      '& :is(button[type="submit"], .auth-social-stack button)': {
+        // Keep Button's large minimum height, but allow long provider labels to wrap.
+        height: 'auto !important',
+        paddingBlock: '0.375rem',
+        background: metal,
+        color: '#162338',
+        border: '1px solid #939da9',
+        boxShadow: 'inset 0 1px white, 0 2px 3px #10274630',
+        textShadow: '0 1px #ffffff90',
+        '&::before, &::after': { display: 'none' },
+        '&:enabled:active': { boxShadow: 'inset 0 2px 4px #16356266' },
+        '& .ui-button-content': {
+          whiteSpace: 'normal',
+          textAlign: 'center',
+          textShadow: 'inherit',
+        },
+      },
+      '& button[type="submit"]': {
+        ...aquaBlueSurface,
+        fontWeight: '600',
+      },
+      '& .auth-social-divider-line': { background: '#acb4bf', boxShadow: '0 1px white' },
+      '& a': { color: '#154e9e' },
+    },
+    'lingo-modal-panel': frame,
+    'lingo-modal-header': title,
+    'flashcard-progress': {
+      height: '0.75rem',
+      width: 'clamp(4rem, 11vw, 6rem)',
+      boxShadow: 'inset 0 1px 2px #24364e40, inset 0 0 0 1px #24364e20',
+      '& > div': {
+        // Overlay the status color so learning, review and graduation stay distinct.
+        backgroundImage: 'linear-gradient(#fff7, #fff2 45%, transparent 52%, #fff3)',
+        boxShadow: 'inset 0 0 0 1px #0002',
+      },
+    },
+    'study-progress': {
+      background: 'linear-gradient(#c3cbd3, #fff)',
+      boxShadow: 'inset 0 1px 2px #26374870, 0 1px white',
+      '& > div': {
+        background: 'linear-gradient(#b6d7ff, #5397e7 38%, #3b82d6 52%, #b9edff)',
+        boxShadow: 'inset 0 0 0 1px #245eaa66, inset 0 2px 2px #ffffff90',
+      },
+    },
+    'lingo-hint-popover': {
+      background: 'linear-gradient(#fffde0, #fff5b7)',
+      borderColor: '#a29763',
+      borderRadius: '4px',
+      color: '#332e19',
+      boxShadow: '0 2px 5px #37270638',
+    },
+    'lingo-hint-popover__arrow': { borderTopColor: '#fff5b7' },
+    'audio-player-btn': {
+      background: metal,
+      border: '1px solid #738092',
+      color: '#24344b',
+      boxShadow: 'inset 0 1px 1px white, 0 1px 2px #14213555',
+      '&::before, &::after': { display: 'none' },
+      '&:is([aria-pressed="true"], :active)': current,
+      '&:focus-visible': { outline: '2px solid #3674bd', outlineOffset: '2px' },
+    },
+    'audio-preview': {
+      borderRadius: '8px',
+      background: metal,
+      border: '1px solid #8a9099',
+      '&::-webkit-media-controls-panel': { background: metal },
+    },
+    'ui-view-selector': segments,
+    'lingo-catalog-tabs': { ...segments, border: 'none', borderRadius: '5px' },
   }
 }

@@ -20,7 +20,6 @@
         >
           <WaveSourceIcon :source="key === 'discussions' ? 'all' : key" />
           {{ t(label) }}
-          <Check v-if="active === key" class="ml-auto h-4 w-4" aria-hidden="true" />
         </ToolbarSelectDropdownItem>
       </template>
     </TabButton>
@@ -35,7 +34,7 @@
 import { computed, ref, watch, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { Bell, Check, MessagesSquare } from '@lucide/vue'
+import { Bell, MessagesSquare } from '@lucide/vue'
 import {
   DefinitionsIcon,
   TabBar,

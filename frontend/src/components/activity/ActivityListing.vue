@@ -49,7 +49,6 @@
                 @click="changeSort(key)"
               >
                 {{ sortLabel(key) }}
-                <Check v-if="sort === key" class="ml-auto h-4 w-4" aria-hidden="true" />
               </ToolbarSelectDropdownItem>
             </ToolbarSelectDropdown>
             <ActivityDateFilter :from="from" :until="until" @apply="apply" />
@@ -61,7 +60,7 @@
           </div>
           <div
             v-if="isDiscussion"
-            class="btn-group-forced flex max-sm:w-full sm:ml-auto !p-0 !my-0"
+            class="ui-view-selector btn-group-forced flex max-sm:w-full sm:ml-auto !p-0 !my-0"
             role="group"
             :aria-label="t('wiki.discussions')"
           >
@@ -213,7 +212,7 @@ import { useI18n } from 'vue-i18n'
 import ActivityDateFilter from './ActivityDateFilter.vue'
 import { usePageSearch } from '@/composables/useTopbarSearch'
 import FilterResetButton from '@/components/FilterResetButton.vue'
-import { ChevronRight, Check } from '@lucide/vue'
+import { ChevronRight } from '@lucide/vue'
 import CommentText from '@/components/CommentText.vue'
 import DefinitionContent from '@/components/DefinitionContent.vue'
 import DefinitionDiff, { type DiffChange } from '@/components/DefinitionDiff.vue'

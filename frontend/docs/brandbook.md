@@ -68,13 +68,13 @@ Every concept below has **three** glyphs. They share one hue. **One** is the sin
 | **Favorite / collection**    | `StarIcon` (Lucide `Star`)            | `StarsIcon` (star with the left half of a star beside it)                         | `StarCreateIcon` (Lucide `StarPlus`)                                                                                    | amber: `.fab-menu-icon--collection`                                                                                                   |
 | **Entry** (valsi / headword) | `EntryIcon` (`BookA`)                 | —                                                                                 | —                                                                                                                       | blue chip: `.entry-chip`. Page title inherits text color. A new dictionary sense is **create definition**, not a separate entry-plus. |
 
-Lingo routes omit the global search and keep page-specific search fields such as the course filter. On the public Lingo catalog, the pre-rendered mobile top bar holds the Courses and Collections tabs and sort menu. Desktop uses the same controls in the pinned feed header. Elsewhere, the shared header search names Dictionary, Discussions and Wiki across all sources. Below 1024px, focusing search expands the field into the account actions’ space. Restore those actions when focus leaves search or the user taps Clear. Below 520px the visible placeholder shortens to Search while the accessible label keeps the full scope.
+Lingo routes omit the global search and keep page-specific search fields such as the course filter. On the public Lingo catalog, the pre-rendered mobile top bar holds the Courses and Collections tabs and sort menu. Desktop uses the same controls in the pinned feed header. Elsewhere, the shared header search names Dictionary, Discussions and Wiki across all sources. Keep the field and the surrounding navigation and account actions in place when search gains or loses focus. Below 520px the visible placeholder shortens to Search while the accessible label keeps the full scope.
 
-Use `TabBar` and `TabButton` from `@packages/ui` for source navigation. The bar supplies the grid and frame. Buttons own their borders, focus states, optional count and split menu. The shared `.ui-tab-button`, `.ui-tab-button-link` and `.ui-tab-count` rule keeps their corners aligned. Counts use the same background as inactive tabs. The page sets column proportions.
+Use `TabBar` and `TabButton` from `@packages/ui` for source navigation. The bar supplies the grid and frame. Buttons own their borders, focus states, optional count and split menu. The shared `.ui-tab-button`, `.ui-tab-button-link` and `.ui-tab-count` rule keeps their corners aligned. Flat counts use the same background as inactive tabs. Aqua uses Cheetah-style silver and blue surfaces with transparent counts. For joined navigation links such as All events and My feed, wrap direct `.ui-choice-link` children in `.ui-choice-group` and mark the selection with `aria-current="page"`. The page sets column proportions.
 
 Language and theme selectors pair their selected text with `Languages` and `Palette` respectively. The decorative `.nav-select-icon` leaves the entire field clickable.
 
-Below 1024 px the source bar uses `Bell` for News, `DefinitionsIcon` for Dictionary, `MessagesSquare` for Discussions and `WikisIcon` for Wiki. Show the localized name above the optional count and vertically center the icon beside that column. Align the icon and text columns to the start, using the same horizontal padding and gap for every tab, including split buttons. Tighten both from 400px through 540px to fit one row. Below 400px, arrange the four tabs in two rows to keep the labels readable. News omits the badge. While a count is pending, keep its last value or pulse a placeholder inside the fixed badge space. Respect reduced motion and show zero as a number. Use `ExpandChevron` for Discussions and advanced filters. The closed Discussions menu pulses like collapsed filters with active settings. Opening either control stops the pulse and rotates the chevron 180° over 200ms. All four sources share the `SourceTitle` layout and responsive `.source-title` typography (1rem, 1.25rem from 640px) with a 1rem gap above and below the title and action row at every width. Keep the result range in the screen reader status region. News fills the selector slot with All events and My feed in place of a separate heading. Keep both links in the shared title color and indicate selection with the background and checkmark.
+Below 1024 px the source bar uses `Bell` for News, `DefinitionsIcon` for Dictionary, `MessagesSquare` for Discussions and `WikisIcon` for Wiki. Show the localized name above the optional count and vertically center the icon beside that column. In a single row, center the icon and text together within each link and center the count under its label. Keep the split menu separate. Use the same padding and gap for every tab. Tighten both from 400px through 540px to fit one row. Below 400px, arrange the four tabs in two rows and align the icon and text columns to the start. News omits the badge. While a count is pending, keep its last value or pulse a placeholder inside the fixed badge space. Respect reduced motion and show zero as a number. Use `ExpandChevron` for Discussions and advanced filters. The closed Discussions menu pulses like collapsed filters with active settings. Opening either control stops the pulse and rotates the chevron 180° over 200ms. All four sources share the `SourceTitle` layout and responsive `.source-title` typography (1rem, 1.25rem from 640px) with a 1rem gap above and below the title and action row at every width. Keep the result range in the screen reader status region. News fills the selector slot with All events and My feed in place of a separate heading. Keep both links in the shared title color and indicate selection with the background and checkmark.
 
 Definition event cards show source → target on one line below the full-width entry link. When only the source is known, keep it at the end of the header row.
 
@@ -188,7 +188,7 @@ Application code and **`Button.vue`** / **`IconButton.vue`** should use **semant
 3. **Yellow = edit (at most one per cluster)**: `ui-btn--edit` / `ui-btn--update` use yellow. Decorative yellow (`ui-btn--warning-yellow`, `ui-btn--palette-yellow`) shares that hue. In any **toolbar**, **`.btn-group`**, or **`.btn-group-forced`**, show **at most one** yellow control—never two edits, or edit beside `warning-yellow` / `palette-yellow`. Prefer amber/orange for secondary caution actions in the same row.
 4. **Flat theme**: major empty-state CTAs may still use **`ui-btn--*`**; do not mix random `bg-blue-600` full-width buttons unless using an existing pattern (e.g. `.btn-panel-primary` for specific panels).
 5. **Icon-only**: must have **`aria-label`** (or visible text). `IconButton` derives `aria-label` from `ariaLabel` or `label`.
-6. **Grouped view switches** use `ui-btn--group-item` with `neutral` for the selected view and `toolbar` for the others, as in Collection detail and Discussions. Bind the variant and accessible state to the same selection.
+6. **Button groups** use equal top and bottom padding to center the controls beside standalone buttons. **Grouped view switches** use `ui-btn--group-item` with `neutral` for the selected view and `toolbar` for the others, as in Collection detail and Discussions. Bind the variant and accessible state to the same selection.
 7. **Selected text choices** show one checkmark alongside the selected styling. Use `aria-pressed`, `aria-selected` or `aria-checked` on buttons according to their role. Choice links use `.ui-choice-link` with `aria-current="page"`. The shared styles draw the check automatically, skipping controls with icons, images or switch thumbs. Keep ordinary navigation links outside this pattern.
 
 #### Choosing a button size
@@ -218,6 +218,7 @@ Use `PaginationComponent compact` when the result range already appears above th
 - Text fields: **`.input-field`**, **`.textarea-field`** (inner shadow, blue focus ring). Search fields keep the shared 1px ring around the 1px border and skip the extra header `:focus-visible` outline.
 - Use **`.ui-btn--toolbar`** for both direct actions and ellipsis menus. `Button variant="toolbar"`, the default `Dropdown` trigger and `ToolbarSelectDropdown trigger-icon="ellipsis"` all supply it. Within each theme they share the same border, radius, shadow, padding, type and 24 px height. Keep these styles on the shared class. **`.dropdown-action-trigger`** handles menu layout only.
 - Filter and value selectors use **`.dropdown-trigger`** with a chevron and an inset field shadow.
+- Aqua menus share a translucent pinstriped surface across `.dropdown-menu-panel` and `.dropdown-floating-panel`. Use `ToolbarSelectDropdownItem` for menu rows. Its `.dropdown-menu-item` shows a pale selection and a deeper blue highlight on hover or keyboard focus. Set `aria-pressed` on each selectable row. The shared item reserves a right-aligned checkmark in both themes so labels stay aligned. Multiselect rows keep a light highlight for rich labels and checkboxes.
 - Password fields: **`.input-field-password-toggle`** for the eye toggle; pair with **`pr-10`** on the input.
 - File picking: **`.file-input-label`** pattern for accessible focus rings.
 - **Do not** recreate `rounded-full border border-gray-300 shadow-inner` ad hoc—use the classes above.
@@ -226,6 +227,7 @@ Use `PaginationComponent compact` when the result range already appears above th
 
 ## 7b. Toggles & banners
 
+- Aqua checkboxes use a raised silver box, a glossy blue checked box with an even-width white tick matching the original native control, and a dash for mixed selection. Use `Checkbox` for form values. For a decorative SVG inside a toggle button, add `.ui-check-indicator` and set `aria-pressed` or `aria-checked` on the button. Keep the SVG for flat and forced-color modes.
 - **Threaded / flat discussion toggle** (checkbox + track): **`toggle-switch-peer-track`** on the visual track; put **`peer sr-only`** on the `<input>` (see `DefinitionLinkDiscussion.vue`). Uses **`bg-nav-link`** when checked (not raw `bg-blue-600`).
 - **Footer modal** iOS toggle: **`.toggle-switch`** + **`.toggle-switch-thumb`** (see `FooterComponent.vue`).
 - **Anonymous progress banner** CTAs: **`.anon-banner-cta`** plus **`ui-btn--*`**; dismiss: **`.anon-banner-dismiss`**.
@@ -293,6 +295,7 @@ Machine source: `tailwind.config.js` (`.page-header-*`). Use these instead of on
 
 ## 9. Cards & lists
 
+- **`StatCard`** displays one localized label and value. The parent owns the responsive grid. Flat uses a white card and a colored value. Aqua pairs a silver title strip with a pinstriped value area.
 - **`.card-base`**, **`.card-elevated`**, **`.card-compact`**: list/detail cards; prefer **`Card.vue`** from `packages/ui` for structure.
 - **`.surface-list-row`**, **`.surface-definition-compact`**: clickable rows.
 - **`.message-thread-card`**, **`.link-message-title`**: mail / thread lists.
@@ -339,6 +342,17 @@ Collection and Lingo course covers in **frames** (list cards, course tiles, side
 
 - Use **`.assistant-*`** classes for the sidebar, bubbles, and composer (see Tailwind config) so the assistant stays visually isolated from the dictionary chrome.
 - **Tool-step foldouts** (semantic search results in the transcript): **`.assistant-fold-details`**, **`.assistant-fold-details-nested`**, **`.assistant-fold-summary`**, **`.assistant-fold-summary-row`**, and **`.assistant-fold-details-warning`** / **`.assistant-fold-summary-warning`** for error blocks—see `AssistantThoughtStep.vue`.
+
+### Aqua widgets
+
+The Aqua layer in `tailwind.aqua-buttons.mjs` draws on [Cheetah GTK](https://github.com/B00merang-Project/Mac-OS-X-Cheetah) and [AquaOS](https://github.com/Protik49/aquaos-portfolio). Keep these treatments scoped to the Aqua preference.
+
+- The header search uses the shared magnifier and an inset field with a blue focus halo. Search stays on the page. Keep the original standalone dictionary cards and their 1rem vertical gap in both themes.
+- Navigation sheets and course rails use pinstripes and a blue current row. Navigation menu rows share the dropdown’s white-on-blue highlight for hover and keyboard focus. Use `.ui-view-selector` for mutually exclusive views with `aria-pressed` or `aria-selected`. Keep ordinary action groups on their existing button styles.
+- Pair `.ui-window` with `.ui-window-title` for a framed dialog and silver title bar. Lingo dialogs use their own classes with the same finish.
+- Login and signup opt into `.auth-window` on the shared window frame. Use a brushed silver title, pinstripes, recessed fields, a blue default action and silver provider buttons. Keep the inline alert in the form card.
+- Flashcard summaries retain the flat status colors under a light gloss. The fill matches the 12px Aqua track height. The Lingo study header uses a separate glass track and blue fill. Word hints use a pale yellow tooltip. Keep the existing Lingo control geometry and progress math.
+- Spoken audio uses a silver play button with blue playback feedback. Upload previews retain native media controls.
 
 ### 10.3 Lingo (study shell) — third control family
 

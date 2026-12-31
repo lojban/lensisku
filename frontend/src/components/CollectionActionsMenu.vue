@@ -30,6 +30,7 @@
       <FileText class="h-4 w-4 shrink-0" aria-hidden="true" />
       {{ t('collectionDetail.bulkEditCustomText') }}
     </ToolbarSelectDropdownItem>
+    <hr v-if="isOwner" class="dropdown-menu-separator" />
     <template v-if="collection?.is_public">
       <ToolbarSelectDropdownItem
         v-for="(extension, format) in downloadFormats"
@@ -51,6 +52,7 @@
       <FileExportIcon class="h-4 w-4 shrink-0" aria-hidden="true" />
       {{ t('collectionDetail.exportFilteredItems') }}
     </ToolbarSelectDropdownItem>
+    <hr v-if="isOwner && canExportFilteredItems" class="dropdown-menu-separator" />
     <ToolbarSelectDropdownItem
       v-if="isOwner"
       class="text-blue-600 hover:bg-blue-50"
@@ -59,6 +61,15 @@
       <FileImportIcon class="h-4 w-4 shrink-0" aria-hidden="true" />
       {{ t('collectionDetail.importFullButton') }}
     </ToolbarSelectDropdownItem>
+    <ToolbarSelectDropdownItem
+      v-if="isOwner"
+      class="text-teal-600 hover:bg-teal-50"
+      @click="showMediaBulkZipModal = true"
+    >
+      <Images class="h-4 w-4 shrink-0" aria-hidden="true" />
+      {{ t('collectionCustomTextBulk.mediaBulkZipButton') }}
+    </ToolbarSelectDropdownItem>
+    <hr v-if="auth.state.isLoggedIn && canExportFilteredItems" class="dropdown-menu-separator" />
     <ToolbarSelectDropdownItem
       v-if="auth.state.isLoggedIn"
       class="text-indigo-600 hover:bg-indigo-50"
@@ -75,14 +86,7 @@
       <GitMerge class="h-4 w-4 shrink-0" aria-hidden="true" />
       {{ t('collectionDetail.mergeCollections') }}
     </ToolbarSelectDropdownItem>
-    <ToolbarSelectDropdownItem
-      v-if="isOwner"
-      class="text-teal-600 hover:bg-teal-50"
-      @click="showMediaBulkZipModal = true"
-    >
-      <Images class="h-4 w-4 shrink-0" aria-hidden="true" />
-      {{ t('collectionCustomTextBulk.mediaBulkZipButton') }}
-    </ToolbarSelectDropdownItem>
+    <hr v-if="isOwner" class="dropdown-menu-separator" />
     <ToolbarSelectDropdownItem
       v-if="isOwner"
       class="text-red-600 hover:bg-red-50"

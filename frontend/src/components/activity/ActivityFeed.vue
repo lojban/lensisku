@@ -3,7 +3,7 @@
     <SourceTitle>
       <template #selector>
         <nav
-          class="mr-auto flex max-w-full rounded-lg border bg-white p-1"
+          class="ui-choice-group mr-auto flex max-w-full rounded-lg border bg-white p-1"
           :aria-label="t('recentChanges.allEvents')"
         >
           <RouterLink

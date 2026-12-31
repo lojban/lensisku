@@ -5145,8 +5145,8 @@ pub async fn get_collection_item_levels(
 }
 
 /// Course order: rewrite the card lists of the given levels and optionally the level order,
-/// atomically. Only `flashcard_level_items` rows and `flashcard_levels.position` change:
-/// flashcards, review progress, prerequisites and unlock fields are untouched.
+/// atomically. Unassigned cards use flashcards.position. Review progress, prerequisites
+/// and unlock fields are untouched.
 pub async fn save_course_order(
     pool: &Pool,
     user_id: i32,
@@ -5243,6 +5243,41 @@ pub async fn save_course_order(
                 )
                 .await?;
         }
+    }
+
+    if let Some(ids) = &req.unassigned_ids {
+        // Check membership after applying the level changes. Reuse just the selected
+        // slots so assigned cards and cards hidden from the editor keep their positions.
+        let slots: Vec<i32> = transaction
+            .query(
+                "SELECT f.position FROM flashcards f
+                 WHERE f.collection_id = $1 AND f.id = ANY($2) AND f.position >= 0
+                   AND NOT EXISTS (SELECT 1 FROM flashcard_level_items li WHERE li.flashcard_id = f.id)
+                 ORDER BY f.position FOR UPDATE",
+                &[&collection_id, ids],
+            )
+            .await?
+            .iter()
+            .map(|r| r.get(0))
+            .collect();
+        if slots.len() != ids.len() {
+            return Err(FlashcardError::BadRequest(
+                "Expected distinct unassigned cards from this collection".into(),
+            ));
+        }
+        // Free the unique positions before assigning the permutation.
+        transaction.execute(
+            "UPDATE flashcards SET position = -1 - position WHERE collection_id = $1 AND id = ANY($2)",
+            &[&collection_id, ids],
+        ).await?;
+        transaction
+            .execute(
+                "UPDATE flashcards f SET position = o.pos
+             FROM unnest($2::int[], $3::int[]) AS o(id, pos)
+             WHERE f.collection_id = $1 AND f.id = o.id",
+                &[&collection_id, ids, &slots],
+            )
+            .await?;
     }
 
     if let Some(order) = &req.level_order {

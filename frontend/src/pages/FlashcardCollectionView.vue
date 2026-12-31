@@ -133,71 +133,44 @@
         </div>
         <!-- Stats Overview -->
         <div v-if="!isAnonView" class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <div class="bg-white p-4 rounded-lg border shadow-sm">
-            <h3 class="text-sm font-medium text-gray-600">
-              {{ t('components.flashcardCollectionView.stats.new') }}
-            </h3>
-
-            <p class="text-2xl font-bold text-blue-600">{{ stats.new }}</p>
-          </div>
-
-          <div class="bg-white p-4 rounded-lg border shadow-sm">
-            <h3 class="text-sm font-medium text-gray-600">
-              {{ t('components.flashcardCollectionView.stats.learning') }}
-            </h3>
-
-            <p class="text-2xl font-bold text-yellow-600">{{ stats.learning }}</p>
-          </div>
-
-          <div class="bg-white p-4 rounded-lg border shadow-sm">
-            <h3 class="text-sm font-medium text-gray-600">
-              {{ t('components.flashcardCollectionView.stats.review') }}
-            </h3>
-
-            <p class="text-2xl font-bold text-green-600">{{ stats.review }}</p>
-          </div>
-
-          <div class="bg-white p-4 rounded-lg border shadow-sm">
-            <h3 class="text-sm font-medium text-gray-600">
-              {{ t('components.flashcardCollectionView.stats.graduated') }}
-            </h3>
-
-            <p class="text-2xl font-bold text-purple-600">{{ stats.graduated }}</p>
-          </div>
+          <StatCard
+            v-for="(tone, status) in statusTones"
+            :key="status"
+            :tone="tone"
+            :label="statusLabels[status]"
+            :value="stats[status]"
+          />
         </div>
         <!-- Filters -->
         <div v-if="!isAnonView" class="bg-white p-4 rounded-lg border shadow-sm">
-          <div class="flex flex-wrap gap-4">
-            <Select
-              v-model="filters.status"
-              class="input-field"
-              :options="[
-                { value: '', label: t('components.flashcardCollectionView.filters.allStatus') },
-                { value: 'new', label: t('components.flashcardCollectionView.stats.new') },
-                {
-                  value: 'learning',
-                  label: t('components.flashcardCollectionView.stats.learning'),
-                },
-                { value: 'review', label: t('components.flashcardCollectionView.stats.review') },
-                {
-                  value: 'graduated',
-                  label: t('components.flashcardCollectionView.stats.graduated'),
-                },
-              ]"
-            />
-            <label class="flex items-center gap-2">
-              <Checkbox v-model="filters.onlyDue" class="checkbox-toggle" />
-              <span class="text-sm text-gray-700">{{
-                t('components.flashcardCollectionView.filters.dueCardsOnly')
-              }}</span>
-            </label>
+          <div class="flex flex-wrap items-center gap-3">
+            <ToolbarSelectDropdown :aria-label="statusLabels[filters.status]">
+              <template #label>{{ statusLabels[filters.status] }}</template>
+              <ToolbarSelectDropdownItem
+                v-for="(label, status) in statusLabels"
+                :key="status"
+                :aria-pressed="filters.status === status"
+                @click="filters.status = status"
+              >
+                {{ label }}
+              </ToolbarSelectDropdownItem>
+            </ToolbarSelectDropdown>
+            <Button
+              variant="toolbar"
+              :aria-pressed="filters.onlyDue"
+              @click="filters.onlyDue = !filters.onlyDue"
+            >
+              <template #icon>
+                <component
+                  :is="filters.onlyDue ? SquareCheck : Square"
+                  class="ui-check-indicator size-4 shrink-0"
+                  aria-hidden="true"
+                />
+              </template>
+              {{ t('components.flashcardCollectionView.filters.dueCardsOnly') }}
+            </Button>
           </div>
         </div>
-        <LevelsPanel
-          :collection-id="props.collectionId"
-          :is-owner="isOwner"
-          @changed="loadItemLevels"
-        />
         <!-- Flashcard List -->
         <div
           v-if="isAnonView"
@@ -206,14 +179,8 @@
           <p class="text-gray-600">{{ t('anonymousProgress.useLevelsToStudy') }}</p>
         </div>
         <PageSkeleton v-if="isLoading" :rows="5" />
-        <div
-          v-else-if="flashcards.length === 0"
-          class="text-center py-12 bg-gray-50 rounded-lg border border-blue-100"
-        >
-          <p class="text-gray-600">{{ t('components.flashcardCollectionView.noFlashcards') }}</p>
-        </div>
-
-        <template v-else>
+        <!-- Keep the owner's Learn/Edit switch available before the first card is added. -->
+        <template v-else-if="flashcards.length || (isOwner && isCourseMode)">
           <p v-if="!isCourseMode" class="text-xs text-gray-500">
             {{ t('courseOrder.filteredNote') }}
           </p>
@@ -223,11 +190,19 @@
             :items="flashcards"
             :item-key="(c) => c.flashcard.item_id"
             :flashcard-id-of="(c) => c.flashcard.id"
+            :flashcard-position-of="(item) => Number(item.flashcard?.position)"
             :flat="!isCourseMode"
             :focus-item-key="requestedItemId"
             :focus-level-id="focusLevelId"
             @changed="loadItemLevels"
           >
+            <template #edit-tools>
+              <LevelsPanel
+                :collection-id="props.collectionId"
+                :is-owner="isOwner"
+                @changed="loadItemLevels"
+              />
+            </template>
             <template #item="{ item: card, eager }">
               <div
                 :data-item-id="card.flashcard.item_id"
@@ -239,7 +214,7 @@
                 @click="isOwner && openFlashcard(card)"
               >
                 <!-- Header: title · audio · actions (one row, wraps on narrow screens) -->
-                <div class="flex items-start gap-2">
+                <div class="flex items-center gap-2">
                   <div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
                     <h3
                       class="min-w-0 break-words text-base font-medium leading-snug text-gray-800"
@@ -251,7 +226,11 @@
                       :levels="levelsForItem(card.flashcard.item_id)"
                       :collection-id="props.collectionId"
                     />
-                    <span v-if="card.flashcard.sound_url" class="shrink-0" @click.stop>
+                    <span
+                      v-if="card.flashcard.sound_url"
+                      class="flex shrink-0 items-center"
+                      @click.stop
+                    >
                       <AudioPlayer
                         :url="card.flashcard.sound_url"
                         :collection-id="
@@ -346,10 +325,10 @@
 
                 <div
                   v-if="showCanonicalForCard(card)"
-                  class="mt-1.5 flex items-start gap-1.5 text-xs"
+                  class="mt-1.5 flex items-center gap-1.5 text-xs"
                 >
                   <EqualApproximately
-                    class="mt-0.5 h-3.5 w-3.5 shrink-0 text-blue-400"
+                    class="h-3.5 w-3.5 shrink-0 text-blue-400"
                     :aria-label="t('components.definitionCard.canonicalLabel')"
                   />
                   <span class="min-w-0 break-words font-mono text-gray-700">{{
@@ -360,7 +339,7 @@
                 <!-- Progress: one compact line per side, Learn mode only. -->
                 <div
                   v-if="!isEditMode && card.progress?.length"
-                  class="mt-2 flex flex-wrap gap-x-4 gap-y-1"
+                  class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1"
                 >
                   <div
                     v-for="progress in getOrderedProgress(card.progress)"
@@ -368,9 +347,9 @@
                     class="flex min-w-0 items-center gap-1.5 text-xs"
                   >
                     <span class="font-medium text-gray-600">{{ progress.card_side }}</span>
-                    <div class="h-1.5 w-16 shrink-0 rounded-full bg-gray-200">
+                    <div class="flashcard-progress h-1.5 w-16 shrink-0 rounded-full bg-gray-200">
                       <div
-                        class="h-1.5 rounded-full transition-colors duration-300"
+                        class="h-full rounded-full transition-colors duration-300"
                         :class="getProgressBarClass(progress.status)"
                         :style="{ width: getProgressWidth(progress) }"
                       />
@@ -387,6 +366,13 @@
             </template>
           </CourseOrderedList>
         </template>
+
+        <div
+          v-if="!isLoading && flashcards.length === 0"
+          class="text-center py-12 bg-gray-50 rounded-lg border border-blue-100"
+        >
+          <p class="text-gray-600">{{ t('components.flashcardCollectionView.noFlashcards') }}</p>
+        </div>
 
         <div v-if="!isCourseMode && totalPages > 1">
           <PaginationComponent
@@ -417,6 +403,8 @@ import {
   List,
   Pencil,
   PlusCircle,
+  Square,
+  SquareCheck,
 } from '@lucide/vue'
 import { ref, computed, onMounted, watch, nextTick } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
@@ -442,7 +430,14 @@ import LazyMathJax from '@/components/LazyMathJax.vue'
 import PaginationComponent from '@/components/PaginationComponent.vue'
 import FeedPageBody from '@/components/layout/FeedPageBody.vue'
 import { useFeedPaginationHost } from '@/composables/useFeedPaginationHost'
-import { Checkbox, IconButton, Select, ImportIcon } from '@packages/ui'
+import {
+  Button,
+  IconButton,
+  ImportIcon,
+  StatCard,
+  ToolbarSelectDropdown,
+  ToolbarSelectDropdownItem,
+} from '@packages/ui'
 import { useAuth } from '@/composables/useAuth'
 import { useSeoHead } from '@/composables/useSeoHead'
 import { useI18n } from 'vue-i18n'
@@ -503,6 +498,12 @@ const handleImport = async () => {
 }
 
 const dueCount = ref(0)
+const statusTones = {
+  new: 'blue',
+  learning: 'amber',
+  review: 'green',
+  graduated: 'purple',
+} as const
 const stats = ref({
   new: 0,
   learning: 0,
@@ -510,8 +511,16 @@ const stats = ref({
   graduated: 0,
 })
 
+const statusLabels = computed(() => ({
+  '': t('components.flashcardCollectionView.filters.allStatus'),
+  new: t('components.flashcardCollectionView.stats.new'),
+  learning: t('components.flashcardCollectionView.stats.learning'),
+  review: t('components.flashcardCollectionView.stats.review'),
+  graduated: t('components.flashcardCollectionView.stats.graduated'),
+}))
+
 const filters = ref({
-  status: '',
+  status: '' as keyof typeof statusLabels.value,
   onlyDue: false,
 })
 

@@ -24,7 +24,7 @@
         <Volume2 class="h-8 w-8 text-blue-500" />
         <span class="text-sm text-gray-600">{{ fileName || 'Custom Audio' }}</span>
       </div>
-      <audio controls :src="audioUrl" class="w-full h-10" />
+      <audio controls :src="audioUrl" class="audio-preview w-full h-10" />
     </div>
     <!-- No sound: choose Upload or Record -->
     <div v-if="!modelValue && !loadedSound" class="mt-2 space-y-3">
@@ -164,7 +164,7 @@
         <!-- Recorded preview: use or re-record -->
         <template v-else-if="recordedBlob">
           <div class="space-y-3">
-            <audio :src="recordedPreviewUrl" controls class="w-full h-10" />
+            <audio :src="recordedPreviewUrl" controls class="audio-preview w-full h-10" />
             <div
               class="flex w-full flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-center sm:gap-3"
             >

@@ -12,7 +12,7 @@
           v-for="option in options"
           :key="option.value"
           :aria-pressed="option.value === modelValue"
-          class="aria-pressed:bg-blue-100 aria-pressed:font-semibold"
+          class="aria-pressed:bg-blue-100"
           @click="select(option.value)"
         >
           {{ option.label }}

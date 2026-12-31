@@ -718,7 +718,7 @@ export interface LevelOrderEntry {
  */
 export const saveCourseOrder = async (
   collectionId: number | string,
-  payload: { levels: LevelOrderEntry[]; level_order?: number[] }
+  payload: { levels: LevelOrderEntry[]; level_order?: number[]; unassigned_ids?: number[] }
 ) => {
   return api.put<{ updated_levels: number; reordered_levels: boolean }>(
     `/flashcards/collections/${collectionId}/course-order`,

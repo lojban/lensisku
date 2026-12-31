@@ -483,6 +483,8 @@ pub struct SaveCourseOrderRequest {
     pub levels: Vec<LevelOrderEntry>,
     /// Every level id of the collection in the new order, when headings were reordered.
     pub level_order: Option<Vec<i32>>,
+    /// Visible unassigned cards in their new relative order.
+    pub unassigned_ids: Option<Vec<i32>>,
 }
 
 #[derive(Debug, Serialize, Deserialize, ToSchema)]

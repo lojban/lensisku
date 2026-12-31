@@ -30,6 +30,8 @@
       v-else
       variant="read"
       class="audio-player-btn"
+      :aria-label="t('flashcardStudy.playAudio')"
+      :aria-pressed="isPlaying"
       :disabled="isLoading"
       @click="togglePlay"
     >

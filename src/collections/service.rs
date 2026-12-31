@@ -4525,7 +4525,7 @@ pub async fn list_collection_items(
                        WHERE cii.item_id = ci.item_id AND cii.side = 'back') as has_back_image,
                 EXISTS(SELECT 1 FROM collection_item_sounds cis 
                        WHERE cis.item_id = ci.item_id) as has_sound,
-                f.id as flashcard_id, f.direction::text as flashcard_direction, f.created_at as flashcard_created_at
+                f.id as flashcard_id, f.position as flashcard_position, f.direction::text as flashcard_direction, f.created_at as flashcard_created_at
          FROM collection_items ci
          LEFT JOIN definitions d ON ci.definition_id = d.definitionid
          LEFT JOIN valsi v ON d.valsiid = v.valsiid
@@ -4764,6 +4764,7 @@ pub async fn list_collection_items(
                     .get::<_, Option<i32>>("flashcard_id")
                     .map(|flashcard_id| FlashcardResponse {
                         id: flashcard_id,
+                        position: row.get("flashcard_position"),
                         direction: row.get("flashcard_direction"),
                         created_at: row.get("flashcard_created_at"),
                         canonical_form: row.get("canonical_form"),

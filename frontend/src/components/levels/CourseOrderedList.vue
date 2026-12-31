@@ -1,5 +1,5 @@
 <template>
-  <div class="flex flex-col gap-3">
+  <div class="flex flex-col gap-3" @dragover="onDragOver" @dragleave="onDragLeave" @drop="onDrop">
     <!-- Flat mode: the caller's own order/pagination (search, filters…), no headings. -->
     <template v-if="flat">
       <div v-for="(item, index) in items" :key="String(itemKey(item))" class="min-w-0">
@@ -43,8 +43,8 @@
             </Button>
           </div>
         </div>
-        <!-- Row 2: full-width hint. Both texts share one grid cell so the row is always as tall
-             as the longer one: switching modes never shifts the list (CLS 0). -->
+        <slot v-if="editMode" name="edit-tools" />
+        <!-- Reserve the height of the longer hint in both modes. -->
         <div class="grid text-left text-xs leading-snug text-gray-500">
           <p
             class="col-start-1 row-start-1"
@@ -58,7 +58,9 @@
             :class="{ invisible: editMode }"
             :aria-hidden="editMode"
           >
-            {{ t('courseOrder.readOnlyHint') }}
+            {{
+              levels.length ? t('courseOrder.readOnlyHint') : t('courseOrder.readOnlyHintNoLevels')
+            }}
           </p>
         </div>
       </div>
@@ -74,8 +76,8 @@
           :continued="entry.continued"
           :anchor="!entry.continued"
           :highlighted="entry.level != null && highlightedLevelId === entry.level.level_id"
-          @dragover.prevent
-          @drop.prevent="onDrop(entry.sectionId, 0)"
+          :data-course-index="index"
+          :class="dropClass(index)"
           @rename="(name) => entry.level && renameLevel(entry.level, name)"
           @edit="entry.level && openEdit(entry.level)"
           @move-up="moveLevel(entry.levelIndex, -1)"
@@ -84,15 +86,12 @@
         <div
           v-else
           class="course-row flex min-w-0 items-stretch gap-1.5 sm:gap-2"
-          :class="{
-            'opacity-50': dragging?.key === entry.rowKey && dragging.from === entry.sectionId,
-          }"
+          :class="[dropClass(index), { 'opacity-50': dragging?.key === entry.key }]"
+          :data-course-index="index"
           :data-row-key="entry.rowKey"
-          :draggable="editMode && entry.flashcardId != null"
-          @dragstart="onDragStart($event, entry.rowKey, entry.sectionId)"
-          @dragend="dragging = null"
-          @dragover.prevent
-          @drop.prevent="onDrop(entry.sectionId, entry.index)"
+          :draggable="editMode && entry.flashcardId != null && saveState !== 'saving'"
+          @dragstart="onDragStart($event, entry)"
+          @dragend="endDrag"
         >
           <!-- Edit mode only: reorder column (Learn mode gives the card the full width). -->
           <div
@@ -185,6 +184,7 @@ const props = withDefaults(
     items: T[]
     itemKey: (item: T) => string | number
     flashcardIdOf: (item: T) => number | null | undefined
+    flashcardPositionOf: (item: T) => number
     flat?: boolean
     pageSize?: number
     /** Level to show/scroll to/highlight once loaded (e.g. from `#level-<id>`). */
@@ -210,7 +210,8 @@ const page = ref(1)
 const saveState = ref<'idle' | 'saving' | 'saved'>('idle')
 const highlightedLevelId = ref<number | null>(null)
 const highlightedRowKey = ref<string | null>(null)
-const dragging = ref<{ key: string; from: number } | null>(null)
+const dragging = ref<{ key: string; from: number; id: number; index: number } | null>(null)
+const insertion = ref<{ row: number; after: boolean; section: number; index: number } | null>(null)
 const showLevelModal = ref(false)
 const editingLevel = ref<CourseLevel | null>(null)
 
@@ -228,14 +229,18 @@ const itemsWithoutFlashcard = computed(() =>
   props.items.filter((it) => props.flashcardIdOf(it) == null)
 )
 
-function rebuildOrder() {
+function rebuildOrder(keepLocalOrder = false) {
   const map = new Map<number, number[]>()
   for (const [levelId, ids] of course.cardsByLevel.value) map.set(levelId, [...ids])
   const assigned = course.assignedFlashcardIds.value
-  const unassigned: number[] = []
-  for (const it of props.items) {
-    const id = props.flashcardIdOf(it)
-    if (id != null && !assigned.has(id) && !unassigned.includes(id)) unassigned.push(id)
+  const unassigned = [...itemByFlashcard.value]
+    .filter(([id]) => !assigned.has(id))
+    .sort(([, a], [, b]) => props.flashcardPositionOf(a) - props.flashcardPositionOf(b))
+    .map(([id]) => id)
+  // Editing a level reloads memberships but leaves the parent's card positions stale.
+  if (keepLocalOrder) {
+    const previous = new Map(order.value.get(UNASSIGNED)?.map((id, i) => [id, i]))
+    unassigned.sort((a, b) => (previous.get(a) ?? Infinity) - (previous.get(b) ?? Infinity))
   }
   map.set(UNASSIGNED, unassigned)
   order.value = map
@@ -308,15 +313,17 @@ const entries = computed<Entry[]>(() => {
     }
     const withFc = rows.filter((r) => r.flashcardId != null).length
     rows.forEach((r) => (r.sectionLen = withFc))
-    out.push({
-      kind: 'heading',
-      key: `h${sec.sectionId}`,
-      level: sec.level,
-      levelIndex: sec.level ? sPos : levels.value.length,
-      sectionId: sec.sectionId,
-      count: rows.length,
-      continued: false,
-    })
+    if (editMode.value || levels.value.length > 0) {
+      out.push({
+        kind: 'heading',
+        key: `h${sec.sectionId}`,
+        level: sec.level,
+        levelIndex: sec.level ? sPos : levels.value.length,
+        sectionId: sec.sectionId,
+        count: rows.length,
+        continued: false,
+      })
+    }
     out.push(...rows)
   })
   return out
@@ -361,16 +368,16 @@ function goToPage(p: number) {
 }
 
 function canMove(e: RowEntry, dir: -1 | 1) {
-  if (e.sectionId === UNASSIGNED) return dir === -1 && levels.value.length > 0 && e.index === 0
+  if (saveState.value === 'saving') return false
   const target = e.index + dir
   if (target >= 0 && target < e.sectionLen) return true
-  return dir === -1 ? e.sectionPos > 0 : true
+  return !!sections.value[e.sectionPos + dir]
 }
 
 function nudge(e: RowEntry, dir: -1 | 1) {
   if (e.flashcardId == null) return
   const target = e.index + dir
-  if (e.sectionId !== UNASSIGNED && target >= 0 && target < e.sectionLen) {
+  if (target >= 0 && target < e.sectionLen) {
     void moveCard(e.flashcardId, e.sectionId, e.sectionId, dir === 1 ? target + 1 : target)
     return
   }
@@ -385,11 +392,13 @@ function nudge(e: RowEntry, dir: -1 | 1) {
 }
 
 async function moveCard(fid: number, from: number, to: number, toIndex: number) {
+  if (saveState.value === 'saving') return
   const before = order.value
   const map = new Map(order.value)
   const src = [...(map.get(from) ?? [])]
   const srcIdx = src.indexOf(fid)
   if (srcIdx < 0) return
+  if (from === to && (toIndex === srcIdx || toIndex === srcIdx + 1)) return
   src.splice(srcIdx, 1)
   map.set(from, src)
   const dst = from === to ? src : [...(map.get(to) ?? [])]
@@ -402,42 +411,114 @@ async function moveCard(fid: number, from: number, to: number, toIndex: number) 
   const stillAssigned = [...map.entries()].some(
     ([lid, ids]) => lid !== UNASSIGNED && ids.includes(fid)
   )
-  const un = (map.get(UNASSIGNED) ?? []).filter((id) => id !== fid || to === UNASSIGNED)
-  if (!stillAssigned && !un.includes(fid)) un.unshift(fid)
-  map.set(UNASSIGNED, un)
+  // A card can belong to several levels. Removing one membership does not
+  // make it unassigned while another membership remains.
+  if (to === UNASSIGNED && stillAssigned)
+    map.set(
+      UNASSIGNED,
+      dst.filter((id) => id !== fid)
+    )
   order.value = map
-  highlightedRowKey.value = `f${fid}`
+  const previousPage = page.value
+  const destination = pages.value.findIndex((pg) =>
+    pg.some((e) => e.kind === 'row' && e.sectionId === to && e.flashcardId === fid)
+  )
+  if (destination >= 0 && destination + 1 !== page.value) goToPage(destination + 1)
+  flash('row', `f${fid}`)
 
   const touched = [...new Set([from, to])].filter((id) => id !== UNASSIGNED)
-  if (!touched.length) return
+
   saveState.value = 'saving'
   try {
     await saveCourseOrder(props.collectionId, {
+      unassigned_ids: to === UNASSIGNED && !stillAssigned ? dst : undefined,
       levels: touched.map((id) => ({ level_id: id, flashcard_ids: map.get(id) ?? [] })),
     })
+    if (touched.length) {
+      await course.load()
+      emit('changed')
+    }
     saveState.value = 'saved'
-    // Refresh counts/memberships quietly; the optimistic order already matches.
-    await course.load()
-    emit('changed')
   } catch (err) {
     order.value = before
+    page.value = previousPage
+    highlightedRowKey.value = null
     saveState.value = 'idle'
     showError(getApiErrorMessage(err) || t('courseOrder.saveError'))
   }
 }
 
-function onDragStart(e: DragEvent, key: string, from: number) {
-  if (!editMode.value || !key.startsWith('f')) return
-  dragging.value = { key, from }
-  e.dataTransfer?.setData('text/plain', key)
+function onDragStart(e: DragEvent, row: RowEntry) {
+  if (!editMode.value || row.flashcardId == null || saveState.value === 'saving') return
+  dragging.value = { key: row.key, from: row.sectionId, id: row.flashcardId, index: row.index }
+  e.dataTransfer?.setData('text/plain', row.rowKey)
   if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move'
 }
 
-function onDrop(to: number, index: number) {
+function dropClass(index: number) {
+  if (insertion.value?.row !== index) return
+  return insertion.value.after ? 'course-drop-after' : 'course-drop-before'
+}
+
+function onDragOver(e: DragEvent) {
   const d = dragging.value
-  dragging.value = null
   if (!d || !editMode.value) return
-  void moveCard(Number(d.key.slice(1)), d.from, to, index)
+  const list = e.currentTarget as HTMLElement
+  let el = (e.target as Element).closest<HTMLElement>('[data-course-index]')
+  // The flex gaps themselves are drop targets, including the space before a heading.
+  if (!el && e.target === list) {
+    for (const child of list.querySelectorAll<HTMLElement>(':scope > [data-course-index]')) {
+      const rect = child.getBoundingClientRect()
+      if (e.clientY < rect.top) break
+      if (e.clientY <= rect.bottom + 12) el = child
+    }
+  }
+  const row = Number(el?.dataset.courseIndex)
+  const entry = pageEntries.value[row]
+  if (!el || !entry) {
+    insertion.value = null
+    return
+  }
+  const rect = el.getBoundingClientRect()
+  const after =
+    entry.kind === 'heading' ||
+    (entry.flashcardId != null && e.clientY >= rect.top + rect.height / 2)
+  const next = pageEntries.value[row + 1]
+  const index =
+    entry.kind === 'heading'
+      ? entry.continued && next?.kind === 'row'
+        ? next.index
+        : 0
+      : Math.min(entry.index + Number(after), entry.sectionLen)
+  if (
+    (entry.sectionId === d.from && (index === d.index || index === d.index + 1)) ||
+    (entry.kind === 'row' && entry.index > entry.sectionLen)
+  ) {
+    insertion.value = null
+    return
+  }
+  e.preventDefault()
+  if (e.dataTransfer) e.dataTransfer.dropEffect = 'move'
+  insertion.value = { row, after, section: entry.sectionId, index }
+}
+
+function onDragLeave(e: DragEvent) {
+  if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node | null))
+    insertion.value = null
+}
+
+function endDrag() {
+  dragging.value = null
+  insertion.value = null
+}
+
+function onDrop(e: DragEvent) {
+  const d = dragging.value
+  const target = insertion.value
+  endDrag()
+  if (!d || !target || !editMode.value) return
+  e.preventDefault()
+  void moveCard(d.id, d.from, target.section, target.index)
 }
 
 async function moveLevel(i: number, dir: -1 | 1) {
@@ -485,7 +566,7 @@ function openEdit(level: CourseLevel) {
 async function onLevelSaved() {
   showLevelModal.value = false
   await course.load()
-  rebuildOrder()
+  rebuildOrder(true)
   emit('changed')
 }
 
@@ -625,6 +706,34 @@ defineExpose({ load, focusLevel, focusItem, isLoaded: course.isLoaded })
 </script>
 
 <style scoped>
+.course-drop-before,
+.course-drop-after {
+  position: relative;
+}
+
+.course-drop-before::after,
+.course-drop-after::after {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+  inset-inline: 0;
+  height: 4px;
+  border-radius: 2px;
+  background: #0066e5;
+  box-shadow:
+    0 0 0 1px white,
+    0 1px 4px #0066e580;
+}
+
+.course-drop-before::after {
+  bottom: calc(100% + 0.25rem);
+}
+
+.course-drop-after::after {
+  top: calc(100% + 0.25rem);
+}
+
 .course-row--highlight {
   border-radius: 0.5rem;
   box-shadow: 0 0 0 3px rgb(99 102 241 / 0.5);

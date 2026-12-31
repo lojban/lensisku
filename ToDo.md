@@ -1,4 +1,6 @@
 ## Functional requirements
+- [ ] Prevent the flat theme from truncating Discussions at 400px when the source grid switches to one row.
+- [ ] Fix the macOS Tailwind reload wrapper so restarting pnpm also stops its Vite child and releases the dev port.
 - [ ] Add isolated fixtures for end-to-end account lifecycle, outbound messages, calls, commerce and write flows. Verify metadata and layout across every locale and authenticated role.
 - [ ] Resolve existing frontend knip findings (unused exports/types and duplicate Lingo character export).
 - [ ] Fix existing frontend lint errors: unused `t` in `AssistantDefinitionCard.vue` and `let queued` in `useCollectionMembershipCache.ts`.

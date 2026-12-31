@@ -145,6 +145,7 @@ async fn move_card_between_levels_and_reorder_levels() {
                 flashcard_ids: vec![f.cards[1], f.cards[2]],
             },
         ],
+        unassigned_ids: None,
         level_order: Some(vec![f.levels[1], f.levels[0]]),
     };
     save_course_order(&pool, f.owner, f.cid, &req)
@@ -197,6 +198,7 @@ async fn non_owner_rejected() {
             level_id: f.levels[0],
             flashcard_ids: vec![],
         }],
+        unassigned_ids: None,
         level_order: None,
     };
     let err = save_course_order(&pool, other.owner, f.cid, &req)
@@ -228,6 +230,7 @@ async fn cross_collection_ids_rejected_atomically() {
                 flashcard_ids: vec![other.cards[0]],
             },
         ],
+        unassigned_ids: None,
         level_order: None,
     };
     let err = save_course_order(&pool, f.owner, f.cid, &req)
@@ -243,6 +246,7 @@ async fn cross_collection_ids_rejected_atomically() {
             level_id: other.levels[0],
             flashcard_ids: vec![],
         }],
+        unassigned_ids: None,
         level_order: None,
     };
     assert!(save_course_order(&pool, f.owner, f.cid, &req)
@@ -251,6 +255,7 @@ async fn cross_collection_ids_rejected_atomically() {
     // Incomplete level_order.
     let req = SaveCourseOrderRequest {
         levels: vec![],
+        unassigned_ids: None,
         level_order: Some(vec![f.levels[0]]),
     };
     assert!(save_course_order(&pool, f.owner, f.cid, &req)
@@ -283,6 +288,7 @@ async fn db_failure_mid_batch_rolls_back() {
                 flashcard_ids: vec![f.cards[0]],
             },
         ],
+        unassigned_ids: None,
         level_order: None,
     };
     assert!(save_course_order(&pool, f.owner, f.cid, &req)
@@ -292,4 +298,45 @@ async fn db_failure_mid_batch_rolls_back() {
         level_cards(&client, f.levels[0]).await,
         vec![f.cards[0], f.cards[1]]
     );
+}
+
+#[tokio::test]
+#[ignore = "requires FLASHCARDS_TEST_DATABASE_URL (disposable DB with the lensisku schema)"]
+async fn unassigned_cards_reorder_in_their_existing_slots() {
+    let pool = pool().await;
+    let client = pool.get().await.unwrap();
+    let f = seed(&client, "unassigned").await;
+    let mut req = SaveCourseOrderRequest {
+        levels: vec![
+            LevelOrderEntry {
+                level_id: f.levels[0],
+                flashcard_ids: vec![f.cards[1]],
+            },
+            LevelOrderEntry {
+                level_id: f.levels[1],
+                flashcard_ids: vec![],
+            },
+        ],
+        level_order: None,
+        unassigned_ids: Some(vec![f.cards[2], f.cards[0]]),
+    };
+    save_course_order(&pool, f.owner, f.cid, &req)
+        .await
+        .unwrap();
+    req.levels.clear();
+    req.unassigned_ids = Some(vec![f.cards[0], f.cards[1]]);
+    assert!(save_course_order(&pool, f.owner, f.cid, &req)
+        .await
+        .is_err());
+    let ids: Vec<i32> = client
+        .query(
+            "SELECT id FROM flashcards WHERE collection_id = $1 ORDER BY position",
+            &[&f.cid],
+        )
+        .await
+        .unwrap()
+        .iter()
+        .map(|r| r.get(0))
+        .collect();
+    assert_eq!(ids, vec![f.cards[2], f.cards[1], f.cards[0]]);
 }

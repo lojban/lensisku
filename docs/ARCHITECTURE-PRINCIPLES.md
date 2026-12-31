@@ -195,6 +195,13 @@ These are the rules the lensisku backend follows, why, and where they are (or ar
   Keep space for the flashcard list while the collection loads and render text for the first five
   visible list positions, including level headings in that limit. Later cards wait for
   viewport proximity. If a render finishes after the target node changes, discard its result.
+  For collections without levels, omit the Unassigned heading before pagination in Learn mode.
+  The Learn hint describes teaching order alone in this case. Edit mode keeps the heading as a drop target.
+  Arrows and drag insertion lines use the same course order. Save unassigned cards in
+  flashcard position order in the same transaction as level membership changes. Both the
+  collection and flashcard views read this position independently of collection item order.
+  Show the flashcard Levels panel directly below the mode switch only to owners in Edit mode.
+  Keep the switch available to owners of empty collections so they can create the first level.
   The route host contains child margins so a full-width header cannot move the loading frame.
 - Header navigation uses disclosure buttons with native Tab order. Escape returns focus to
   the toggle, and leaving a disclosure closes it. Mobile language and theme selectors share a row

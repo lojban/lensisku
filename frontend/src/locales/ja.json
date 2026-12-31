@@ -649,7 +649,7 @@
     "bulkClearSelection": "選択を解除",
     "bulkDeleteConfirmTitle": "選択した行を削除",
     "bulkDeleteConfirmMessage": "選択した {count} 行をシートから削除しますか？保存済みはコレクションから削除され、未保存の下書きは破棄されます。",
-    "mediaBulkZipButton": "Bulk images (ZIP)",
+    "mediaBulkZipButton": "画像をアップロード",
     "mediaBulkModalTitle": "Bulk upload card images (ZIP)",
     "mediaBulkIntro": "Upload one ZIP file. The server reads a manifest and attaches images to existing items or creates new custom-text items.",
     "mediaBulkStep1": "Put exactly one manifest.json in the ZIP (UTF-8). It must be a JSON array; each element describes one image.",
@@ -688,7 +688,7 @@
     "deleteCollection": "コレクションを削除",
     "searchItemsPlaceholder": "項目を検索…",
     "addItem": "項目を追加",
-    "exportFilteredItems": "項目をエクスポート",
+    "exportFilteredItems": "絞り込んでエクスポート…",
     "importJsonButton": "JSON でインポート",
     "importFullButton": "ファイルからインポート",
     "importJsonSuccess": "{imported} 件をインポート、{skipped} 件をスキップしました。",
@@ -2132,6 +2132,23 @@
       "rateLimited": "音声リクエストが多すぎます。後でお試しください。",
       "generateFailed": "音声の生成に失敗しました。"
     }
+  },
+  "courseOrder": {
+    "ownerHint": "カードをドラッグするか、矢印や「レベルに移動…」を使って並べ替えます。見出しを越えて移動すると、そのレベルに入ります。",
+    "readOnlyHint": "カードはレベルごとに学習順に表示されます。",
+    "readOnlyHintNoLevels": "カードは学習順に表示されます。",
+    "saving": "保存中…",
+    "saved": "保存済み",
+    "addLevel": "レベルを追加",
+    "emptyLevel": "このレベルにはまだカードがありません。",
+    "moveUp": "カードを上に移動",
+    "moveDown": "カードを下に移動",
+    "moveToLevel": "レベルに移動…",
+    "saveError": "新しい順序を保存できませんでした。",
+    "filteredNote": "検索または絞り込み中はレベルを表示しません。コースの順序を表示・編集するには検索と絞り込みを解除してください。",
+    "modeLabel": "モード",
+    "modeLearn": "学習",
+    "modeEdit": "編集"
   },
   "apiErrors": {
     "serverError": "サーバーでエラーが発生しました。しばらくしてから再度お試しください（エラーID: {id}）。",

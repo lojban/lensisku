@@ -15,13 +15,13 @@
   <Teleport to="body">
     <dialog
       ref="dialog"
-      class="m-auto w-[calc(100%-1rem)] max-w-[22rem] max-h-[95dvh] rounded-2xl bg-white text-slate-800 shadow-xl backdrop:bg-slate-950/40"
+      class="ui-window m-auto w-[calc(100%-1rem)] max-w-[22rem] max-h-[95dvh] rounded-2xl bg-white text-slate-800 shadow-xl backdrop:bg-slate-950/40"
       aria-labelledby="date-title"
       @close="editing = false"
       @click.self="dialog?.close()"
     >
       <form v-if="editing" class="space-y-2 p-3" @submit.prevent="!error && commit(start, end)">
-        <h2 id="date-title" class="sr-only">{{ t('listing.dates') }}</h2>
+        <h2 id="date-title" class="ui-window-title sr-only">{{ t('listing.dates') }}</h2>
         <div class="grid grid-cols-4 gap-1">
           <button
             v-for="range in presets"

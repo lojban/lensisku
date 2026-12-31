@@ -317,6 +317,7 @@ pub struct AddItemRequest {
 
 #[derive(Debug, Serialize, ToSchema)]
 pub struct FlashcardResponse {
+    pub position: i32,
     pub id: i32,
     pub direction: Option<String>,
     #[schema(value_type = String, format = DateTime)]

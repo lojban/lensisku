@@ -11,7 +11,7 @@
       </button>
       <div class="min-w-0 flex-1 pl-2 pr-0 sm:pl-3 sm:pr-0">
         <div
-          class="relative h-3 w-full overflow-hidden rounded-full bg-slate-200 sm:h-3.5"
+          class="study-progress relative h-3 w-full overflow-hidden rounded-full bg-slate-200 sm:h-3.5"
           role="progressbar"
           :aria-valuenow="percentage"
           aria-valuemin="0"

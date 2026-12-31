@@ -1,7 +1,7 @@
 <template>
   <div class="auth-page-shell">
-    <AuthFormCard>
-      <h1 class="auth-form-title">{{ t('loginPage.title') }}</h1>
+    <AuthFormCard class="ui-window auth-window">
+      <h1 class="auth-form-title ui-window-title">{{ t('loginPage.title') }}</h1>
 
       <form class="w-full space-y-6" @submit.prevent="performLogin">
         <div>

@@ -4,6 +4,9 @@ import {
   buildAquaBaseLayer,
   buildAquaButtonGroupLayer,
   buildAquaButtonPrimitives,
+  buildAquaChoiceThemeRules,
+  buildAquaDropdownThemeRules,
+  buildAquaWidgetThemeRules,
   buildAquaToggleSwitchThemeRules,
   buildAquaUiBtnGroupItemGeometry,
 } from './tailwind.aqua-buttons.mjs'
@@ -740,8 +743,7 @@ export default {
         },
         /**
          * Top strip on CombinedFilters (language row).
-         * Children share one vertical center. Button groups elsewhere keep the
-         * shadow gutter (`pt-1 pb-3`); here that gutter lifts the pills above the dropdowns.
+         * The row supplies its own spacing, so omit the button groups’ vertical padding.
          */
         '.filters-bar-row': {
           '@apply flex flex-col items-center gap-4 sm:flex-row sm:justify-between md:rounded-lg md:bg-white md:p-4 md:shadow-sm':
@@ -1849,15 +1851,21 @@ export default {
         flatRules[selectorFor('flat', 'ui-btn--toggle:not(.active)')] = {
           '@apply btn-empty': {},
         }
-        for (const [cls, rule] of Object.entries(buildAquaToggleSwitchThemeRules())) {
+        for (const [cls, rule] of Object.entries({
+          ...buildAquaChoiceThemeRules(),
+          ...buildAquaDropdownThemeRules(),
+          ...buildAquaWidgetThemeRules(),
+          ...buildAquaToggleSwitchThemeRules(),
+        })) {
           aquaRules[selectorFor('aqua', cls)] = rule
         }
         for (const [cls, rule] of Object.entries(buildFlatToggleSwitchThemeRules())) {
           flatRules[selectorFor('flat', cls)] = rule
         }
         /** Beats semantic ui-btn--* primitives so inner segments stay joined in forced groups (all breakpoints). */
-        aquaRules[selectorFor('aqua', 'btn-group-forced .ui-btn--group-item')] =
-          buildAquaUiBtnGroupItemGeometry()
+        aquaRules[
+          selectorFor('aqua', 'btn-group-forced:where(:not(.ui-view-selector)) .ui-btn--group-item')
+        ] = buildAquaUiBtnGroupItemGeometry()
         flatRules[selectorFor('flat', 'btn-group-forced .ui-btn--group-item')] = {
           /** Full borders on every segment; `-ml-px` overlaps adjacent 1px borders; hover/focus z-index reveals full outline.
            *  Round the first/last `button` or `a`, not `:first-child`/`:last-child`, so a lone control

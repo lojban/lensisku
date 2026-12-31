@@ -39,7 +39,11 @@
       >
         <component :is="option.icon" class="h-4 w-4" :stroke-width="1.6" aria-hidden="true" />
         <span class="flex-1">{{ t(option.label) }}</span>
-        <Check v-if="userVote === option.value" class="h-3.5 w-3.5" aria-hidden="true" />
+        <Check
+          v-if="userVote === option.value"
+          class="ui-check-indicator h-3.5 w-3.5"
+          aria-hidden="true"
+        />
       </button>
     </div>
   </Dropdown>

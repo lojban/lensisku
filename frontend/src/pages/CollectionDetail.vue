@@ -198,6 +198,7 @@
               :items="paginatedItems.items"
               :item-key="(item) => item.item_id"
               :flashcard-id-of="(item) => Number(item.flashcard?.id) || null"
+              :flashcard-position-of="(item) => Number(item.flashcard?.position)"
               :flat="!isCourseMode"
               @changed="loadItemLevels"
             >

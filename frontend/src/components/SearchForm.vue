@@ -3,6 +3,7 @@
     <SearchInput
       ref="searchInput"
       :model-value="query"
+      :show-search-icon="allSources && buttonTheme === 'aqua'"
       :always-show-clear="allSources && focused"
       :aria-label="getPlaceholder"
       :placeholder="allSources && narrow ? t('activityFeed.search') : getPlaceholder"
@@ -20,10 +21,12 @@ import { computed, ref, watch, onBeforeUnmount } from 'vue'
 import { useFocusWithin, useMediaQuery } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import SearchInput from '@/components/SearchInput.vue'
+import { useButtonTheme } from '@/composables/useButtonTheme'
 import { useTopbarDraft } from '@/composables/useTopbarSearch'
 import { normalizeSearchQuery } from '@/utils/searchQueryUtils'
 
 const { t } = useI18n()
+const { buttonTheme } = useButtonTheme()
 
 const props = defineProps({
   allSources: Boolean,

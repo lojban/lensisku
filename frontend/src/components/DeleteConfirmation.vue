@@ -49,8 +49,8 @@ function handleKeydown(e) {
     aria-modal="true"
     @keydown.escape="handleKeydown"
   >
-    <div class="bg-white rounded-lg p-6 max-w-md w-full">
-      <h3 class="text-lg font-medium mb-4">{{ translatedTitle }}</h3>
+    <div class="ui-window bg-white rounded-lg p-6 max-w-md w-full">
+      <h3 class="ui-window-title text-lg font-medium mb-4">{{ translatedTitle }}</h3>
 
       <p class="text-gray-600 mb-6">{{ translatedMessage }}</p>
 

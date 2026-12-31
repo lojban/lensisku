@@ -14,6 +14,10 @@ the collection owner can edit.
 - `levels`: for each listed level, the full new ordered list of its flashcards (replaces that
   level's membership; levels not listed are untouched, so a card may stay in several levels).
   Moving a card to "Unassigned" = sending its source level without it.
+- `unassigned_ids` (optional) lists the visible unassigned cards in their new order.
+  After level changes, each ID must be unique, belong to the collection and have no level.
+  The server redistributes only those cards’ existing positions. A collection with no levels
+  can send this field with an empty `levels` array.
 - `level_order` (optional): an exact permutation of all of the collection's level ids.
 - Runs in one transaction: ownership, level/card ownership (no cross-collection ids), duplicate
   checks happen first; any error rolls everything back.

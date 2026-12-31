@@ -62,7 +62,7 @@
           />
 
           <div class="flex w-full justify-center">
-            <div class="btn-group-forced flex flex-nowrap" role="tablist">
+            <div class="ui-view-selector btn-group-forced flex flex-nowrap" role="tablist">
               <Button
                 v-for="seg in segments"
                 :key="seg.value"

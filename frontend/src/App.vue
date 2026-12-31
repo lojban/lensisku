@@ -46,15 +46,13 @@
       </template>
       <!-- Desktop Navigation - Hidden on mobile -->
       <nav class="hidden lg:flex items-center">
-        <div class="topbar-links">
-          <div class="flex min-w-0 items-center">
-            <NavLink to="/lingo/courses" class="navbar-item">
-              <GraduationCap class="h-5 w-5" /> {{ $t('nav.learn') }}
-            </NavLink>
-            <NavLink v-if="auth.state.isLoggedIn" to="/library" class="navbar-item">
-              <StarsIcon class="h-5 w-5" /> {{ $t('nav.library') }}
-            </NavLink>
-          </div>
+        <div class="flex min-w-0 items-center">
+          <NavLink to="/lingo/courses" class="navbar-item">
+            <GraduationCap class="h-5 w-5" /> {{ $t('nav.learn') }}
+          </NavLink>
+          <NavLink v-if="auth.state.isLoggedIn" to="/library" class="navbar-item">
+            <StarsIcon class="h-5 w-5" /> {{ $t('nav.library') }}
+          </NavLink>
         </div>
         <div
           ref="moreNavRef"
