@@ -35,12 +35,7 @@
           aria-haspopup="menu"
           :aria-expanded="open"
         >
-          <ExpandChevron
-            class="size-4"
-            :class="{ '[--chevron-pulse-color:currentColor]': active }"
-            :expanded="open"
-            pulse
-          />
+          <ExpandChevron class="size-4" :expanded="open" pulse />
         </button>
       </template>
       <slot name="menu" />

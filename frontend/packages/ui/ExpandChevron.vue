@@ -15,10 +15,6 @@ defineProps<{ expanded: boolean; pulse: boolean }>()
 </script>
 
 <style scoped>
-.chevron-pulse {
-  color: var(--chevron-pulse-color, rgb(8 145 178));
-}
-
 @media (prefers-reduced-motion: no-preference) {
   .chevron-pulse {
     animation: chevronPulse 1.2s ease-in-out infinite;
