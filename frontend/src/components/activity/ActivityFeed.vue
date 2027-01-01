@@ -1,7 +1,12 @@
 <template>
-  <section class="space-y-4" :aria-label="t('recentChanges.allEvents')">
+  <section class="space-y-4" :aria-label="t('nav.news')">
     <SourceTitle>
-      <template #title>{{ t('nav.news') }}</template>
+      <ActivityViewSelector
+        :label="t('nav.news')"
+        :active="mode"
+        :views="views"
+        @select="router.push({ path: localePath('/activity'), query: { feed: $event } })"
+      />
       <div class="page-header-actions ml-auto">
         <Button
           tag="router-link"
@@ -22,12 +27,6 @@
       </div>
     </SourceTitle>
     <DiscussionComposer ref="composer" @posted="refresh++" />
-    <ActivityFilterPanel
-      :label="t('nav.news')"
-      :active="mode"
-      :views="views"
-      @select="router.push({ path: localePath('/activity'), query: { feed: $event } })"
-    />
     <NewsActivityFeed :key="refresh" :mode="mode" />
   </section>
 </template>
@@ -36,7 +35,7 @@
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import ActivityFilterPanel from './ActivityFilterPanel.vue'
+import ActivityViewSelector from './ActivityViewSelector.vue'
 import SourceTitle from './SourceTitle.vue'
 import StartDiscussionButton from './StartDiscussionButton.vue'
 import { Button, DefinitionCreateIcon } from '@packages/ui'
