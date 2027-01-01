@@ -5,10 +5,11 @@
  * `addComponents` exports are not stale. Plain `vite` HMR cannot clear that cache.
  */
 import { execFileSync, spawn } from 'node:child_process'
-import { watch } from 'node:fs'
+import { watchFile } from 'node:fs'
 import net from 'node:net'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { configChanged } from './config-changes.mjs'
 
 const frontendRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const PORT = Number(process.env.PORT || 5173)
@@ -126,13 +127,11 @@ function scheduleRestart(reason) {
 }
 
 for (const file of watchFiles) {
-  try {
-    watch(file, () => {
-      scheduleRestart(`config changed (${path.basename(file)})`)
-    })
-  } catch {
-    // Optional config file may be absent.
-  }
+  const changed = configChanged(file)
+  // Poll by path so atomic replacements and newly created configs stay watched.
+  watchFile(file, { interval: 250 }, () => {
+    if (changed()) scheduleRestart(`config changed (${path.basename(file)})`)
+  })
 }
 
 function shutdown() {

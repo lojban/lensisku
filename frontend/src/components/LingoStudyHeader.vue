@@ -18,7 +18,7 @@
           aria-valuemax="100"
         >
           <div
-            class="h-full w-full origin-left rounded-full bg-lingo-green motion-safe:transition-transform motion-safe:duration-300"
+            class="h-full w-full origin-left rounded-full bg-green-500 motion-safe:transition-transform motion-safe:duration-300"
             :style="{ transform: `scaleX(${Math.min(100, Math.max(0, percentage)) / 100})` }"
           />
         </div>

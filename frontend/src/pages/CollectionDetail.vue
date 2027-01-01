@@ -128,14 +128,6 @@
                     <GalleryVerticalIcon class="w-4 h-4 shrink-0" aria-hidden="true" />
                     {{ t('collectionDetail.viewAsTiktoknu') }}
                   </RouterLink>
-                  <span
-                    v-else
-                    class="ui-btn--accent-purple ui-btn--group-item invisible pointer-events-none inline-flex items-center gap-2"
-                    aria-hidden="true"
-                  >
-                    <GalleryVerticalIcon class="w-4 h-4 shrink-0" />
-                    {{ t('collectionDetail.viewAsTiktoknu') }}
-                  </span>
                 </div>
               </div>
 

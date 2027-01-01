@@ -18,83 +18,18 @@ export const aquaToggleOffShadow =
  */
 export function buildAquaUiBtnGroupItemGeometry(list = btnGroupControlOfList) {
   return {
+    // The semantic button owns its surface, including pressed and disabled states.
     borderRadius: 0,
-    '&::after': {
-      background: 'none',
+    [`&:nth-child(1 of ${list})`]: {
+      borderStartStartRadius: '1000px',
+      borderEndStartRadius: '1000px',
     },
-    [`&:nth-child(1 of ${list}):not(:nth-last-child(1 of ${list}))`]: {
-      '@apply z-10': {},
-      borderTopLeftRadius: '1000px',
-      borderBottomLeftRadius: '1000px',
-      borderTopRightRadius: 0,
-      borderBottomRightRadius: 0,
-      boxShadow:
-        '0 0.375em 0.5em rgba(0, 0, 0, 0.3),' +
-        '0 0.125em 0.125em hsla(var(--aqua-hue, 215), 100%, 36.7%, 0.5),' +
-        'inset 0.25em 0.25em 0.5em hsla(calc(var(--aqua-hue, 215) + 4), 100%, 9.6%, 0.8),' +
-        'inset 0.25em 0.375em 0.5em -0.125em hsla(var(--aqua-hue, 215), 100%, 36.7%, 0.75)',
-      '&::before': {
-        borderRadius: '2em 0 0 0.5em',
-        left: '0.4375em',
-        width: 'calc(100% - 0.4375em)',
-        transform: 'none',
-      },
-      '&::after': {
-        borderRadius: '0.75em 0 0 0.75em',
-        left: '0.4375em',
-        width: 'calc(100% - 0.4375em)',
-        transform: 'none',
-      },
+    [`&:nth-last-child(1 of ${list})`]: {
+      borderStartEndRadius: '1000px',
+      borderEndEndRadius: '1000px',
     },
-    [`&:nth-last-child(1 of ${list}):not(:nth-child(1 of ${list}))`]: {
-      '@apply z-10': {},
-      borderTopLeftRadius: 0,
-      borderBottomLeftRadius: 0,
-      borderTopRightRadius: '1000px',
-      borderBottomRightRadius: '1000px',
-      boxShadow:
-        '0 0.375em 0.5em rgba(0, 0, 0, 0.3),' +
-        '0 0.125em 0.125em hsla(var(--aqua-hue, 215), 100%, 36.7%, 0.5),' +
-        'inset -0.25em 0.25em 0.5em hsla(calc(var(--aqua-hue, 215) + 4), 100%, 9.6%, 0.8),' +
-        'inset -0.25em 0.375em 0.5em -0.125em hsla(var(--aqua-hue, 215), 100%, 36.7%, 0.75)',
-      '&::before': {
-        borderRadius: '0 2em 0.5em 0',
-        left: 'auto',
-        right: '0.4375em',
-        width: 'calc(100% - 0.4375em)',
-        transform: 'none',
-      },
-      '&::after': {
-        borderRadius: '0 0.75em 0.75em 0',
-        left: 'auto',
-        right: '0.4375em',
-        width: 'calc(100% - 0.4375em)',
-        transform: 'none',
-      },
-    },
-    [`&:not(:nth-child(1 of ${list})):not(:nth-last-child(1 of ${list}))`]: {
-      '@apply z-10': {},
-      boxShadow:
-        '0 0.375em 0.5em rgba(0, 0, 0, 0.3),' +
-        '0 0.125em 0.125em hsla(var(--aqua-hue, 215), 100%, 36.7%, 0.5),' +
-        'inset 0 0.25em 0.5em -0.25em hsla(calc(var(--aqua-hue, 215) + 4), 100%, 9.6%, 0.8),' +
-        'inset 0 0.375em 0.5em -0.25em hsla(var(--aqua-hue, 215), 100%, 36.7%, 0.75)',
-      '&::before': {
-        borderRadius: 0,
-        left: 0,
-        width: '100%',
-        transform: 'none',
-      },
-      '&::after': {
-        borderRadius: 0,
-        left: 0,
-        width: '100%',
-        transform: 'none',
-      },
-    },
-    [`&:nth-child(1 of ${list}):nth-last-child(1 of ${list})`]: {
-      borderRadius: '1000px',
-    },
+    [`&:not(:nth-last-child(1 of ${list}))`]: { borderInlineEndWidth: 0 },
+    '&:focus-visible': { zIndex: 1 },
   }
 }
 

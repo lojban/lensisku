@@ -92,10 +92,9 @@
               <Button
                 v-for="opt in sortOptions"
                 :key="opt.value"
-                variant="empty"
+                :variant="sortBy === opt.value ? opt.variant : 'empty'"
                 type="button"
                 class="ui-btn--group-item relative flex h-6 shrink-0 items-center justify-center gap-1.5 !px-2 lg:!px-3 !cursor-pointer"
-                :class="[sortBy === opt.value ? opt.aquaClass : 'ui-btn--empty']"
                 :title="opt.label"
                 :aria-label="opt.label"
                 :aria-pressed="sortBy === opt.value"
@@ -228,31 +227,31 @@ const sortOptions = computed(() => [
     value: 'recently_studied',
     label: t('collectionList.sortRecentlyStudied'),
     icon: History,
-    aquaClass: 'ui-btn--sort-sky',
+    variant: 'sort-sky',
   },
   {
     value: 'active_week',
     label: t('collectionList.sortActiveWeek'),
     icon: CalendarDays,
-    aquaClass: 'ui-btn--sort-sky',
+    variant: 'sort-sky',
   },
   {
     value: 'active_month',
     label: t('collectionList.sortActiveMonth'),
     icon: Calendar,
-    aquaClass: 'ui-btn--sort-blue',
+    variant: 'sort-blue',
   },
   {
     value: 'active_all',
     label: t('collectionList.sortActiveAll'),
     icon: Trophy,
-    aquaClass: 'ui-btn--sort-amber',
+    variant: 'sort-amber',
   },
   {
     value: 'newest',
     label: t('collectionList.sortNewest'),
     icon: ArrowDown,
-    aquaClass: 'ui-btn--sort-emerald',
+    variant: 'sort-emerald',
   },
 ])
 

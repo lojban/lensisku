@@ -7,6 +7,10 @@ import config from '../tailwind.config.js'
 test('Aqua study and navigation buttons share the silver toolbar and blue pressed surfaces', async () => {
   const roles = [
     'toolbar',
+    'sort-sky',
+    'sort-blue',
+    'sort-amber',
+    'sort-emerald',
     'aqua-default',
     'neutral',
     'neutral-muted',
@@ -42,4 +46,20 @@ test('Aqua study and navigation buttons share the silver toolbar and blue presse
     assert.match(styles.pressed, /#63a1df/, role)
     assert.equal(styles.focus, 'solid', role)
   }
+})
+
+test('joined Aqua controls keep the surface of each button', async () => {
+  const raw = 'btn-group-forced ui-btn--group-item ui-btn--toolbar ui-btn--empty'
+  const plugin = tailwindcss({ ...config, content: [{ raw }], safelist: [] })
+  const { root } = await postcss([plugin]).process('@tailwind components;', { from: undefined })
+  const properties = new Set()
+  root.walkRules((rule) => {
+    if (!rule.selector.startsWith('html[data-button-theme="aqua"] .btn-group-forced')) return
+    if (!rule.selector.includes('.ui-btn--group-item')) return
+    rule.walkDecls((decl) => properties.add(decl.prop))
+  })
+  assert.ok(properties.has('border-radius'))
+  assert.ok(properties.has('border-inline-end-width'))
+  assert.ok(!properties.has('box-shadow'))
+  assert.ok(!properties.has('background'))
 })

@@ -8,9 +8,6 @@ export const lingoColors = {
   ink: '#3c3c3c',
   muted: '#626262',
   line: '#e5e5e5',
-  green: '#58cc02',
-  depth: '#46a302',
-  'on-green': '#173800',
   selected: '#ddf4ff',
   correct: '#d7ffb8',
   wrong: '#ffdfe0',
@@ -35,8 +32,7 @@ export function buildLingoThemeLayer() {
       '@apply lingo-raised border-sky-600 bg-sky-400 text-sky-950 hover:bg-sky-300': {},
     },
     '.lingo-btn--secondary': {
-      '@apply lingo-raised border-lingo-depth bg-lingo-green text-lingo-on-green hover:brightness-105':
-        {},
+      '@apply lingo-raised border-green-600 bg-green-500 text-white hover:bg-green-500/90': {},
     },
     '.lingo-btn--danger': {
       '@apply lingo-raised border-rose-800 bg-rose-700 text-white hover:bg-rose-800': {},
@@ -426,7 +422,8 @@ export function buildLingoThemeLayer() {
     'html[data-button-theme="lingo"]': {
       fontFamily: '"Nunito Variable", "Open Sans", system-ui, sans-serif',
       color: lingoColors.ink,
-      '& .app-header-bar': { '@apply border-slate-200 bg-white': {} },
+      '& .app-header-bar': { '@apply border-slate-200 bg-white font-sans': {} },
+      '& .lingo-catalog-controls': { '@apply font-sans': {} },
       '& [class*="ui-btn--"]': {
         '@apply lingo-btn lingo-btn--default lingo-btn--sm': {},
       },
@@ -453,7 +450,7 @@ export function buildLingoThemeLayer() {
       '@apply border-l-2 border-lingo-line': {},
     },
     '.lingo-catalog-tabs__tab--active': {
-      '@apply bg-lingo-green text-lingo-on-green hover:bg-lingo-green': {},
+      '@apply bg-green-500 text-white hover:bg-green-500': {},
     },
     /** Native sort menu, same chunky shell as `.lingo-btn`. */
     '.lingo-select__control': {
@@ -770,7 +767,7 @@ export function buildLingoThemeLayer() {
       '@apply border-sky-400 bg-lingo-selected text-sky-900 hover:bg-lingo-selected': {},
     },
     '.lingo-study-quiz-choice--correct': {
-      '@apply border-lingo-depth bg-lingo-correct text-green-900 hover:bg-lingo-correct': {},
+      '@apply border-green-600 bg-lingo-correct text-green-900 hover:bg-lingo-correct': {},
     },
     '.lingo-study-quiz-choice--wrong': {
       '@apply border-rose-400 bg-lingo-wrong text-rose-900 hover:bg-lingo-wrong': {},
