@@ -8,7 +8,7 @@
   >
     <div class="lingo-study-footer-chrome">
       <!--
-        Graded result: the same h-9 three-cell grid as Forgot/Good/Easy, so the footer keeps
+        Graded result: the same h-12 three-cell grid as Forgot/Good/Easy, so the footer keeps
         the idle Check height (no CLS). The feedback copy moves to the second (meta) row.
       -->
       <div
@@ -82,7 +82,7 @@
           </template>
         </div>
 
-        <div class="flex h-9 min-w-0 items-center">
+        <div class="flex h-full min-w-0 items-center">
           <button
             v-if="status === 'rate'"
             type="button"
@@ -96,7 +96,7 @@
           </button>
         </div>
 
-        <div class="flex h-9 min-w-0 items-center">
+        <div class="flex h-full min-w-0 items-center">
           <button
             v-if="status === 'rate'"
             type="button"

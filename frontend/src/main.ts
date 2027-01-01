@@ -3,6 +3,7 @@ import Applic from './App.vue'
 import { routes, setupRouterGuards } from './router'
 import i18n from './i18n'
 import { loadMathJax } from './utils/mathJax'
+import '@fontsource-variable/nunito'
 import './style.css'
 // @milkdown/crepe imports moved to client-side only (in components that use it) to avoid breaking SSG
 

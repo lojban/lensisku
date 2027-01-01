@@ -23,6 +23,7 @@
     "prepare": "cd .. && husky frontend/.husky"
   },
   "dependencies": {
+    "@fontsource-variable/nunito": "^6.0.2",
     "@lucide/vue": "^1.33.0",
     "@milkdown/core": "^7.22.1",
     "@milkdown/crepe": "^7.22.1",

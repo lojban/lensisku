@@ -10,7 +10,7 @@ import {
   buildAquaToggleSwitchThemeRules,
   buildAquaUiBtnGroupItemGeometry,
 } from './tailwind.aqua-buttons.mjs'
-import { buildLingoThemeLayer } from './tailwind.lingo.mjs'
+import { buildLingoThemeLayer, lingoColors } from './tailwind.lingo.mjs'
 
 /** @type {import('tailwindcss').Config} */
 export default {
@@ -27,6 +27,7 @@ export default {
   safelist: [{ pattern: /^ui-btn--[a-z0-9-]+$/ }],
   theme: {
     extend: {
+      borderRadius: { lingo: '0.875rem' },
       /** Global UI stack; glossy `.aqua-base` inherits via `@apply font-sans` (see `docs/brandbook.md`). */
       fontFamily: {
         sans: ['"Open Sans"', 'system-ui', 'Tahoma', 'sans-serif'],
@@ -41,6 +42,7 @@ export default {
         'route-progress': 'route-progress 1.05s ease-in-out infinite',
       },
       colors: {
+        lingo: lingoColors,
         /** Primary nav / legacy link blue (navbar-item, NavLink, mobile logout). */
         'nav-link': '#007bff',
         /** FAB / accent — classic cornflower blue and steps for hover/active. */
@@ -913,10 +915,9 @@ export default {
           '@apply flex min-h-[80px] cursor-pointer flex-col items-center justify-center rounded-xl border border-slate-200/90 bg-white p-2 shadow-sm shadow-slate-200/50 transition-colors duration-200 hover:border-green-400 hover:bg-green-50/50 hover:shadow-md disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-60':
             {},
         },
-        /** Lingo study: main lesson card — thin border + soft shadow. */
+        /** Lingo study uses the same surface as the course feed. */
         '.lingo-study-card-shell': {
-          '@apply flex min-h-0 flex-1 shrink-0 flex-col overflow-hidden rounded-xl border border-slate-200/90 bg-white p-2 pb-2 shadow-sm shadow-slate-200/60 transition-shadow duration-200 hover:shadow-md hover:shadow-slate-200/80 sm:p-2.5 sm:pb-2.5':
-            {},
+          '@apply flex min-h-0 flex-1 shrink-0 flex-col overflow-hidden lingo-card p-2 sm:p-4': {},
         },
 
         /**

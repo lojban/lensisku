@@ -4,50 +4,57 @@
  * Imported into `tailwind.config.js` `addComponents`. See `docs/brandbook.md` §10.3.
  */
 
+export const lingoColors = {
+  ink: '#3c3c3c',
+  muted: '#626262',
+  line: '#e5e5e5',
+  green: '#58cc02',
+  depth: '#46a302',
+  'on-green': '#173800',
+  selected: '#ddf4ff',
+  correct: '#d7ffb8',
+  wrong: '#ffdfe0',
+}
+
 export function buildLingoThemeLayer() {
   return {
-    /**
-     * Base geometry for Lingo chunky buttons (clone: `buttonVariants` root).
-     * Pair with a `--*` variant; do not mix with `ui-btn--*` / `.aqua-base` / `.btn-flat-surface`.
-     */
-    '.lingo-btn': {
-      '@apply inline-flex cursor-pointer select-none items-center justify-center gap-2 whitespace-nowrap rounded-xl border-2 px-4 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-500 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50':
+    // Keep borders in the box while pressed so wrapping controls never reflow.
+    '.lingo-raised': {
+      '@apply rounded-lingo border-2 border-b-4 transition-colors active:bg-clip-padding active:border-b-transparent motion-safe:active:translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-700 focus-visible:ring-offset-2 disabled:pointer-events-none':
         {},
-      minHeight: '2.75rem', // h-11
+    },
+    '.lingo-btn': {
+      '@apply inline-flex min-h-12 cursor-pointer select-none items-center justify-center gap-2 whitespace-nowrap rounded-lingo border-2 px-4 py-2 text-sm font-extrabold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-700 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50':
+        {},
     },
     '.lingo-btn--default': {
-      '@apply border-b-4 border-slate-200 bg-white text-slate-500 hover:bg-slate-100 active:border-b-2':
-        {},
+      '@apply lingo-raised border-lingo-line bg-white text-lingo-muted hover:bg-neutral-100': {},
     },
+    // Existing variant names distinguish blue actions from green study actions.
     '.lingo-btn--primary': {
-      '@apply border-b-4 border-sky-500 bg-sky-400 text-white hover:bg-sky-400/90 active:border-b-0':
-        {},
+      '@apply lingo-raised border-sky-600 bg-sky-400 text-sky-950 hover:bg-sky-300': {},
     },
     '.lingo-btn--secondary': {
-      '@apply border-b-4 border-green-600 bg-green-500 text-white hover:bg-green-500/90 active:border-b-0':
+      '@apply lingo-raised border-lingo-depth bg-lingo-green text-lingo-on-green hover:brightness-105':
         {},
     },
     '.lingo-btn--danger': {
-      '@apply border-b-4 border-rose-600 bg-rose-500 text-white hover:bg-rose-500/90 active:border-b-0':
-        {},
+      '@apply lingo-raised border-rose-800 bg-rose-700 text-white hover:bg-rose-800': {},
     },
-    /** Defer / snooze — amber so it stays distinct from Check (green) and Forgot (rose). */
     '.lingo-btn--warn': {
-      '@apply border-b-4 border-amber-600 bg-amber-400 text-amber-950 hover:bg-amber-400/90 active:border-b-0':
-        {},
+      '@apply lingo-raised border-amber-600 bg-amber-400 text-amber-950 hover:bg-amber-300': {},
     },
     '.lingo-btn--locked': {
-      '@apply border-b-4 border-neutral-400 bg-neutral-200 text-neutral-400 hover:bg-neutral-200/90 active:border-b-0':
-        {},
+      '@apply lingo-raised border-neutral-300 bg-neutral-200 text-lingo-muted': {},
     },
     '.lingo-btn--ghost': {
       '@apply border-0 border-transparent bg-transparent text-slate-500 hover:bg-slate-100': {},
     },
     '.lingo-btn--sm': {
-      '@apply h-9 min-h-9 px-3 py-1.5 text-xs': {},
+      '@apply h-10 min-h-10 px-3 py-1 text-xs': {},
     },
     '.lingo-btn--lg': {
-      '@apply h-12 min-h-12 px-8': {},
+      '@apply min-h-14 px-6 text-base': {},
     },
     '.lingo-btn--icon': {
       '@apply h-10 w-10 min-h-10 min-w-10 shrink-0 p-0': {},
@@ -57,21 +64,21 @@ export function buildLingoThemeLayer() {
     },
     /** Sidebar nav row (inactive). */
     '.lingo-btn--sidebar': {
-      '@apply h-[52px] w-full justify-start rounded-xl border-2 border-transparent bg-transparent px-4 text-slate-500 transition-none hover:bg-slate-100':
+      '@apply h-[52px] w-full justify-start rounded-lingo border-2 border-transparent bg-transparent px-4 text-lingo-muted transition-none hover:bg-slate-100':
         {},
     },
     /** Sidebar nav row (active) — sky outline like the clone. */
     '.lingo-btn--sidebar-active': {
-      '@apply h-[52px] w-full justify-start rounded-xl border-2 border-sky-300 bg-sky-500/15 px-4 text-sky-500 transition-none hover:bg-sky-500/20':
+      '@apply h-[52px] w-full justify-start rounded-lingo border-2 border-sky-400 bg-lingo-selected px-4 text-sky-800 transition-none hover:bg-sky-500/20':
         {},
     },
     /** Course row in the Lingo rail: cover + title + description. */
     '.lingo-btn--sidebar-course': {
-      '@apply h-auto min-h-0 w-full items-center justify-start gap-2 rounded-xl border border-transparent bg-transparent px-1.5 py-1.5 text-left text-slate-600 normal-case tracking-normal transition-none hover:bg-slate-100':
+      '@apply h-auto min-h-0 w-full items-center justify-start gap-2 rounded-lingo border border-transparent bg-transparent px-1.5 py-1.5 text-left text-slate-600 normal-case tracking-normal transition-none hover:bg-slate-100':
         {},
     },
     '.lingo-btn--sidebar-course-active': {
-      '@apply h-auto min-h-0 w-full items-center justify-start gap-2 rounded-xl border border-sky-300 bg-sky-500/15 px-1.5 py-1.5 text-left text-sky-700 shadow-sm shadow-sky-500/10 normal-case tracking-normal transition-none hover:bg-sky-500/20':
+      '@apply h-auto min-h-0 w-full items-center justify-start gap-2 rounded-lingo border border-sky-400 bg-lingo-selected px-1.5 py-1.5 text-left text-sky-800 normal-case tracking-normal transition-none hover:bg-sky-500/20':
         {},
     },
 
@@ -94,7 +101,7 @@ export function buildLingoThemeLayer() {
     },
 
     '.lingo-btn--sidebar-course-active .lingo-sidebar-course__desc': {
-      '@apply text-sky-700/70': {},
+      '@apply text-sky-800': {},
     },
 
     /** Icon-only chrome (menu, close, back) — never Aqua/Flat pills. */
@@ -219,11 +226,11 @@ export function buildLingoThemeLayer() {
       '@apply text-green-600': {},
     },
     /**
-     * Shared Lingo card surface — thin border + soft shadow (not chunky clone borders).
+     * Shared Lingo card surface (not chunky clone borders).
      * No padding: callers add their own (`StudyStreak` uses `.card-streak` pad).
      */
     '.lingo-card': {
-      '@apply rounded-xl border border-slate-200/90 bg-white shadow-sm shadow-slate-200/60': {},
+      '@apply rounded-2xl border-2 border-lingo-line bg-white': {},
     },
     /**
      * Course pick tile (clone: courses/card.tsx) — plain button, not ui-btn.
@@ -231,8 +238,11 @@ export function buildLingoThemeLayer() {
      * Active = currently selected course (clone Check); smaller corner badge + sky border.
      */
     '.lingo-course-card': {
-      '@apply relative flex h-full min-h-[217px] min-w-0 w-full cursor-pointer flex-col items-center justify-start rounded-xl border border-slate-200/90 bg-white p-3 pb-5 text-left shadow-sm shadow-slate-200/60 transition hover:-translate-y-0.5 hover:bg-slate-50/80 hover:shadow-md hover:shadow-slate-200/80 active:translate-y-0 active:shadow-sm disabled:pointer-events-none disabled:opacity-50 lg:min-w-[200px]':
+      '@apply relative flex h-full min-h-[217px] min-w-0 w-full cursor-pointer flex-col items-center justify-start lingo-card p-4 text-left transition-colors hover:border-sky-400 hover:bg-sky-50 focus-visible:outline-sky-700 disabled:pointer-events-none disabled:opacity-50 lg:min-w-[200px]':
         {},
+    },
+    '.lingo-course-card--active': {
+      '@apply border-sky-400 bg-lingo-selected': {},
     },
     '.lingo-course-card__media': {
       '@apply relative mt-1 flex h-[70px] w-[93px] shrink-0 items-center justify-center overflow-hidden rounded-lg border border-neutral-200/80 bg-neutral-50 shadow-sm':
@@ -251,7 +261,7 @@ export function buildLingoThemeLayer() {
     },
     /** Two-line title slot (always reserved) with ellipsis. */
     '.lingo-course-card__title': {
-      '@apply w-full min-h-[2.75rem] overflow-hidden text-sm font-bold leading-snug text-neutral-700 line-clamp-2':
+      '@apply w-full min-h-[2.75rem] overflow-hidden text-base font-extrabold leading-snug text-lingo-ink line-clamp-2':
         {},
     },
     /** Three-line description slot (always reserved, even when empty) with ellipsis. */
@@ -337,7 +347,7 @@ export function buildLingoThemeLayer() {
     '.lingo-feed-layout': {
       '@apply flex w-full flex-col gap-8': {},
       overflow: 'visible',
-      '--lingo-feed-inline-pad': '0.5rem',
+      '--lingo-feed-inline-pad': '1rem',
       '--lingo-feed-aside-w': '368px',
       '--lingo-feed-col-gap': '3rem',
       '@screen lg': {
@@ -414,6 +424,8 @@ export function buildLingoThemeLayer() {
     },
     // Shared controls in the catalog, teleported menus and embedded dialogs.
     'html[data-button-theme="lingo"]': {
+      fontFamily: '"Nunito Variable", "Open Sans", system-ui, sans-serif',
+      color: lingoColors.ink,
       '& .app-header-bar': { '@apply border-slate-200 bg-white': {} },
       '& [class*="ui-btn--"]': {
         '@apply lingo-btn lingo-btn--default lingo-btn--sm': {},
@@ -422,26 +434,26 @@ export function buildLingoThemeLayer() {
         '@apply rounded-xl border-2 border-b-4 border-slate-200 shadow-none': {},
       },
       '& .input-field': {
-        '@apply rounded-xl border-2 border-slate-200 shadow-none focus:border-green-500 focus:ring-green-500':
+        '@apply rounded-lingo border-2 border-lingo-line shadow-none focus:border-sky-700 focus:ring-sky-700':
           {},
       },
     },
     /** Courses / collections switch on the Lingo catalog. */
     /** Same 40px height as `.lingo-icon-btn` so the header row does not CLS with sort. */
     '.lingo-catalog-tabs': {
-      '@apply inline-flex h-10 w-fit max-w-full items-stretch self-center overflow-hidden rounded-xl border-2 border-b-4 border-slate-200 bg-white':
+      '@apply inline-flex h-10 w-fit max-w-full items-stretch self-center overflow-hidden rounded-lingo border-2 border-b-4 border-lingo-line bg-white':
         {},
       boxSizing: 'border-box',
     },
     '.lingo-catalog-tabs__tab': {
-      '@apply cursor-pointer border-0 bg-transparent px-4 py-0 text-xs font-bold uppercase tracking-wide text-slate-500 hover:bg-slate-50 focus-visible:outline-green-700 focus-visible:-outline-offset-2':
+      '@apply cursor-pointer border-0 bg-transparent px-4 py-0 text-xs font-bold uppercase tracking-wide text-lingo-muted hover:bg-slate-50 focus-visible:outline-green-700 focus-visible:-outline-offset-2':
         {},
     },
     '.lingo-catalog-tabs__tab + .lingo-catalog-tabs__tab': {
-      borderLeft: '2px solid rgb(226 232 240)',
+      '@apply border-l-2 border-lingo-line': {},
     },
     '.lingo-catalog-tabs__tab--active': {
-      '@apply bg-green-500 text-white hover:bg-green-500': {},
+      '@apply bg-lingo-green text-lingo-on-green hover:bg-lingo-green': {},
     },
     /** Native sort menu, same chunky shell as `.lingo-btn`. */
     '.lingo-select__control': {
@@ -451,8 +463,7 @@ export function buildLingoThemeLayer() {
       width: '100%',
       maxWidth: '100%',
       cursor: 'pointer',
-      borderRadius: '0.75rem',
-      border: '2px solid rgb(226 232 240)',
+      '@apply rounded-lingo border-2 border-lingo-line': {},
       borderBottomWidth: '4px',
       backgroundColor: '#fff',
       backgroundImage:
@@ -488,30 +499,32 @@ export function buildLingoThemeLayer() {
 
     /** Empty / placeholder panels inside Lingo. */
     '.lingo-panel': {
-      '@apply w-full rounded-xl border border-slate-200/90 bg-white p-4 text-center text-slate-500 shadow-sm shadow-slate-200/60':
-        {},
+      '@apply w-full lingo-card p-4 text-center text-lingo-muted': {},
     },
 
     /**
-     * Fixed footer shell (clone `footer.tsx`) — Tailwind spacing scale only (`h-24` /
-     * `lg:h-36`). Both action + meta rows stay `h-9` so Check↔Rate does not CLS.
+     * Fixed footer shell (clone `footer.tsx`) — Tailwind spacing scale only (`h-28` /
+     * `lg:h-36`). Action and meta rows stay 48px and 40px so Check↔Rate does not CLS.
      */
     '.lingo-study-footer--compact': {
-      '@apply h-24': {},
+      '@apply h-28': {},
     },
     '.lingo-study-footer--roomy': {
-      '@apply h-24 lg:h-36': {},
+      '@apply h-28 lg:h-36': {},
     },
     /** Same max-w as `.lingo-study-chrome-inner`; packs to the bottom of the shell. */
     '.lingo-study-footer-chrome': {
-      '@apply mx-auto box-border flex h-full min-h-0 w-full max-w-[600px] flex-col items-stretch justify-end gap-y-1.5 overflow-hidden px-2 py-1.5 sm:px-3':
+      '@apply mx-auto box-border flex h-full min-h-0 w-full max-w-[600px] flex-col items-stretch justify-end gap-y-2 overflow-hidden px-2 py-1.5 sm:px-3':
         {},
     },
     /** Three equal action cells; Check shares the third cell with Easy. */
     '.lingo-study-rate-row': {
-      '@apply flex h-9 w-full shrink-0 items-center gap-1.5 sm:gap-2': {},
+      '@apply flex h-12 w-full shrink-0 items-center gap-2': {},
     },
     /** Equal-width flex cells (Forgot | Good | Easy/Check, Too difficult | Too easy | Continue). */
+    '.lingo-study-rate-row .lingo-btn': {
+      '@apply h-full min-h-12 sm:text-sm': {},
+    },
     '.lingo-study-rate-row > *': {
       '@apply min-w-0 flex-1 basis-0': {},
     },
@@ -520,7 +533,7 @@ export function buildLingoThemeLayer() {
      * Icon + label use parent `gap-2` — same rule as `.lingo-btn` (brandbook §1 / §10.3).
      */
     '.lingo-study-footer-feedback': {
-      '@apply flex h-9 min-w-0 items-center justify-start gap-2': {},
+      '@apply flex h-full min-w-0 items-center justify-start gap-2': {},
     },
     '.lingo-study-footer-feedback__icon': {
       '@apply h-4 w-4 shrink-0 sm:h-5 sm:w-5': {},
@@ -529,16 +542,16 @@ export function buildLingoThemeLayer() {
       '@apply min-w-0 text-xs font-bold sm:text-sm': {},
     },
     '.lingo-study-footer-feedback--correct': {
-      '@apply text-green-600': {},
+      '@apply text-green-900': {},
     },
     '.lingo-study-footer-feedback--wrong': {
-      '@apply text-rose-500': {},
+      '@apply text-rose-800': {},
     },
     '.lingo-study-footer--correct': {
-      '@apply border-transparent bg-green-100': {},
+      '@apply border-transparent bg-lingo-correct': {},
     },
     '.lingo-study-footer--wrong': {
-      '@apply border-transparent bg-rose-100': {},
+      '@apply border-transparent bg-lingo-wrong': {},
     },
     '.lingo-study-footer--idle': {
       '@apply border-slate-200 bg-white': {},
@@ -554,7 +567,7 @@ export function buildLingoThemeLayer() {
       '@apply m-0 line-clamp-2 min-w-0 text-center text-xs font-bold leading-tight sm:text-sm': {},
     },
     '.lingo-study-footer-solution__label': {
-      '@apply ms-1.5 font-bold text-rose-500': {},
+      '@apply ms-1.5 font-bold text-rose-800': {},
     },
     '.lingo-study-footer-solution__text': {
       '@apply ms-1 break-words font-bold text-rose-700': {},
@@ -563,9 +576,9 @@ export function buildLingoThemeLayer() {
       '@apply !text-rose-600 hover:!text-rose-700': {},
     },
     '.lingo-study-footer-meta': {
-      '@apply grid h-9 w-full shrink-0 grid-cols-[auto_1fr_auto] items-center gap-2': {},
+      '@apply grid h-10 w-full shrink-0 grid-cols-[auto_1fr_auto] items-center gap-2': {},
     },
-    /** Graded: flex row — discuss button, then the result message (same h-9, no CLS). */
+    /** Graded: flex row — discuss button, then the result message (same h-10, no CLS). */
     '.lingo-study-footer-meta--graded': {
       '@apply flex justify-start': {},
     },
@@ -602,7 +615,7 @@ export function buildLingoThemeLayer() {
 
     /** Clone lesson title (`quiz.tsx` h1). */
     '.lingo-study-lesson-title': {
-      '@apply shrink-0 text-center text-lg font-bold text-neutral-700 lg:text-start lg:text-3xl':
+      '@apply shrink-0 text-center text-xl font-extrabold text-lingo-ink lg:text-start lg:text-3xl':
         {},
     },
     /**
@@ -747,20 +760,20 @@ export function buildLingoThemeLayer() {
      * Select then Check — not instant-submit tiles.
      */
     '.lingo-study-quiz-list': {
-      '@apply flex w-full flex-col gap-2 sm:gap-2.5': {},
+      '@apply flex w-full flex-col gap-2 sm:gap-3': {},
     },
     '.lingo-study-quiz-choice': {
-      '@apply flex w-full min-h-[3.25rem] cursor-pointer select-none items-center gap-3 rounded-xl border-2 border-b-4 border-slate-200 bg-white px-3 py-2.5 text-left text-sm font-bold text-slate-700 transition-colors hover:bg-sky-50/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:ring-offset-1 disabled:pointer-events-none disabled:opacity-60 active:border-b-2 active:translate-y-px sm:min-h-[3.5rem] sm:gap-4 sm:px-4 sm:text-base':
+      '@apply flex w-full min-h-[3.25rem] cursor-pointer select-none items-center gap-3 lingo-raised border-lingo-line bg-white px-3 py-2.5 text-left text-sm font-bold text-slate-700 hover:bg-sky-50 disabled:opacity-80 sm:min-h-[3.5rem] sm:gap-4 sm:px-4 sm:text-base':
         {},
     },
     '.lingo-study-quiz-choice--selected': {
-      '@apply border-sky-400 bg-sky-50 text-sky-900 hover:bg-sky-50': {},
+      '@apply border-sky-400 bg-lingo-selected text-sky-900 hover:bg-lingo-selected': {},
     },
     '.lingo-study-quiz-choice--correct': {
-      '@apply border-green-500 bg-green-50 text-green-800 hover:bg-green-50': {},
+      '@apply border-lingo-depth bg-lingo-correct text-green-900 hover:bg-lingo-correct': {},
     },
     '.lingo-study-quiz-choice--wrong': {
-      '@apply border-rose-400 bg-rose-50 text-rose-800 hover:bg-rose-50': {},
+      '@apply border-rose-400 bg-lingo-wrong text-rose-900 hover:bg-lingo-wrong': {},
     },
     '.lingo-study-quiz-choice__num': {
       '@apply flex h-7 w-7 shrink-0 items-center justify-center rounded-md border-2 border-slate-200 bg-white text-xs font-bold text-slate-500 sm:h-8 sm:w-8 sm:text-sm':
@@ -783,7 +796,7 @@ export function buildLingoThemeLayer() {
     },
     /**
      * Word-bank assemble (Duolingo-style): answer line in the reply bubble + chip tray below.
-     * Chunky chips align with `.lingo-btn` (rounded-xl, border-b-4).
+     * Classic flashcards also render this panel. Keep its compact geometry outside Lingo.
      */
     '.lingo-study-wordbank-line': {
       '@apply flex w-full min-h-[2.75rem] flex-wrap content-center items-center justify-center gap-1.5 border-b-2 border-dashed border-slate-300 pb-1 sm:min-h-[3rem] sm:gap-2':
@@ -795,12 +808,25 @@ export function buildLingoThemeLayer() {
     '.lingo-study-wordbank-bank': {
       '@apply flex flex-wrap justify-center gap-1.5 sm:gap-2': {},
     },
+    'html[data-button-theme="lingo"] .lingo-study-wordbank-bank': {
+      '@apply gap-2': {},
+    },
     '.lingo-study-wordbank-chip': {
-      '@apply relative inline-flex min-h-9 cursor-pointer select-none items-center justify-center rounded-xl border-2 border-b-4 border-slate-200 bg-white px-3 py-1.5 text-sm font-bold text-slate-700 transition-colors hover:bg-sky-50 hover:border-sky-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:ring-offset-1 disabled:pointer-events-none active:border-b-2 active:translate-y-px':
+      '@apply relative inline-flex cursor-pointer select-none items-center justify-center bg-white px-3 py-1.5 text-sm font-bold text-slate-700 hover:bg-sky-50 hover:border-sky-300':
         {},
+    },
+    ':where(html:not([data-button-theme="lingo"])) .lingo-study-wordbank-chip': {
+      '@apply min-h-9 rounded-xl border-2 border-b-4 border-slate-200 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:ring-offset-1 disabled:pointer-events-none active:border-b-2 active:translate-y-px':
+        {},
+    },
+    ':where(html[data-button-theme="lingo"]) .lingo-study-wordbank-chip': {
+      '@apply min-h-11 lingo-raised border-lingo-line': {},
     },
     '.lingo-study-wordbank-chip--selected': {
       '@apply border-sky-400 bg-sky-50 text-sky-800 hover:bg-sky-100': {},
+    },
+    'html[data-button-theme="lingo"] .lingo-study-wordbank-chip--selected': {
+      '@apply border-sky-400 bg-lingo-selected text-sky-900 hover:bg-sky-100': {},
     },
     /** Used bank chip: keep layout slot, hide label (Duo ghost gap). */
     '.lingo-study-wordbank-chip--used': {
@@ -811,7 +837,7 @@ export function buildLingoThemeLayer() {
       '@apply invisible': {},
     },
     '.lingo-study-stimulus': {
-      '@apply text-sm font-medium text-neutral-700 lg:text-base': {},
+      '@apply text-base font-semibold text-lingo-ink lg:text-lg': {},
     },
     /**
      * Mid-lesson encouragement (Duo “I’m so proud of you!” beat):

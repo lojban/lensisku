@@ -184,6 +184,9 @@ These are the rules the lensisku backend follows, why, and where they are (or ar
   The Lingo catalog and levels pages place their controls in the mobile top bar and retain
   the feed header on desktop. Routes with `meta.lingoShell` select Lingo for the entire document,
   including the top bar and teleported menus. Keep the stored Aqua or Flat preference for other routes.
+  The document theme scopes Nunito and the shared word bank's Lingo styles. Lingo controls
+  share their palette and geometry in `frontend/tailwind.lingo.mjs`. Pressing an action or
+  revealing a grade keeps the footer's layout dimensions stable.
   The same visibility flag controls the floating Create wrapper and its page clearance.
   The guest account action opens sign-in, which links to registration.
   Below 1024px the mobile menu uses the same 3rem offset. While search has focus, hide the
