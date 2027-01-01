@@ -298,21 +298,17 @@ export function buildAquaButtonPrimitives() {
       '@apply aqua-base bg-sky-400': {},
       '--aqua-hue': '199',
     },
-    '.btn-aqua-get': {
-      '@apply aqua-base bg-sky-300': {},
-      '--aqua-hue': '199',
+    '.btn-aqua-silver': {
+      ...aquaRoundAction,
+      '@apply relative flex h-6 cursor-pointer select-none items-center justify-center gap-2 whitespace-nowrap rounded-full font-sans text-sm font-medium':
+        {},
+      // Keep the previous outer width, including 40px controls with a 16px icon.
+      paddingInline: 'calc(0.75rem - 1px)',
+      '&:disabled': { '@apply cursor-not-allowed opacity-50': {} },
     },
     '.btn-aqua-purple': {
       '@apply aqua-base bg-purple-400': {},
       '--aqua-hue': '270',
-    },
-    '.btn-aqua-simple': {
-      '@apply aqua-base': {},
-      boxShadow:
-        '0 0.35em 0.45em rgba(2, 10, 26, 0.28),' +
-        '0 0.08em 0.18em hsla(var(--aqua-hue, 215), 85%, 46%, 0.42),' +
-        'inset 0 0.22em 0.45em hsla(calc(var(--aqua-hue, 215) - 8), 75%, 22%, 0.65),' +
-        'inset 0 0.4em 0.55em 0.2em hsla(var(--aqua-hue, 215), 95%, 68%, 0.28)',
     },
     '.btn-aqua-emerald': {
       '@apply aqua-base bg-emerald-400': {},
@@ -491,28 +487,25 @@ const aquaBlueSurface = {
   boxShadow: '0 2px 3px #0003, inset 0 4px 3px -2px #fffd, inset 0 0 3px #164c88aa',
 }
 
+const aquaRaisedSurface = {
+  color: '#000',
+  background: 'linear-gradient(#f5f5f5 40%, #fff 75%)',
+  borderColor: '#bbb #aaa #848484',
+  boxShadow: '0 2px 3px #0003, inset 0 6px 3px -2px white, inset 0 0 3px #0003',
+  '&:hover': { borderColor: '#6984a0' },
+}
+const aquaSilverSurface = { ...aquaRaisedSurface, background: 'linear-gradient(#d0d0d0 40%, #fff)' }
+const aquaRoundAction = {
+  ...aquaSilverSurface,
+  borderWidth: '1px',
+  '&:focus-visible': { '@apply outline outline-2 outline-offset-2 outline-blue-500': {} },
+  '&:not(:disabled):is(:active, [aria-expanded="true"], [aria-pressed="true"], .active)':
+    aquaBlueSurface,
+}
+
 /** Cheetah GTK notebook surfaces and linked buttons for route selectors. */
 export function buildAquaChoiceThemeRules() {
-  const raised = {
-    color: '#000',
-    background: 'linear-gradient(#f5f5f5 40%, #fff 75%)',
-    borderColor: '#bbb #aaa #848484',
-    boxShadow: '0 2px 3px #0003, inset 0 6px 3px -2px white, inset 0 0 3px #0003',
-    '&:hover': { borderColor: '#6984a0' },
-  }
-  const silver = { ...raised, background: 'linear-gradient(#d0d0d0 40%, #fff)' }
-  const action = {
-    ...silver,
-    borderWidth: '1px',
-    '&:focus-visible': { '@apply outline outline-2 outline-offset-2 outline-blue-500': {} },
-    '&:active:not(:disabled), &[aria-expanded="true"]': aquaBlueSurface,
-  }
   return {
-    'ui-btn--toolbar.compact-toolbar-action': {
-      ...action,
-      '&::before, &::after': { content: 'none' },
-      '&:focus': { boxShadow: silver.boxShadow },
-    },
     'ui-btn--fab-create': {
       '@apply aqua-base bg-pink-400 !h-12 !w-12 cursor-pointer rounded-full !text-lg !text-white':
         {},
@@ -520,7 +513,7 @@ export function buildAquaChoiceThemeRules() {
       '&:focus-visible': { '@apply outline outline-2 outline-offset-2 outline-blue-500': {} },
     },
     'ui-btn--fab:not(.ui-btn--fab-create)': {
-      ...action,
+      ...aquaRoundAction,
       '@apply h-12 w-12 cursor-pointer rounded-full text-lg': {},
     },
     'fab-elevation-shell': {
@@ -535,7 +528,7 @@ export function buildAquaChoiceThemeRules() {
       boxShadow: 'inset 0 1px white, 0 1px 3px #0003',
     },
     'ui-tab-button': {
-      ...silver,
+      ...aquaSilverSurface,
       borderRadius: '6px',
       '&.ui-tab-button--active, &:has(> .ui-tab-button-link:active)': aquaBlueSurface,
     },
@@ -553,7 +546,7 @@ export function buildAquaChoiceThemeRules() {
       border: 'none',
       padding: '4px 0',
       '& > .ui-choice-link': {
-        ...raised,
+        ...aquaRaisedSurface,
         borderWidth: '1px',
         borderRadius: '0',
         paddingBlock: '4px',
@@ -684,13 +677,6 @@ export function buildAquaWidgetThemeRules() {
       transition: 'none',
       '&:is(:hover, :focus-visible, .nav-link-active)': aquaMenuHighlight,
     },
-    'lingo-sidebar-rail': {
-      ...sidebar,
-      '& :is(.lingo-btn--sidebar-active, .lingo-btn--sidebar-course-active)': {
-        ...current,
-        '& .lingo-sidebar-course__desc': { color: 'white' },
-      },
-    },
     'ui-window': {
       ...frame,
       '--window-pad': '1rem',
@@ -758,8 +744,6 @@ export function buildAquaWidgetThemeRules() {
       '& .auth-social-divider-line': { background: '#acb4bf', boxShadow: '0 1px white' },
       '& a': { color: '#154e9e' },
     },
-    'lingo-modal-panel': frame,
-    'lingo-modal-header': title,
     'flashcard-progress': {
       height: '0.75rem',
       width: 'clamp(4rem, 11vw, 6rem)',
@@ -770,22 +754,6 @@ export function buildAquaWidgetThemeRules() {
         boxShadow: 'inset 0 0 0 1px #0002',
       },
     },
-    'study-progress': {
-      background: 'linear-gradient(#c3cbd3, #fff)',
-      boxShadow: 'inset 0 1px 2px #26374870, 0 1px white',
-      '& > div': {
-        background: 'linear-gradient(#b6d7ff, #5397e7 38%, #3b82d6 52%, #b9edff)',
-        boxShadow: 'inset 0 0 0 1px #245eaa66, inset 0 2px 2px #ffffff90',
-      },
-    },
-    'lingo-hint-popover': {
-      background: 'linear-gradient(#fffde0, #fff5b7)',
-      borderColor: '#a29763',
-      borderRadius: '4px',
-      color: '#332e19',
-      boxShadow: '0 2px 5px #37270638',
-    },
-    'lingo-hint-popover__arrow': { borderTopColor: '#fff5b7' },
     'audio-player-btn': {
       background: metal,
       border: '1px solid #738092',
@@ -802,6 +770,5 @@ export function buildAquaWidgetThemeRules() {
       '&::-webkit-media-controls-panel': { background: metal },
     },
     'ui-view-selector': segments,
-    'lingo-catalog-tabs': { ...segments, border: 'none', borderRadius: '5px' },
   }
 }

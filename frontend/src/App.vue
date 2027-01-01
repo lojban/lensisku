@@ -223,9 +223,7 @@
         class="mx-auto relative flex flex-col"
         :class="[
           route.meta.lingoShell ? 'max-w-none w-full' : 'max-w-4xl',
-          route.meta.contentTopPaddingMainOnly || route.meta.authFullBleed || route.meta.fullHeight
-            ? 'pt-0'
-            : 'pt-3',
+          usePageSpacing ? 'pt-3' : 'pt-0',
           route.meta.fullHeight ? 'main-child-full-height w-full' : 'main-child-min-height',
           route.meta.authFullBleed || route.meta.lingoShell ? 'main-child--auth-fullbleed' : '',
         ]"
@@ -234,17 +232,10 @@
           ref="routeStageRef"
           class="relative flex-1"
           :class="[
-            route.meta.contentTopPaddingMainOnly ||
-            route.meta.authFullBleed ||
-            route.meta.fullHeight
-              ? 'px-0'
-              : 'px-3',
+            usePageSpacing ? 'px-3' : 'px-0',
             { 'main-child-inner-full-height': route.meta.fullHeight },
-            !route.meta.authFullBleed &&
-            !route.meta.fullHeight &&
-            !route.meta.contentTopPaddingMainOnly
-              ? 'flex flex-col gap-4 page-fab-clearance'
-              : '',
+            usePageSpacing && 'flex flex-col gap-4',
+            usePageSpacing && showFab && 'page-fab-clearance',
           ]"
         >
           <!-- Router navigation in flight (guards + lazy chunk); the current page stays live. -->
@@ -288,10 +279,7 @@
       </div>
     </main>
   </div>
-  <div
-    v-if="!route.meta.hideFab"
-    class="pointer-events-none fixed inset-x-0 bottom-4 z-50 flex justify-center"
-  >
+  <div v-if="showFab" class="pointer-events-none fixed inset-x-0 bottom-4 z-50 flex justify-center">
     <div class="pointer-events-none relative w-full max-w-4xl">
       <div class="fab-anchor">
         <CreateMenu floating />
@@ -340,7 +328,7 @@ import {
   provideSuccessToast,
 } from './composables/useSuccessToast'
 import { useNotifications } from '@/services/messaging/NotificationService'
-import { useButtonTheme } from './composables/useButtonTheme'
+import { useDocumentButtonTheme } from './composables/useButtonTheme'
 import CreateMenu from './components/CreateMenu.vue'
 import LoadingSpinner from './components/LoadingSpinner.vue'
 import PublicDomainNotice from './components/PublicDomainNotice.vue'
@@ -363,6 +351,10 @@ const $locale = i18n.locale
 
 const router = useRouter()
 const route = useRoute()
+const showFab = computed(() => !route.meta.hideFab)
+const usePageSpacing = computed(
+  () => !route.meta.authFullBleed && !route.meta.fullHeight && !route.meta.contentTopPaddingMainOnly
+)
 const routeStageRef = ref<HTMLElement | null>(null)
 
 const seoRouteName = computed(() => String(route.name || '').replace(/-(en|jbo|ru|ja|zh)$/, ''))
@@ -441,7 +433,7 @@ function metaProps(p: unknown): Record<string, unknown> {
 const auth = provideAuth()
 provideTopbarSearch(() => auth.state.userId)
 const { preload: preloadCollections, clear: clearCollectionsCache } = useCollectionsCache()
-const { initButtonTheme } = useButtonTheme()
+useDocumentButtonTheme(() => Boolean(route.meta.lingoShell))
 const { error, clearError } = provideError()
 const { successToast, clearSuccess } = provideSuccessToast()
 const isMenuOpen = ref(false)
@@ -703,7 +695,6 @@ const handleResize = () => {
 onMounted(() => {
   const { setupInstallPrompt } = useNotifications()
   setupInstallPrompt()
-  initButtonTheme()
   handleResize()
   window.addEventListener('resize', handleResize)
   document.addEventListener('click', closeOutsideNavigation)
@@ -724,7 +715,9 @@ onBeforeUnmount(() => {
 </script>
 
 <style lang="postcss">
-.app-header-bar :is(button, a, select, summary, input:not([data-live-search])):focus-visible {
+:where(html:not([data-button-theme='lingo']))
+  .app-header-bar
+  :is(button, a, select, summary, input:not([data-live-search])):focus-visible {
   outline: 2px solid #1d4ed8;
   outline-offset: 2px;
 }
@@ -766,8 +759,7 @@ body::before {
   z-index: -1;
 }
 
-header,
-footer {
+:where(html:not([data-button-theme='lingo'])) :is(header, footer) {
   background: repeating-linear-gradient(#f8f8f8, #f8f8f8 4px, #ffffff 4px, #ffffff 8px);
   place-content: center center;
 }

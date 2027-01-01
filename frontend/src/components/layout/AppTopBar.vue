@@ -6,11 +6,16 @@
           <div ref="menu" class="lg:hidden">
             <button
               type="button"
+              class="z-20 flex h-12 w-12 cursor-pointer items-center justify-center"
               :aria-controls="menuId"
               :aria-expanded="open"
               :aria-haspopup="dialog ? 'dialog' : undefined"
               :aria-label="t('toggleMenu')"
-              class="z-20 flex h-12 w-12 cursor-pointer items-center justify-center rounded-md text-gray-600 transition-colors duration-200 hover:bg-gray-100"
+              :class="
+                route.meta.lingoShell
+                  ? 'lingo-icon-btn lingo-icon-btn--muted'
+                  : 'rounded-md text-gray-600 transition-colors duration-200 hover:bg-gray-100'
+              "
               @click.stop="emit('toggle')"
             >
               <X v-if="open" class="h-6 w-6" />
@@ -19,10 +24,11 @@
             <slot name="menu" />
           </div>
           <RouterLink
+            v-if="!route.meta.lingoShell"
+            class="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full hover:bg-blue-50"
             :to="{ path: homePath, query: { mode: 'dictionary' } }"
             :aria-label="t('quickSearch.title')"
             :title="t('quickSearch.title')"
-            class="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full hover:bg-blue-50"
             @click="emit('logo', $event)"
           >
             <div

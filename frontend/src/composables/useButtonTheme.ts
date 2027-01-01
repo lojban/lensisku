@@ -1,4 +1,4 @@
-import { readonly, ref } from 'vue'
+import { readonly, ref, watchEffect } from 'vue'
 
 const BUTTON_THEME_STORAGE_KEY = 'lensisku.buttonTheme'
 
@@ -21,13 +21,8 @@ function getStoredButtonTheme(): ButtonThemeId {
   return DEFAULT_BUTTON_THEME
 }
 
-function applyButtonThemeToDocument(theme: ButtonThemeId): void {
-  if (typeof document === 'undefined') return
-  document.documentElement.dataset.buttonTheme = theme
-}
-
 function persistButtonTheme(theme: ButtonThemeId): void {
-  applyButtonThemeToDocument(theme)
+  if (typeof window === 'undefined') return
   try {
     localStorage.setItem(BUTTON_THEME_STORAGE_KEY, theme)
   } catch {
@@ -35,18 +30,11 @@ function persistButtonTheme(theme: ButtonThemeId): void {
   }
 }
 
-/** Sync document + storage; call once on client after load. */
-function initButtonThemeFromStorage(): ButtonThemeId {
-  const t = getStoredButtonTheme()
-  applyButtonThemeToDocument(t)
-  return t
-}
-
 const buttonThemeRef = ref<ButtonThemeId>(DEFAULT_BUTTON_THEME)
 
 export function useButtonTheme() {
   const initButtonTheme = () => {
-    buttonThemeRef.value = initButtonThemeFromStorage()
+    buttonThemeRef.value = getStoredButtonTheme()
   }
 
   const updateButtonTheme = (theme: ButtonThemeId) => {
@@ -59,4 +47,15 @@ export function useButtonTheme() {
     initButtonTheme,
     setButtonTheme: updateButtonTheme,
   }
+}
+
+// Include menus and dialogs teleported to body without persisting the route's theme.
+export function useDocumentButtonTheme(isLingo: () => boolean) {
+  const { buttonTheme, initButtonTheme } = useButtonTheme()
+  initButtonTheme()
+  watchEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.dataset.buttonTheme = isLingo() ? 'lingo' : buttonTheme.value
+    }
+  })
 }

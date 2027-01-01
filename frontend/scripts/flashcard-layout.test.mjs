@@ -13,5 +13,10 @@ test('the first collection request reserves the card list space', () => {
 test('flat and grouped flashcards eagerly render only the first screen of text', () => {
   assert.equal(list.match(/<slot name="item"[^>]+:eager="index < 5"/g)?.length, 2)
   assert.ok(view.includes('#item="{ item: card, eager }"'))
-  assert.equal(view.match(/<LazyMathJax\s+:eager="eager"/g)?.length, 2)
+  const previews = view.match(/<DefinitionContent\b[^>]*\/>/g) ?? []
+  assert.equal(previews.length, 3)
+  for (const preview of previews) assert.match(preview, /:eager="eager"/)
+  for (const field of ['free_content_front', 'free_content_back', 'notes']) {
+    assert.ok(previews.some((preview) => preview.includes('card.flashcard.' + field)))
+  }
 })

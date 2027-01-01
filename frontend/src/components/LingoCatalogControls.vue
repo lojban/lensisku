@@ -21,13 +21,7 @@
           class="catalog-icon size-5"
           aria-hidden="true"
         />
-        <span
-          ><Check
-            v-if="segment === seg.value"
-            class="mr-1 inline-block size-3"
-            aria-hidden="true"
-          />{{ seg.label }}</span
-        >
+        <span>{{ seg.label }}</span>
       </button>
     </div>
 
@@ -66,7 +60,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ArrowUpDown, Check, GraduationCap } from '@lucide/vue'
+import { ArrowUpDown, GraduationCap } from '@lucide/vue'
 import { StarsIcon, ToolbarSelectDropdown, ToolbarSelectDropdownItem } from '@packages/ui'
 
 const { t } = useI18n()

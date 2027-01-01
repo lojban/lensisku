@@ -1725,36 +1725,36 @@ export default {
           'ui-btn--action': { aqua: 'btn-aqua-pink', flat: 'btn-action' },
           'ui-btn--amber': { aqua: 'btn-aqua-amber', flat: 'btn-warning' },
           /** Flat: neutral embossed `btn-empty` (not blue `btn-get`) — filter toggles, toolbars. */
-          'ui-btn--aqua-default': { aqua: 'btn-aqua-simple', flat: 'btn-empty' },
+          'ui-btn--aqua-default': { aqua: 'btn-aqua-silver', flat: 'btn-empty' },
           /** Role: default toolbar / filter chrome — synonym of `aqua-default`. */
-          'ui-btn--toolbar': { aqua: 'btn-aqua-simple', flat: 'btn-empty' },
+          'ui-btn--toolbar': { aqua: 'btn-aqua-silver', flat: 'btn-empty' },
           'ui-btn--auth-login': { aqua: 'btn-aqua-orange', flat: 'btn-warning' },
           'ui-btn--auth-signup': { aqua: 'btn-aqua-teal', flat: 'btn-create' },
-          'ui-btn--cancel': { aqua: 'btn-aqua-zinc', flat: 'btn-cancel' },
+          'ui-btn--cancel': { aqua: 'btn-aqua-silver', flat: 'btn-cancel' },
           /** Role: dismiss modal / abandon branch — synonym of `cancel`. */
-          'ui-btn--dismiss': { aqua: 'btn-aqua-zinc', flat: 'btn-cancel' },
-          'ui-btn--continue': { aqua: 'btn-aqua', flat: 'btn-get' },
+          'ui-btn--dismiss': { aqua: 'btn-aqua-silver', flat: 'btn-cancel' },
+          'ui-btn--continue': { aqua: 'btn-aqua-silver', flat: 'btn-get' },
           'ui-btn--create': { aqua: 'btn-aqua-emerald', flat: 'btn-create' },
           'ui-btn--danger-rose': { aqua: 'btn-aqua-rose', flat: 'btn-delete' },
           'ui-btn--delete': { aqua: 'btn-aqua-red', flat: 'btn-delete' },
           /** Role: destructive remove — synonym of `delete`. */
           'ui-btn--remove': { aqua: 'btn-aqua-red', flat: 'btn-delete' },
-          'ui-btn--empty': { aqua: 'btn-aqua-white', flat: 'btn-empty' },
+          'ui-btn--empty': { aqua: 'btn-aqua-silver', flat: 'btn-empty' },
           'ui-btn--error': { aqua: 'btn-aqua-red', flat: 'btn-error' },
           /** Role: read / open / navigate / neutral forward — canonical; `get` is legacy synonym. */
-          'ui-btn--read': { aqua: 'btn-aqua-get', flat: 'btn-get' },
-          'ui-btn--get': { aqua: 'btn-aqua-get', flat: 'btn-get' },
+          'ui-btn--read': { aqua: 'btn-aqua-silver', flat: 'btn-get' },
+          'ui-btn--get': { aqua: 'btn-aqua-silver', flat: 'btn-get' },
           'ui-btn--group-item': { aqua: 'btn-aqua-group-item', flat: 'btn-group-item' },
           'ui-btn--history': { aqua: 'btn-aqua-purple', flat: 'btn-history' },
           'ui-btn--insert': { aqua: 'btn-aqua-blue', flat: 'btn-insert' },
           'ui-btn--link': { aqua: 'btn-aqua-sky', flat: 'btn-link' },
           'ui-btn--market': { aqua: 'btn-aqua-rose', flat: 'btn-market' },
-          'ui-btn--neutral': { aqua: 'btn-aqua-white', flat: 'btn-get' },
-          'ui-btn--neutral-muted': { aqua: 'btn-aqua-zinc', flat: 'btn-cancel' },
-          'ui-btn--neutral-slate': { aqua: 'btn-aqua-slate', flat: 'btn-get' },
-          'ui-btn--next': { aqua: 'btn-aqua-zinc', flat: 'btn-next' },
+          'ui-btn--neutral': { aqua: 'btn-aqua-silver', flat: 'btn-get' },
+          'ui-btn--neutral-muted': { aqua: 'btn-aqua-silver', flat: 'btn-cancel' },
+          'ui-btn--neutral-slate': { aqua: 'btn-aqua-silver', flat: 'btn-get' },
+          'ui-btn--next': { aqua: 'btn-aqua-silver', flat: 'btn-next' },
           /** Role: pagination / sequence forward — synonym of `next`. */
-          'ui-btn--forward': { aqua: 'btn-aqua-zinc', flat: 'btn-next' },
+          'ui-btn--forward': { aqua: 'btn-aqua-silver', flat: 'btn-next' },
           'ui-btn--palette-amber': { aqua: 'btn-aqua-amber', flat: 'btn-palette-amber' },
           'ui-btn--palette-blue': { aqua: 'btn-aqua-blue', flat: 'btn-palette-blue' },
           'ui-btn--palette-cyan': { aqua: 'btn-aqua-cyan', flat: 'btn-palette-cyan' },
@@ -1774,9 +1774,9 @@ export default {
           'ui-btn--palette-white': { aqua: 'btn-aqua-white', flat: 'btn-palette-white' },
           'ui-btn--palette-yellow': { aqua: 'btn-aqua-yellow', flat: 'btn-palette-yellow' },
           'ui-btn--palette-zinc': { aqua: 'btn-aqua-zinc', flat: 'btn-palette-zinc' },
-          'ui-btn--previous': { aqua: 'btn-aqua-zinc', flat: 'btn-previous' },
+          'ui-btn--previous': { aqua: 'btn-aqua-silver', flat: 'btn-previous' },
           /** Role: pagination / go back — synonym of `previous`. */
-          'ui-btn--back': { aqua: 'btn-aqua-zinc', flat: 'btn-previous' },
+          'ui-btn--back': { aqua: 'btn-aqua-silver', flat: 'btn-previous' },
           'ui-btn--primary': { aqua: 'btn-aqua-emerald', flat: 'btn-create' },
           'ui-btn--reaction': { aqua: 'btn-aqua-cyan', flat: 'btn-reaction' },
           'ui-btn--reaction-active': { aqua: 'btn-aqua-blue', flat: 'btn-reaction-active' },
@@ -1800,14 +1800,7 @@ export default {
           'ui-btn--warning-yellow': { aqua: 'btn-aqua-yellow', flat: 'btn-warning' },
         }
         addThemeMap(buttonThemeClassMap)
-        /** Selected/saved state for neutral buttons (e.g. bookmark): push from slate to light blue. */
-        const activeNeutralMap = {
-          aqua: 'btn-aqua-sky',
-          flat: 'btn-get',
-        }
-        for (const [theme, primitives] of Object.entries(activeNeutralMap)) {
-          rules[selectorFor(theme, 'ui-btn--empty.active')] = { [`@apply ${primitives}`]: {} }
-        }
+        rules[selectorFor('flat', 'ui-btn--empty.active')] = { '@apply btn-get': {} }
         /** Overflow menu row: outer drop shadow (aqua glossy inner shadow stays on the button primitive). */
         const aquaRules = {}
         const flatRules = {}

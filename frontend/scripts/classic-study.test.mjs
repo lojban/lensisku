@@ -6,12 +6,13 @@ const page = readFileSync(new URL('../src/pages/FlashcardStudyView.vue', import.
 
 test('the last quiz and typed answers use the same save action as earlier cards', () => {
   const controls = page.slice(
-    page.indexOf('class="study-controls-dock"'),
-    page.indexOf('<ModalComponent')
+    page.indexOf('class="study-card-panel '),
+    page.indexOf('class="study-controls-dock"')
   )
   assert.ok(!controls.includes('router.back()'))
   assert.ok(controls.includes('@click="advanceGradedCard()"'))
-  assert.ok(controls.includes('v-else-if="quizResult || fillinResult"'))
+  assert.ok(controls.includes('v-if="showInlineAction"'))
+  assert.ok(controls.includes('@click="submitAnswer(4)"'))
 })
 
 test('the classic study queue keeps a displayed last card and respects single-card sessions', () => {
@@ -27,4 +28,18 @@ test('the classic study queue keeps a displayed last card and respects single-ca
 
 test('keyboard shortcuts do not call DOM methods on UI component instances', () => {
   assert.doesNotMatch(page, /ButtonRef\.value\??\.(?:focus|click)\(/)
+})
+
+test('correct and incorrect results both wait for manual advance', () => {
+  const dock = page.slice(
+    page.lastIndexOf('<div', page.indexOf('class="study-controls-dock"')),
+    page.indexOf('<ModalComponent')
+  )
+  assert.ok(dock.includes('v-if="!showInlineAction &&'))
+  assert.doesNotMatch(dock, /nextCardButtonRef|gradeCorrect|isFillinCorrect/)
+  assert.match(
+    page,
+    /else if \(pendingGradeCommit\.value\) nextCardButtonRef\.value\?\.\$el\.focus\(\)/
+  )
+  assert.doesNotMatch(page, /useStudyAutoAdvance|setTimeout/)
 })

@@ -9,15 +9,16 @@
   >
     <template #lingo><slot /></template>
     <template #actions>
-      <Button
+      <button
         v-if="!auth.state.isLoading && auth.state.isLoggedIn"
-        variant="topbar"
+        type="button"
+        class="lingo-btn lingo-btn--default lingo-btn--sm max-sm:lingo-btn--icon"
         :aria-label="t('nav.logout')"
         @click="handleLogout"
       >
         <LogOut class="h-5 w-5" />
         <span class="hidden sm:inline">{{ t('nav.logout') }}</span>
-      </Button>
+      </button>
     </template>
   </AppTopBar>
   <Teleport to="body">
@@ -51,7 +52,6 @@
 import { computed, nextTick, ref, onBeforeUnmount, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { LogOut, X } from '@lucide/vue'
-import { Button } from '@packages/ui'
 import { useI18n } from 'vue-i18n'
 import LingoSidebar from './LingoSidebar.vue'
 import AppTopBar from './layout/AppTopBar.vue'
@@ -103,7 +103,7 @@ function handleLogout() {
   }
 }
 #lingo-navigation :deep(:focus-visible) {
-  outline: 2px solid #1d4ed8;
+  outline: 2px solid #16a34a;
   outline-offset: -2px;
 }
 </style>

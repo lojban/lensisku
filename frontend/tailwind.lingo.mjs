@@ -385,8 +385,7 @@ export function buildLingoThemeLayer() {
      * Pinned full-bleed header stripe. Content inset on `__header-row`.
      */
     '.lingo-feed-layout__header-band': {
-      '@apply relative z-40 shrink-0 py-2 lg:z-50': {},
-      background: 'repeating-linear-gradient(#f8f8f8, #f8f8f8 4px, #ffffff 4px, #ffffff 8px)',
+      '@apply relative z-40 shrink-0 bg-white py-2 lg:z-50': {},
       boxShadow: 'inset 0 -2px 0 0 rgb(226 232 240), 0 4px 12px -6px rgb(15 23 42 / 0.12)',
     },
 
@@ -413,6 +412,20 @@ export function buildLingoThemeLayer() {
       paddingLeft: 'var(--lingo-feed-inline-pad)',
       paddingRight: 'var(--lingo-feed-inline-pad)',
     },
+    // Shared controls in the catalog, teleported menus and embedded dialogs.
+    'html[data-button-theme="lingo"]': {
+      '& .app-header-bar': { '@apply border-slate-200 bg-white': {} },
+      '& [class*="ui-btn--"]': {
+        '@apply lingo-btn lingo-btn--default lingo-btn--sm': {},
+      },
+      '& .dropdown-menu-panel': {
+        '@apply rounded-xl border-2 border-b-4 border-slate-200 shadow-none': {},
+      },
+      '& .input-field': {
+        '@apply rounded-xl border-2 border-slate-200 shadow-none focus:border-green-500 focus:ring-green-500':
+          {},
+      },
+    },
     /** Courses / collections switch on the Lingo catalog. */
     /** Same 40px height as `.lingo-icon-btn` so the header row does not CLS with sort. */
     '.lingo-catalog-tabs': {
@@ -421,7 +434,7 @@ export function buildLingoThemeLayer() {
       boxSizing: 'border-box',
     },
     '.lingo-catalog-tabs__tab': {
-      '@apply cursor-pointer border-0 bg-transparent px-4 py-0 text-xs font-bold uppercase tracking-wide text-slate-500 hover:bg-slate-50':
+      '@apply cursor-pointer border-0 bg-transparent px-4 py-0 text-xs font-bold uppercase tracking-wide text-slate-500 hover:bg-slate-50 focus-visible:outline-green-700 focus-visible:-outline-offset-2':
         {},
     },
     '.lingo-catalog-tabs__tab + .lingo-catalog-tabs__tab': {

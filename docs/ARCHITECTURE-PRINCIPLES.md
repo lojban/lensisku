@@ -179,8 +179,13 @@ These are the rules the lensisku backend follows, why, and where they are (or ar
   exposes the displayed tab as a screen-reader heading without adding a second visible title.
 - Page metadata uses the production origin in both prerendered and client-rendered links.
   Wiki canonical URLs include the locale. Discussion links retain numeric subject IDs, excluding
-  navigation state and fragments. AppTopBar owns the 3rem header row, menu toggle and logo for both
-  Lingo and standard routes. The guest account action opens sign-in, which links to registration.
+  navigation state and fragments. AppTopBar keeps the 3rem header and menu target
+  and 1px bottom border consistent across routes. Only standard routes show the logo.
+  The Lingo catalog and levels pages place their controls in the mobile top bar and retain
+  the feed header on desktop. Routes with `meta.lingoShell` select Lingo for the entire document,
+  including the top bar and teleported menus. Keep the stored Aqua or Flat preference for other routes.
+  The same visibility flag controls the floating Create wrapper and its page clearance.
+  The guest account action opens sign-in, which links to registration.
   Below 1024px the mobile menu uses the same 3rem offset. While search has focus, hide the
   trailing actions to give the field more room. Align mobile source tabs at the start with
   padding and a gap between the icon and the label column. Center the label and badge
@@ -196,7 +201,9 @@ These are the rules the lensisku backend follows, why, and where they are (or ar
   definition previews at mount. Render the current lesson and collection summary, and bound
   initial News rendering to the leading rows and groups. Mount full Wiki article text immediately.
   Keep space for the flashcard list while the collection loads and render text for the first five
-  visible list positions, including level headings in that limit. Later cards wait for
+  visible list positions, including level headings in that limit. Flashcard summaries use
+  DefinitionContent for free-text fronts, backs and notes. Keep headwords literal and let
+  links open independently of the owner's card editor. Later cards wait for
   viewport proximity. If a render finishes after the target node changes, discard its result.
   For collections without levels, omit the Unassigned heading before pagination in Learn mode.
   The Learn hint describes teaching order alone in this case. Edit mode keeps the heading as a drop target.
@@ -280,7 +287,11 @@ These are the rules the lensisku backend follows, why, and where they are (or ar
   Check access and commit answer history, review history and scheduling in the same
   transaction. Preview requests leave progress unchanged. Retention refresh runs after commit.
 - Classic study saves a checked quiz or typed grade on advance, including the final card or
-  an explicit end-session action. A queue can refill only after both the displayed card and
+  an explicit end-session action. Quiz, typed and word-bank feedback stays visible until the
+  learner advances, regardless of correctness. Failed saves wait for a manual retry. The study page
+  fills the space below the top bar and scrolls only when its content needs more room.
+  Information cards and graded answers share an in-card footer for Continue or Next card.
+  On tall cards the footer sticks to the bottom of the visible area. A queue can refill only after both the displayed card and
   the remaining cards are gone. A single-card review never fetches a replacement.
 - Count lesson credit after a review succeeds. A grade preview can play feedback, but hearts
   and points for graded cards change only on commit. Restored anonymous attempts count toward

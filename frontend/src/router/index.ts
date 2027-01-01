@@ -380,7 +380,7 @@ const baseRoutes: Array<RouteRecordRaw> = [
     path: '/collections/:collectionId/flashcards/study',
     name: 'FlashcardStudy',
     component: () => import('../pages/FlashcardStudyView.vue'),
-    meta: { hideFooter: true, hideFab: true },
+    meta: { hideFooter: true, hideFab: true, fullHeight: true },
   },
   {
     path: '/collections/:collectionId/lingo/study',

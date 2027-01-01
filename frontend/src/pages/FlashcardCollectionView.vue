@@ -211,16 +211,25 @@
                   'flashcard-item--highlight': highlightItemId === card.flashcard.item_id,
                 }"
                 class="surface-flashcard-summary"
-                @click="isOwner && openFlashcard(card)"
+                @click="onSummaryClick($event, card)"
               >
                 <!-- Header: title · audio · actions (one row, wraps on narrow screens) -->
                 <div class="flex items-center gap-2">
                   <div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
-                    <h3
+                    <div
+                      role="heading"
+                      aria-level="3"
                       class="min-w-0 break-words text-base font-medium leading-snug text-gray-800"
                     >
-                      {{ card.flashcard.word ?? card.flashcard.free_content_front }}
-                    </h3>
+                      <template v-if="card.flashcard.word != null">{{
+                        card.flashcard.word
+                      }}</template>
+                      <DefinitionContent
+                        v-else
+                        :eager="eager"
+                        :content="card.flashcard.free_content_front ?? ''"
+                      />
+                    </div>
                     <ItemLevelBadges
                       v-if="!isCourseMode"
                       :levels="levelsForItem(card.flashcard.item_id)"
@@ -290,9 +299,9 @@
                 </div>
 
                 <div class="mt-1 w-full text-sm text-gray-600">
-                  <LazyMathJax
+                  <DefinitionContent
                     :eager="eager"
-                    :content="card.flashcard.definition ?? card.flashcard.free_content_back"
+                    :content="card.flashcard.definition ?? card.flashcard.free_content_back ?? ''"
                   />
                 </div>
 
@@ -316,11 +325,7 @@
 
                 <div v-if="card.flashcard.notes" class="mt-1 text-xs text-gray-500">
                   {{ t('components.definitionCard.notesLabel') }}
-                  <LazyMathJax
-                    :eager="eager"
-                    :content="card.flashcard.notes"
-                    :enable-markdown="true"
-                  />
+                  <DefinitionContent :eager="eager" :content="card.flashcard.notes" />
                 </div>
 
                 <div
@@ -426,7 +431,7 @@ import CourseOrderedList from '@/components/levels/CourseOrderedList.vue'
 import { useItemLevels } from '@/composables/useItemLevels'
 import CollectionActionsMenu from '@/components/CollectionActionsMenu.vue'
 import CollectionPageHeader from '@/components/CollectionPageHeader.vue'
-import LazyMathJax from '@/components/LazyMathJax.vue'
+import DefinitionContent from '@/components/DefinitionContent.vue'
 import PaginationComponent from '@/components/PaginationComponent.vue'
 import FeedPageBody from '@/components/layout/FeedPageBody.vue'
 import { useFeedPaginationHost } from '@/composables/useFeedPaginationHost'
@@ -614,6 +619,12 @@ const showCanonicalForCard = (card) => {
   const main = (fc.word ?? fc.free_content_front ?? '').trim().toLowerCase()
   const canonical = fc.canonical_form.trim().toLowerCase()
   return main !== canonical
+}
+
+function onSummaryClick(event: MouseEvent, card) {
+  if (!isOwner.value || (event.target instanceof Element && event.target.closest('a, button')))
+    return
+  openFlashcard(card)
 }
 
 const openFlashcard = (card) => {
@@ -833,6 +844,14 @@ const reviewSingleCard = (flashcardId) => {
 </script>
 
 <style scoped>
+.surface-flashcard-summary :deep(ul) {
+  @apply my-1 block list-disc;
+}
+
+.surface-flashcard-summary :deep(ol) {
+  @apply my-1 block list-decimal;
+}
+
 .flashcard-item--highlight {
   box-shadow:
     0 0 0 2px #3b82f6,

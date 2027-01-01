@@ -1,12 +1,16 @@
 <template>
-  <div :class="{ 'pt-for-anon-banner': anonBannerVisible }">
+  <div
+    ref="studyPage"
+    class="classic-study flex min-h-0 flex-1 flex-col overflow-y-auto px-3 pt-3"
+    :class="{ 'pt-for-anon-banner': anonBannerVisible }"
+  >
     <AnonymousProgressBanner
       v-if="cardsAnsweredInSession >= 4"
       position="top"
       @visible="anonBannerVisible = $event"
     />
     <h1 class="sr-only">{{ t('flashcardStudy.title') }}</h1>
-    <header class="page-header-study-strip max-sm:!p-2 max-sm:!mb-2">
+    <header class="page-header-study-strip shrink-0 max-sm:!p-2 max-sm:!mb-2">
       <div class="flex w-full min-w-0 items-center gap-2 sm:gap-4">
         <!-- Same cover chrome as CollectionPageHeader — plain link, not ui-btn (Aqua/Flat pills crush the thumb). -->
         <RouterLink
@@ -310,22 +314,23 @@
                 @pick="pickWordbankChip"
               />
             </div>
-            <!-- Quiz result (correct/incorrect + correct answer) -->
-            <div v-if="quizResult" class="flex flex-col gap-4 pt-4 border-t">
-              <div
-                :class="
-                  quizResult.correct ? 'text-green-600 font-semibold' : 'text-red-600 font-semibold'
-                "
-                class="text-center text-lg"
+            <div
+              v-if="quizResult || isFillinCorrect"
+              role="status"
+              class="flex flex-col gap-4 pt-4 border-t text-center"
+            >
+              <p
+                class="flex items-center justify-center gap-1 text-lg font-semibold"
+                :class="gradeCorrect ? 'text-green-600' : 'text-red-600'"
               >
+                <CheckCircle2 v-if="gradeCorrect" class="size-5" aria-hidden="true" />
                 {{
-                  quizResult.correct
+                  gradeCorrect
                     ? t('flashcardStudy.answerCorrect')
                     : t('flashcardStudy.answerIncorrect')
                 }}
-              </div>
-
-              <p v-if="!quizResult.correct && quizResult.message" class="text-center text-gray-700">
+              </p>
+              <p v-if="!gradeCorrect && quizResult?.message" class="text-gray-700">
                 {{ quizResult.message }}
               </p>
             </div>
@@ -418,19 +423,47 @@
               </div>
             </div>
           </div>
+          <div
+            v-if="showInlineAction"
+            class="sticky bottom-0 z-10 flex flex-col items-center gap-2 bg-white pt-4 pb-2"
+          >
+            <p v-if="actionFailed" role="alert" class="text-sm text-center text-rose-700">
+              {{ t('flashcardStudy.actionFailed') }}
+            </p>
+            <Button
+              v-if="isJustInformationMode"
+              variant="read"
+              class="!h-11 max-w-full"
+              :disabled="isSubmitting"
+              @click="submitAnswer(4)"
+            >
+              <Check class="h-4 w-4" aria-hidden="true" />
+              {{ t('flashcardStudy.continue') }}
+            </Button>
+            <Button
+              v-else
+              ref="nextCardButtonRef"
+              variant="read"
+              class="!h-11 max-w-full"
+              :disabled="isSubmitting"
+              @click="advanceGradedCard()"
+            >
+              {{
+                remainingCards.length ? t('flashcardStudy.nextCard') : t('flashcardStudy.continue')
+              }}
+            </Button>
+          </div>
         </div>
       </div>
 
-      <div v-if="!isQuizMode || quizResult || actionFailed" class="study-controls-dock">
+      <div v-if="!showInlineAction && (actionFailed || !isQuizMode)" class="study-controls-dock">
         <div class="study-controls-surface bg-white border rounded-lg p-2 sm:p-4 w-full">
           <p v-if="actionFailed" role="alert" class="text-sm text-center text-rose-700">
             {{ t('flashcardStudy.actionFailed') }}
           </p>
           <!-- Review Controls (quiz mode uses option buttons in card, no extra button) -->
           <div
-            v-if="
-              !showAnswer && !fillinResult && !quizResult && !isJustInformationMode && !isQuizMode
-            "
+            v-if="!showAnswer && !fillinResult && !quizResult && !isQuizMode"
             class="flex justify-center px-4"
           >
             <Button
@@ -451,38 +484,6 @@
               @click="revealAnswerAndPlayAudio"
             >
               {{ t('flashcardStudy.showAnswer') }}
-            </Button>
-          </div>
-          <!-- OK button for JustInformation mode -->
-          <div v-else-if="isJustInformationMode && !showAnswer" class="flex justify-center px-4">
-            <Button
-              variant="read"
-              class="w-auto !h-10 text-base shadow-sm"
-              :disabled="isSubmitting"
-              :aria-label="t('flashcardStudy.continue')"
-              @click="submitAnswer(4)"
-            >
-              <Check class="h-4 w-4" />
-            </Button>
-          </div>
-          <div v-else-if="quizResult || fillinResult" class="flex flex-col items-center gap-1">
-            <p
-              v-if="fillinResult && isFillinCorrect"
-              class="flex items-center gap-2 text-green-700 font-medium"
-            >
-              <Check class="size-5 shrink-0" />
-              {{ t('flashcardStudy.answerCorrect') }}
-            </p>
-            <Button
-              ref="nextCardButtonRef"
-              variant="read"
-              class="!h-10 max-w-full shadow-sm"
-              :disabled="isSubmitting"
-              @click="advanceGradedCard()"
-            >
-              {{
-                remainingCards.length ? t('flashcardStudy.nextCard') : t('flashcardStudy.continue')
-              }}
             </Button>
           </div>
           <!-- Rating buttons (for non-fill-in modes after showing answer) -->
@@ -665,6 +666,7 @@ const flashcardCollectionUrl = computed(() => {
   return `/collections/${cid}/flashcards`
 })
 
+const studyPage = ref<HTMLElement | null>(null)
 const isLoading = ref(true)
 const loadFailed = ref(false)
 const actionFailed = ref(false)
@@ -1008,8 +1010,10 @@ const userAnswer = ref('')
 const isSubmitting = ref(false)
 const fillinResult = ref(null)
 const quizResult = ref(null)
-/** After Check grades fill-in/quiz; FSRS / anon progress commit on Next. */
+/** Save the previewed grade when the learner advances or ends the session. */
 const pendingGradeCommit = ref(null)
+const showInlineAction = computed(() => isJustInformationMode.value || !!pendingGradeCommit.value)
+const gradeCorrect = computed(() => quizResult.value?.correct === true || isFillinCorrect.value)
 
 /** Image quiz: options are "item_id:side"; build list with image URLs for current collection. */
 const quizImageOptions = computed(() => {
@@ -1076,7 +1080,7 @@ const submitAnswer = async (rating?: number) => {
         kind: 'fillin',
         answer,
         answerTokens,
-        correct: response.data?.answer_correct === true || response.data?.correct === true,
+        correct: isFillinCorrect.value,
       }
       await nextTick()
       if (!isJustInformationMode.value) answerAudioPlayerRef.value?.play()
@@ -1134,7 +1138,7 @@ const submitQuizOption = async (selectedOption) => {
         kind: 'quiz',
         selectedOption,
         options,
-        correct: !!response.data?.correct,
+        correct: response.data?.correct === true,
       }
     }
     await nextTick()
@@ -1265,6 +1269,7 @@ async function checkForDueChanges() {
 watch(
   currentCard,
   (newCard) => {
+    studyPage.value?.scrollTo({ top: 0 })
     rebuildWordbankForCard()
     // Auto-play question audio when showing a direct card with sound (play runs after nextTick; AudioPlayer loads then plays)
     if (newCard?.progress?.[0]?.card_side === 'direct' && newCard?.flashcard?.sound_url) {
@@ -1292,6 +1297,7 @@ const handleKeydown = (event) => {
   // Let navigation links and controls handle their own Enter and Space keys.
   if (
     event.defaultPrevented ||
+    showWavesModal.value ||
     isLoading.value ||
     loadFailed.value ||
     isSubmitting.value ||
@@ -1387,7 +1393,7 @@ onMounted(startStudy)
 .study-session-layout {
   display: flex;
   flex-direction: column;
-  min-height: calc(100dvh - 8rem);
+  flex: 1 0 auto;
 }
 
 .study-session-scroll-area {
@@ -1402,8 +1408,9 @@ onMounted(startStudy)
 }
 
 .study-controls-dock {
+  flex-shrink: 0;
   position: sticky;
-  bottom: env(safe-area-inset-bottom, 0px);
+  bottom: 0;
   z-index: 10;
   padding-top: 0.5rem;
   box-sizing: border-box;

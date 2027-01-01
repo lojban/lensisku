@@ -1,49 +1,54 @@
 <template>
+  <DefineControls>
+    <div class="lingo-levels-header max-[400px]:gap-0.5">
+      <RouterLink
+        to="/lingo/courses"
+        class="lingo-icon-btn lingo-icon-btn--muted"
+        :aria-label="t('flashcardLevels.backToCourses')"
+      >
+        <ArrowLeft class="h-5 w-5" />
+      </RouterLink>
+      <div class="flex shrink-0 items-center gap-0.5 min-[400px]:gap-2">
+        <button
+          type="button"
+          class="lingo-btn lingo-btn--secondary lingo-btn--sm max-[399px]:lingo-btn--icon"
+          :aria-label="t('flashcardLevels.studyButton')"
+          :disabled="pendingStudyLevelId != null"
+          @click="startCourseStudy()"
+        >
+          <Dumbbell class="h-4 w-4 shrink-0" />
+          <span class="hidden min-[400px]:inline">{{ t('flashcardLevels.studyButton') }}</span>
+        </button>
+        <RouterLink
+          :to="reelsPath"
+          class="lingo-btn lingo-btn--ghost lingo-btn--sm max-lg:lingo-btn--icon"
+          :aria-label="t('collectionDetail.viewAsTiktoknu')"
+        >
+          <GalleryVerticalIcon class="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span class="hidden lg:inline">{{ t('collectionDetail.viewAsTiktoknu') }}</span>
+        </RouterLink>
+        <LingoUserProgress />
+        <RouterLink
+          v-if="isOwner"
+          :to="editPath"
+          class="lingo-btn lingo-btn--ghost lingo-btn--sm max-lg:lingo-btn--icon"
+          :aria-label="t('flashcardLevels.editCourse')"
+        >
+          <Pencil class="h-4 w-4 shrink-0" />
+          <span class="hidden lg:inline">{{ t('flashcardLevels.editCourse') }}</span>
+        </RouterLink>
+      </div>
+    </div>
+  </DefineControls>
   <LingoLayout fill>
-    <!-- Wait for collection + levels before painting the feed (avoids header/body CLS). -->
+    <template #topbar>
+      <LevelsControls v-if="!isLoading" />
+    </template>
     <PageSkeleton v-if="isLoading" :rows="6" class="p-4" />
 
-    <LingoFeedLayout v-else :show-aside="false" class="min-h-0 flex-1">
+    <LingoFeedLayout v-else desktop-header :show-aside="false" class="min-h-0 flex-1">
       <template #header>
-        <!-- div not header: global App.vue `header` stripes belong on `__header-band`. -->
-        <div class="lingo-levels-header">
-          <RouterLink
-            to="/lingo/courses"
-            class="lingo-icon-btn lingo-icon-btn--muted"
-            :aria-label="t('flashcardLevels.backToCourses')"
-          >
-            <ArrowLeft class="h-5 w-5" />
-          </RouterLink>
-          <div class="flex shrink-0 items-center gap-2">
-            <button
-              type="button"
-              class="lingo-btn lingo-btn--secondary lingo-btn--sm"
-              :disabled="pendingStudyLevelId != null"
-              @click="startCourseStudy()"
-            >
-              <Dumbbell class="h-4 w-4 shrink-0" />
-              <span>{{ t('flashcardLevels.studyButton') }}</span>
-            </button>
-            <RouterLink
-              :to="reelsPath"
-              class="lingo-btn lingo-btn--ghost lingo-btn--sm"
-              :aria-label="t('collectionDetail.viewAsTiktoknu')"
-            >
-              <GalleryVerticalIcon class="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span class="hidden sm:inline">{{ t('collectionDetail.viewAsTiktoknu') }}</span>
-            </RouterLink>
-            <LingoUserProgress />
-            <RouterLink
-              v-if="isOwner"
-              :to="editPath"
-              class="lingo-btn lingo-btn--ghost lingo-btn--sm"
-              :aria-label="t('flashcardLevels.editCourse')"
-            >
-              <Pencil class="h-4 w-4 shrink-0" />
-              <span class="hidden sm:inline">{{ t('flashcardLevels.editCourse') }}</span>
-            </RouterLink>
-          </div>
-        </div>
+        <LevelsControls />
       </template>
 
       <div class="lingo-levels-root relative flex w-full flex-col items-center pb-16">
@@ -84,6 +89,7 @@
 </template>
 
 <script setup lang="ts">
+import { createReusableTemplate } from '@vueuse/core'
 import PageSkeleton from '@/components/skeletons/PageSkeleton.vue'
 import { ArrowLeft, Dumbbell, GalleryVerticalIcon, Pencil } from '@lucide/vue'
 import { ref, computed, nextTick, onMounted, watch } from 'vue'
@@ -102,6 +108,8 @@ import { useAnonymousProgress, type LevelProgressData } from '@/composables/useA
 import { ensureGuestSession, hasGuestSession } from '@/composables/useGuestSession'
 import { useLocalePath } from '@/composables/useLocalePath'
 import { useSeoHead } from '@/composables/useSeoHead'
+
+const [DefineControls, LevelsControls] = createReusableTemplate()
 
 const props = defineProps({
   collectionId: {
