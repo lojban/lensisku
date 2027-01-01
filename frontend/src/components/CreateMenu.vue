@@ -2,7 +2,12 @@
   <ToolbarSelectDropdown>
     <template v-if="floating" #trigger="{ open }">
       <span class="fab-elevation-shell">
-        <FabButton :aria-label="t('creation.create')" aria-haspopup="menu" :aria-expanded="open">
+        <FabButton
+          class="ui-btn--fab-create"
+          :aria-label="t('creation.create')"
+          aria-haspopup="menu"
+          :aria-expanded="open"
+        >
           <Plus
             class="h-8 w-8 shrink-0 transition-transform duration-200"
             stroke-width="2.75"

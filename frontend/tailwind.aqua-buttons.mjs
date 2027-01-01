@@ -500,7 +500,33 @@ export function buildAquaChoiceThemeRules() {
     boxShadow: '0 2px 3px #0003, inset 0 6px 3px -2px white, inset 0 0 3px #0003',
     '&:hover': { borderColor: '#6984a0' },
   }
+  const silver = { ...raised, background: 'linear-gradient(#d0d0d0 40%, #fff)' }
+  const action = {
+    ...silver,
+    borderWidth: '1px',
+    '&:focus-visible': { '@apply outline outline-2 outline-offset-2 outline-blue-500': {} },
+    '&:active:not(:disabled), &[aria-expanded="true"]': aquaBlueSurface,
+  }
   return {
+    'ui-btn--toolbar.compact-toolbar-action': {
+      ...action,
+      '&::before, &::after': { content: 'none' },
+      '&:focus': { boxShadow: silver.boxShadow },
+    },
+    'ui-btn--fab-create': {
+      '@apply aqua-base bg-pink-400 !h-12 !w-12 cursor-pointer rounded-full !text-lg !text-white':
+        {},
+      '--aqua-hue': '330',
+      '&:focus-visible': { '@apply outline outline-2 outline-offset-2 outline-blue-500': {} },
+    },
+    'ui-btn--fab:not(.ui-btn--fab-create)': {
+      ...action,
+      '@apply h-12 w-12 cursor-pointer rounded-full text-lg': {},
+    },
+    'fab-elevation-shell': {
+      boxShadow: '0 4px 10px #0f172a33',
+      '&:hover': { boxShadow: '0 6px 14px #0f172a40' },
+    },
     'ui-tab-bar': {
       gap: '3px',
       background: '#f5f5f5',
@@ -509,9 +535,8 @@ export function buildAquaChoiceThemeRules() {
       boxShadow: 'inset 0 1px white, 0 1px 3px #0003',
     },
     'ui-tab-button': {
-      ...raised,
+      ...silver,
       borderRadius: '6px',
-      background: 'linear-gradient(#d0d0d0 40%, #fff)',
       '&.ui-tab-button--active, &:has(> .ui-tab-button-link:active)': aquaBlueSurface,
     },
     'ui-tab-count': {

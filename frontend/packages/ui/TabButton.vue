@@ -3,7 +3,7 @@
     <RouterLink
       :to="to"
       :aria-current="active ? 'page' : 'false'"
-      class="ui-tab-button-link ui-choice-link flex-row max-lg:gap-2 max-lg:px-2 min-[400px]:max-[540px]:gap-1 min-[400px]:max-[540px]:px-1 max-[479px]:text-[11px]"
+      class="ui-tab-button-link ui-choice-link flex-row max-lg:justify-start max-lg:gap-2 max-lg:px-2 min-[400px]:max-[540px]:gap-1 min-[400px]:max-[540px]:px-1 max-[479px]:text-[11px]"
       :title="label"
     >
       <component

@@ -56,10 +56,12 @@
           <slot name="lingo" />
         </div>
         <slot />
-        <div
-          class="flex min-w-0 items-center space-x-1 lg:space-x-2 max-[380px]:[&>a]:!min-w-10 max-[380px]:[&>a]:!px-2"
-        >
-          <slot name="actions" />
+        <div class="topbar-actions lg:contents">
+          <div
+            class="flex min-w-0 items-center space-x-1 lg:space-x-2 max-[380px]:[&>a]:!min-w-10 max-[380px]:[&>a]:!px-2"
+          >
+            <slot name="actions" />
+          </div>
         </div>
       </div>
     </div>
@@ -97,3 +99,30 @@ const emit = defineEmits<{ toggle: []; logo: [event: MouseEvent] }>()
 const menu = ref<HTMLElement | null>(null)
 defineExpose({ menu })
 </script>
+
+<style scoped>
+@media (width < 1024px) {
+  .topbar-actions {
+    display: grid;
+    grid-template-columns: 1fr;
+    transition:
+      grid-template-columns 200ms,
+      opacity 200ms,
+      visibility 200ms;
+  }
+
+  .search-form:focus-within ~ .topbar-actions {
+    grid-template-columns: 0fr;
+    overflow: clip;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .topbar-actions {
+    transition: none;
+  }
+}
+</style>
