@@ -26,7 +26,7 @@
           <RouterLink
             v-if="!route.meta.lingoShell"
             class="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full hover:bg-blue-50"
-            :to="{ path: homePath, query: { mode: 'dictionary' } }"
+            :to="homePath"
             :aria-label="t('quickSearch.title')"
             :title="t('quickSearch.title')"
             @click="emit('logo', $event)"
@@ -81,7 +81,7 @@ import { Menu, X } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import SearchForm from '@/components/SearchForm.vue'
 import { useTopbarSearch } from '@/composables/useTopbarSearch'
-import { topbarSearchState } from '@/utils/routeQuery'
+import { activityResultQuery, topbarSearchState } from '@/utils/routeQuery'
 import logoSvgRaw from '../../../public/assets/icons/favicon.svg?raw'
 
 const { t } = useI18n()
@@ -99,7 +99,10 @@ const state = computed(() => topbarSearchState(props.homePath, route.path, route
 function search(payload: { query: string; mode: string }) {
   if (pageSearch?.value) return pageSearch.value(payload)
   if (payload.query)
-    void router.push({ path: props.homePath, query: { q: payload.query, mode: 'dictionary' } })
+    void router.push({
+      path: props.homePath,
+      query: activityResultQuery('dictionary', payload.query, false),
+    })
 }
 const emit = defineEmits<{ toggle: []; logo: [event: MouseEvent] }>()
 const menu = ref<HTMLElement | null>(null)

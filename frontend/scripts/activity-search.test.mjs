@@ -1,10 +1,18 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { activityResultQuery, topbarSearchState } from '../src/utils/routeQuery.ts'
+import {
+  activityResultQuery,
+  combinedFiltersFromQuery,
+  combinedFiltersToQuery,
+  commitHomeQuery,
+  restorableHomeQuery,
+  topbarSearchState,
+} from '../src/utils/routeQuery.ts'
 
 const search = {
   q: 'blanu',
-  mode: 'semantic',
+  mode: 'dictionary',
+  semantic: 'true',
   page: '3',
   scope: 'dictionary',
   langs: '2',
@@ -41,11 +49,13 @@ test('thread grouping follows all discussion sources and stops at Wiki or Dictio
 test('Dictionary distinguishes empty browsing from the logo feed', () => {
   assert.deepEqual(activityResultQuery('dictionary', '', false), {
     mode: 'dictionary',
+    semantic: 'true',
     scope: 'dictionary',
   })
   assert.deepEqual(activityResultQuery('dictionary', 'coi', true, search), {
     q: 'coi',
-    mode: 'semantic',
+    mode: 'dictionary',
+    semantic: 'true',
   })
 })
 test('switching activity sources preserves dates and compatible sorting', () => {
@@ -89,4 +99,78 @@ test('the shared field reads only the current search surface', () => {
   assert.equal(state('/en/library').query, '')
   assert.equal(state('/en/library').submitOnly, true)
   assert.equal(state('/en', { mode: 'messages' }).mode, 'comments')
+})
+
+test('Dictionary restores saved filters without reviving a previous search or activity state', (t) => {
+  const values = new Map()
+  const storage = {
+    getItem: (key) => values.get(key) ?? null,
+    setItem: (key, value) => values.set(key, value),
+  }
+  for (const [key, value] of Object.entries({
+    window: {},
+    localStorage: storage,
+    sessionStorage: storage,
+  })) {
+    const original = Object.getOwnPropertyDescriptor(globalThis, key)
+    Object.defineProperty(globalThis, key, { configurable: true, value })
+    t.after(() => {
+      if (original) Object.defineProperty(globalThis, key, original)
+      else delete globalThis[key]
+    })
+  }
+  assert.equal(activityResultQuery('dictionary', '', false).semantic, 'true')
+  values.set('selectedCollections', '[100]')
+  const filters = {
+    langs: '2,1',
+    collections: '12',
+    popular_collections: '0',
+    word_type: '3',
+    isExpanded: 'true',
+  }
+  commitHomeQuery({
+    ...filters,
+    mode: 'dictionary',
+    semantic: 'false',
+    q: 'old',
+    definition_id: '9',
+    page: '4',
+    group_by_thread: 'true',
+    wave_source: 'mail',
+  })
+  for (const source of [undefined, { wave_source: 'wiki' }, search]) {
+    assert.deepEqual(activityResultQuery('dictionary', '', false, source), {
+      ...filters,
+      mode: 'dictionary',
+      semantic: 'false',
+      scope: 'dictionary',
+    })
+  }
+  assert.deepEqual(activityResultQuery('dictionary', 'coi', false), {
+    ...filters,
+    mode: 'dictionary',
+    semantic: 'false',
+    q: 'coi',
+  })
+  const explicit = restorableHomeQuery({ mode: 'dictionary', semantic: 'true', langs: '5' })
+  assert.equal(explicit.semantic, 'true')
+  assert.equal(explicit.langs, '5')
+  commitHomeQuery({ mode: 'dictionary', langs: '1' })
+  assert.deepEqual(activityResultQuery('dictionary', '', false), {
+    mode: 'dictionary',
+    semantic: 'true',
+    scope: 'dictionary',
+    langs: '1',
+  })
+  assert.equal(activityResultQuery('dictionary', 'coi', true).mode, 'dictionary')
+})
+
+test('By meaning defaults on and round-trips independently of Dictionary mode', () => {
+  const defaults = combinedFiltersFromQuery({ mode: 'dictionary' })
+  assert.equal(defaults.isSemantic, true)
+  for (const isSemantic of [false, true]) {
+    const query = combinedFiltersToQuery({ ...defaults, isSemantic })
+    assert.equal(query.semantic, String(isSemantic))
+    assert.equal(combinedFiltersFromQuery({ ...query, mode: 'dictionary' }).isSemantic, isSemantic)
+  }
 })

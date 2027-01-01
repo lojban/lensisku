@@ -729,6 +729,7 @@ function goToCollectionExport() {
         mode: 'dictionary',
         collection_only: '1',
         ...combinedFiltersToQuery({
+          isSemantic: true,
           selectedLanguages: [],
           selectedCollections: [Number(props.collectionId)],
           usernames: [],

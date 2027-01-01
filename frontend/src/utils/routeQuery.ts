@@ -22,15 +22,17 @@ export type CombinedFiltersUrlState = {
   source_langid: number
   searchInPhrases: boolean
   includePopularCollections: boolean
+  isSemantic: boolean
   isExpanded: boolean
 }
 
-const HOME_SEARCH_MODES = new Set(['dictionary', 'semantic', 'comments', 'messages', 'muplis'])
+const HOME_SEARCH_MODES = new Set(['dictionary', 'comments', 'messages'])
 
 /** Query keys restored when navigating home via the logo (filters + search, not page chrome). */
 const HOME_PRESERVED_QUERY_KEYS = [
   'q',
   'mode',
+  'semantic',
   'langs',
   'collections',
   'selmaho',
@@ -135,18 +137,22 @@ export function topbarSearchState(home: string, path: string, params: LocationQu
 export type SearchSource =
   'dictionary' | 'discussions' | 'wiki' | 'mail' | 'comments' | 'jbotcan' | 'freeforums'
 
-/** Source changes start on page one. Dictionary preferences are restored by Home. */
+/** Source changes start on page one. Dictionary keeps the live term and restores its own filters. */
 export function activityResultQuery(
   scope: SearchSource,
   term: string,
   semantic: boolean,
-  activity?: LocationQuery
+  activity?: LocationQuery,
+  restorePreferences = true
 ) {
   if (scope === 'dictionary') {
+    const saved = restorePreferences ? restorableHomeQuery({ scope: 'dictionary' }) : null
     return compactQuery({
+      ...saved,
       q: term || undefined,
       scope: term ? undefined : 'dictionary',
-      mode: semantic ? 'semantic' : 'dictionary',
+      mode: 'dictionary',
+      semantic: saved?.semantic ?? 'true',
     })
   }
   const sort = queryStr(activity?.sort_by)
@@ -166,6 +172,7 @@ export function combinedFiltersToQuery(
   filters: CombinedFiltersUrlState
 ): Record<string, string | undefined> {
   return {
+    semantic: String(filters.isSemantic),
     langs: csvOrUndefined(filters.selectedLanguages),
     collections: csvOrUndefined(filters.selectedCollections),
     username: csvOrUndefined(filters.usernames),
@@ -189,6 +196,7 @@ export function combinedFiltersFromQuery(query: LocationQuery): CombinedFiltersU
   const exclude = queryCsv(query.exclude_usernames)
   const source = queryStr(query.source_langid)
   return {
+    isSemantic: queryStr(query.semantic) !== 'false',
     selectedLanguages: langs
       ? langs
           .split(',')
@@ -313,18 +321,6 @@ function backfillLegacyHomeQuery(query: Record<string, string>): Record<string, 
     const exclude = csvFromNames('excludeUsernames')
     if (exclude) out.exclude_usernames = exclude
   }
-  if (!out.mode) {
-    const storedMode = localStorage.getItem('searchMode')
-    if (storedMode) {
-      const normalized =
-        storedMode === 'messages' ? 'comments' : storedMode === 'muplis' ? 'semantic' : storedMode
-      if (HOME_SEARCH_MODES.has(normalized)) out.mode = normalized
-    }
-  }
-  if (!out.q) {
-    const storedQuery = localStorage.getItem('searchQuery')
-    if (storedQuery) out.q = storedQuery
-  }
   if (!out.wave_source) {
     const stored = localStorage.getItem('waveSource')
     if (stored) out.wave_source = stored
@@ -340,7 +336,7 @@ function backfillLegacyHomeQuery(query: Record<string, string>): Record<string, 
  * stored snapshot first, current URL keys overlay (URL wins).
  */
 export function resolveHomeQuery(current: LocationQuery): Record<string, string> {
-  return { ...backfillLegacyHomeQuery(loadLastHomeQuery()), ...pickHomeQuery(current) }
+  return pickHomeQuery(restorableHomeQuery(current) ?? current)
 }
 
 /** Persist a complete home URL. Bare `/` (no preserved keys) does not wipe storage. */
@@ -365,6 +361,7 @@ export function applyCombinedFiltersFromQuery(
 ): CombinedFiltersUrlState {
   const fromQuery = combinedFiltersFromQuery(query)
   const next = { ...current }
+  if (query.semantic !== undefined) next.isSemantic = fromQuery.isSemantic
   if (query.langs !== undefined) next.selectedLanguages = fromQuery.selectedLanguages
   if (query.collections !== undefined) next.selectedCollections = fromQuery.selectedCollections
   if (query.username !== undefined) next.usernames = fromQuery.usernames
@@ -382,6 +379,7 @@ export function applyCombinedFiltersFromQuery(
 const POSITIVE_INT_CSV = /^\d+(,\d+)*$/
 const STORED_PREF_VALIDATORS: Record<string, (v: string) => boolean> = {
   mode: (v) => HOME_SEARCH_MODES.has(v),
+  semantic: (v) => v === 'true' || v === 'false',
   langs: (v) => POSITIVE_INT_CSV.test(v),
   collections: (v) => POSITIVE_INT_CSV.test(v),
   word_type: (v) => POSITIVE_INT_CSV.test(v),
@@ -404,10 +402,27 @@ const STORED_PREF_VALIDATORS: Record<string, (v: string) => boolean> = {
  */
 export function restorableHomeQuery(current: LocationQuery): Record<string, string> | null {
   if (typeof window === 'undefined') return null
-  const stored = backfillLegacyHomeQuery(loadLastHomeQuery())
+  const snapshot = loadLastHomeQuery()
+  // An omitted field in a complete snapshot can mean the user cleared that filter.
+  let stored = snapshot
+  if (!Object.keys(snapshot).length) {
+    try {
+      stored = backfillLegacyHomeQuery(snapshot)
+    } catch {
+      return null
+    }
+  }
   const currentCompact = compactQuery(current as Record<string, unknown>)
+  const dictionary = current.scope === 'dictionary' || current.mode === 'dictionary'
   const added: Record<string, string> = {}
   for (const [key, value] of Object.entries(stored)) {
+    if (
+      dictionary &&
+      (key === 'wave_source' ||
+        key === 'group_by_thread' ||
+        (key === 'mode' && value !== 'dictionary'))
+    )
+      continue
     const validate = STORED_PREF_VALIDATORS[key]
     if (!validate || !validate(value)) continue
     if (current[key] !== undefined) continue

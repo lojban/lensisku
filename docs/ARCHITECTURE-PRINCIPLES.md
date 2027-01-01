@@ -157,7 +157,11 @@ These are the rules the lensisku backend follows, why, and where they are (or ar
   stay fixed. Clearing dates preserves the other filters. Reset clears filters and pagination
   while retaining the current activity source.
   Switching sources carries the current input and resets pagination. Dictionary opens Home
-  with saved dictionary filters. Activity defaults to Discussions, including legacy All links.
+  with saved dictionary filters. Its tab, count and topbar search use the same validated Home
+  preferences. Dictionary uses `mode=dictionary` for both search strategies. By meaning is
+  the independent `semantic` filter. Explicit URL values take precedence over the saved filter,
+  and missing values default to true. An empty query browses without running a semantic search.
+  The logo opens Home without changing the saved search mode. Activity defaults to Discussions, including legacy All links.
   Other sources open Activity with wave_source and default to relevance for a nonempty query.
   Reuse counts from ranked results when they cover every forum. Reserve a fixed space for each count
   so the source labels stay in place during loading. Retain the last total for each source

@@ -1361,7 +1361,7 @@ const findSimilar = () => {
       ...route.query,
       q: undefined,
       page: undefined,
-      mode: 'semantic',
+      mode: 'dictionary',
       definition_id: String(definitionId),
     },
   })

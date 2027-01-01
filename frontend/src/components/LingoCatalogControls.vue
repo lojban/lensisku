@@ -93,7 +93,8 @@ const selectedSortLabel = computed(() =>
 }
 @container (width < 300px) {
   .lingo-catalog-tabs__tab {
-    padding-inline: 0.25rem;
+    /* Split spare width across four edges, reserving room for both labels and sort. */
+    padding-inline: clamp(0.25rem, 25cqi - 3rem, 1rem);
     font-size: 0.6875rem;
     letter-spacing: normal;
   }

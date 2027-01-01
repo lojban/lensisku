@@ -476,22 +476,6 @@ export function buildAquaChoiceThemeRules() {
       borderColor: '#0004',
       '&:hover, &[aria-expanded="true"]': { background: '#21589d26' },
     },
-    'ui-choice-group': {
-      background: 'transparent',
-      border: 'none',
-      padding: '4px 0',
-      '& > .ui-choice-link': {
-        ...aquaRaisedSurface,
-        borderWidth: '1px',
-        borderRadius: '0',
-        paddingBlock: '4px',
-        '&:first-child': { borderRadius: '4px 0 0 4px' },
-        '&:last-child': { borderRadius: '0 4px 4px 0' },
-        '&:not(:first-child)': { marginInlineStart: '-1px' },
-        '&[aria-current="page"], &:active': { ...aquaBlueSurface, zIndex: '1' },
-        '&:focus-visible': { outline: '2px solid #185bb0', outlineOffset: '2px', zIndex: '2' },
-      },
-    },
   }
 }
 

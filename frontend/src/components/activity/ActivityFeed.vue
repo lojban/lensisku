@@ -1,23 +1,7 @@
 <template>
   <section class="space-y-4" :aria-label="t('recentChanges.allEvents')">
     <SourceTitle>
-      <template #selector>
-        <nav
-          class="ui-choice-group mr-auto flex max-w-full rounded-lg border bg-white p-1"
-          :aria-label="t('recentChanges.allEvents')"
-        >
-          <RouterLink
-            v-for="feed in modes"
-            :key="feed"
-            :to="{ path: localePath('/activity'), query: { feed } }"
-            :aria-current="mode === feed ? 'page' : 'false'"
-            class="source-title ui-choice-link min-w-0 rounded-md px-2 sm:py-1 text-center [overflow-wrap:anywhere]"
-            :class="mode === feed ? 'bg-blue-100' : 'hover:bg-gray-100'"
-          >
-            {{ t(feed === 'events' ? 'recentChanges.allEvents' : 'recentChanges.news') }}
-          </RouterLink>
-        </nav>
-      </template>
+      <template #title>{{ t('nav.news') }}</template>
       <div class="page-header-actions ml-auto">
         <Button
           tag="router-link"
@@ -38,13 +22,21 @@
       </div>
     </SourceTitle>
     <DiscussionComposer ref="composer" @posted="refresh++" />
+    <ActivityFilterPanel
+      :label="t('nav.news')"
+      :active="mode"
+      :views="views"
+      @select="router.push({ path: localePath('/activity'), query: { feed: $event } })"
+    />
     <NewsActivityFeed :key="refresh" :mode="mode" />
   </section>
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
+import ActivityFilterPanel from './ActivityFilterPanel.vue'
 import SourceTitle from './SourceTitle.vue'
 import StartDiscussionButton from './StartDiscussionButton.vue'
 import { Button, DefinitionCreateIcon } from '@packages/ui'
@@ -56,7 +48,14 @@ import type { EventMode } from '@/utils/routeQuery'
 defineProps<{ mode: EventMode }>()
 const modes = ['events', 'news'] as const
 const { t } = useI18n()
+const router = useRouter()
 const localePath = useLocalePath()
+const views = computed(() =>
+  modes.map((feed) => ({
+    key: feed,
+    label: t(feed === 'events' ? 'recentChanges.allEvents' : 'recentChanges.news'),
+  }))
+)
 const composer = ref<InstanceType<typeof DiscussionComposer> | null>(null)
 const refresh = ref(0)
 </script>

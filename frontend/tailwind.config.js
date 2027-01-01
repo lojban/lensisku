@@ -748,8 +748,7 @@ export default {
          * The row supplies its own spacing, so omit the button groups’ vertical padding.
          */
         '.filters-bar-row': {
-          '@apply flex flex-col items-center gap-4 sm:flex-row sm:justify-between md:rounded-lg md:bg-white md:p-4 md:shadow-sm':
-            {},
+          '@apply flex flex-col items-center gap-2 sm:flex-row sm:justify-between': {},
           /** Mode / reset / expand cluster. Nested so it ships with this row. */
           '& > .filters-bar-actions': {
             '@apply flex shrink-0 items-center gap-2': {},

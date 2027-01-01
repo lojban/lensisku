@@ -84,12 +84,8 @@ const route = useRoute()
 const router = useRouter()
 
 const languages = ref([])
-const urlFilters = combinedFiltersFromQuery(route.query)
 const searchQuery = ref(normalizeSearchQuery(queryStr(route.query.q)) as string)
-const filters = ref({
-  ...urlFilters,
-  isSemantic: queryStr(route.query.mode) !== 'dictionary',
-})
+const filters = ref(combinedFiltersFromQuery(route.query))
 const selectedFormat = ref(exportFormat(queryStr(route.query.format)))
 const isLoading = ref(false)
 
@@ -129,7 +125,7 @@ function updateUrlWithFilters() {
   router.push({
     query: compactQuery({
       q: searchQuery.value || undefined,
-      mode: filters.value.isSemantic ? 'semantic' : 'dictionary',
+      mode: 'dictionary',
       collection_only: isCollectionOnlyExport.value ? '1' : undefined,
       format: selectedFormat.value,
       ...combinedFiltersToQuery(filters.value),
@@ -248,10 +244,7 @@ watch(
     filters.value.searchInPhrases = fromQuery.searchInPhrases
     filters.value.includePopularCollections = fromQuery.includePopularCollections
     filters.value.isExpanded = fromQuery.isExpanded
-    const mode = queryStr(query.mode)
-    if (mode === 'semantic' || mode === 'dictionary') {
-      filters.value.isSemantic = mode === 'semantic'
-    }
+    filters.value.isSemantic = fromQuery.isSemantic
     selectedFormat.value = exportFormat(queryStr(query.format))
   }
 )

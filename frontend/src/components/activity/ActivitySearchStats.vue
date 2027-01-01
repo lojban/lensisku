@@ -47,7 +47,6 @@ import {
   activityResultQuery,
   combinedFiltersFromQuery,
   eventMode,
-  restorableHomeQuery,
   type SearchSource,
 } from '@/utils/routeQuery'
 import { fetchDictionaryPage } from '@/utils/fetchDictionaryPage'
@@ -99,15 +98,21 @@ const activity = computed(
 )
 const draft = useTopbarDraft()
 const linkTerm = computed(() => draft?.value?.trim() ?? props.term)
+// Match prerendered links until mount, then resolve the same filters for the link and badge.
+const mounted = ref(false)
+function sourceQuery(scope: SearchSource, term: string) {
+  return activityResultQuery(
+    scope,
+    term,
+    props.semantic,
+    activity.value ? route.query : undefined,
+    mounted.value
+  )
+}
 function target(scope: SearchSource) {
   return {
     path: localePath(scope === 'dictionary' ? '/' : '/activity'),
-    query: activityResultQuery(
-      scope,
-      linkTerm.value,
-      props.semantic,
-      activity.value ? route.query : undefined
-    ),
+    query: sourceQuery(scope, linkTerm.value),
   }
 }
 // A selected discussion source supplies its own total. Only Wiki needs a separate
@@ -194,7 +199,8 @@ const links = computed(() =>
 )
 
 async function dictionaryTotal(signal: AbortSignal) {
-  const filters = combinedFiltersFromQuery(restorableHomeQuery({}) ?? {})
+  const query = sourceQuery('dictionary', props.term)
+  const filters = combinedFiltersFromQuery(query)
   if (!filters.selectedLanguages.length) {
     const { data } = await getLanguages()
     if (signal.aborted) return
@@ -211,7 +217,7 @@ async function dictionaryTotal(signal: AbortSignal) {
     trimmedSearch: props.term,
     groupByThread: false,
     loggedIn: auth.state.isLoggedIn,
-    useSemantic: props.semantic,
+    useSemantic: filters.isSemantic && !!props.term.trim(),
     signal,
   })
   if (!signal.aborted) dictionary.value = data.total
@@ -236,6 +242,7 @@ async function mixedTotals(signal: AbortSignal) {
 }
 
 onMounted(() => {
+  mounted.value = true
   watch(
     [
       () => props.term,

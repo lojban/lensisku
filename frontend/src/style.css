@@ -117,7 +117,7 @@ html:not([data-button-theme]) .btn-group-forced .ui-btn--group-item:nth-last-chi
 
 /* Keep the translated search actions and their loading placeholders aligned.
  * The two toolbar groups otherwise add 48px of empty horizontal gutters. */
-.filters {
+.filters-bar-row {
   container: search-filters / inline-size;
 }
 

@@ -1927,7 +1927,7 @@ const definitionsSearchQueue = new SearchQueue()
 // Search mode + filter state, mirroring HomePage. SearchForm exposes both 'dictionary' and
 // 'comments' modes; selecting 'comments' switches to the discussion tab and searches the
 // collection's discussion comments via the unified `/waves/search` endpoint (collection-scoped).
-const searchMode = ref<'dictionary' | 'semantic' | 'comments'>('dictionary')
+const searchMode = ref<'dictionary' | 'comments'>('dictionary')
 const wavesSearchQueue = new SearchQueue()
 const isLoadingWaves = ref(false)
 type WaveItem =
@@ -1971,7 +1971,6 @@ const urlItemFilters = combinedFiltersFromQuery(route.query)
 const itemFilters = ref<ItemFiltersValue>({
   ...urlItemFilters,
   selectedCollections: [],
-  isSemantic: true,
 })
 
 /**
@@ -2002,7 +2001,7 @@ const handleItemSearch = ({ query, mode }: { query: string; mode: string }) => {
     fetchWaves(1)
     return
   }
-  searchMode.value = mode === 'semantic' ? 'semantic' : 'dictionary'
+  searchMode.value = 'dictionary'
   if (currentPage.value !== 1) {
     // Bounce to page 1 via the router so the URL stays consistent with the watcher.
     router.push({ query: { ...route.query, page: 1 } })
@@ -2299,7 +2298,7 @@ const fetchItems = async () => {
       exclude_usernames: itemFilters.value.excludeUsernames?.length
         ? itemFilters.value.excludeUsernames.join(',')
         : undefined,
-      semantic: searchMode.value === 'semantic' || undefined,
+      semantic: (itemFilters.value.isSemantic && !!trimmedQuery) || undefined,
     }
 
     if (itemFilters.value.selectedLanguages.length > 0) {
@@ -2430,21 +2429,17 @@ const syncFromRoute = () => {
   currentPage.value = parseInt(queryStr(route.query.page), 10) || 1
 }
 
-let modeBeforeDiscussion: 'dictionary' | 'semantic' = 'dictionary'
-
 watch(
   activeTab,
   (tab) => {
     if (tab === 'discussion') {
-      if (searchMode.value !== 'comments') modeBeforeDiscussion = searchMode.value
       searchMode.value = 'comments'
       waveCurrentPage.value = 1
       if (itemSearchQuery.value.trim()) {
         fetchWaves(1)
       }
     } else if (searchMode.value === 'comments') {
-      // Restore the mode the items tab was using (not the semantic default) so nothing refetches.
-      searchMode.value = modeBeforeDiscussion
+      searchMode.value = 'dictionary'
     }
   },
   { immediate: true }
@@ -2474,6 +2469,7 @@ watch(
       route.query.source_langid,
       route.query.searchInPhrases,
       route.query.popular_collections,
+      route.query.semantic,
     ]),
   () => {
     if (currentPage.value !== 1) {
@@ -2486,6 +2482,7 @@ watch(
     if (route.query.langs !== undefined) {
       itemFilters.value.selectedLanguages = fromQuery.selectedLanguages
     }
+    itemFilters.value.isSemantic = fromQuery.isSemantic
     itemFilters.value.selmaho = fromQuery.selmaho
     itemFilters.value.usernames = fromQuery.usernames
     itemFilters.value.excludeUsernames = fromQuery.excludeUsernames
@@ -2737,15 +2734,9 @@ function onCollectionMenuUpdated(next) {
 }
 
 const collectionExportQuery = computed(() => {
-  const mode =
-    searchMode.value === 'dictionary' || searchMode.value === 'semantic'
-      ? searchMode.value
-      : itemFilters.value.isSemantic
-        ? 'semantic'
-        : 'dictionary'
   return compactQuery({
     q: itemSearchQuery.value || undefined,
-    mode,
+    mode: 'dictionary',
     collection_only: '1',
     ...combinedFiltersToQuery({
       ...itemFilters.value,

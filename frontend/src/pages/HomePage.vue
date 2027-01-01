@@ -4,7 +4,7 @@
       <h1 class="sr-only">{{ t('seo.publicTitles.Home') }}</h1>
       <ActivitySearchStats
         :term="similarDefinitionId ? '' : searchQuery.trim()"
-        :semantic="searchMode === 'semantic'"
+        :semantic="filters.isSemantic"
         :active="
           showTrendingHome ? 'events' : searchMode === 'comments' ? 'discussions' : 'dictionary'
         "
@@ -20,11 +20,9 @@
               {{
                 similarDefinitionId
                   ? $t('home.searchResultsTitle.similar')
-                  : searchMode === 'dictionary'
-                    ? $t('home.searchResultsTitle.dictionary')
-                    : searchMode === 'semantic'
-                      ? $t('home.searchResultsTitle.semantic')
-                      : $t('home.searchResultsTitle.comments')
+                  : searchMode === 'comments'
+                    ? $t('home.searchResultsTitle.comments')
+                    : $t('home.searchResultsTitle.dictionary')
               }}
             </template>
 
@@ -43,7 +41,7 @@
             </div>
 
             <div
-              v-else-if="searchMode === 'dictionary' || searchMode === 'semantic'"
+              v-else-if="searchMode === 'dictionary'"
               class="ml-auto flex min-w-0 max-w-full flex-col items-end gap-3 sm:flex-row sm:items-center sm:space-x-4"
             >
               <ToolbarSelectDropdown
@@ -116,7 +114,7 @@
             </div>
           </SourceTitle>
 
-          <template v-if="searchMode === 'dictionary' || searchMode === 'semantic'">
+          <template v-if="searchMode === 'dictionary'">
             <CombinedFiltersSkeleton v-if="isInitialLoading" />
             <CombinedFilters
               v-else
@@ -145,22 +143,20 @@
               }"
             >
               <PhraseSplit
-                v-if="
-                  (searchMode === 'dictionary' || searchMode === 'semantic') && !similarDefinitionId
-                "
+                v-if="searchMode === 'dictionary' && !similarDefinitionId"
                 :phrase="searchQuery"
                 :selected-languages="filters.selectedLanguages"
                 :source-lang-id="filters.source_langid"
                 :languages="languages"
               />
               <DictionaryEntries
-                v-if="searchMode === 'dictionary' || searchMode === 'semantic'"
+                v-if="searchMode === 'dictionary'"
                 :definitions="definitions"
                 :is-loading="isLoading"
                 :error="error"
                 :languages="languages"
                 :show-scores="auth.state.isLoggedIn"
-                :semantic-search="searchMode === 'semantic' && !!(searchQuery || '').trim()"
+                :semantic-search="filters.isSemantic && !!(searchQuery || '').trim()"
                 :search-query="searchQuery"
                 :show-vote-buttons="false"
                 :collections="collections"
@@ -596,7 +592,7 @@ const props = defineProps({
   },
   urlSearchMode: {
     type: String,
-    default: 'semantic',
+    default: 'dictionary',
   },
   valsiId: {
     type: Number,
@@ -614,9 +610,7 @@ const definitions = ref([])
 const decomposition = ref([])
 const total = ref(0)
 const showAddAllModal = ref(false)
-const hasSearchResults = computed(
-  () => (searchMode.value === 'dictionary' || searchMode.value === 'semantic') && total.value > 0
-)
+const hasSearchResults = computed(() => searchMode.value === 'dictionary' && total.value > 0)
 const currentPage = ref(parseInt(queryStr(route.query.page), 10) || 1)
 const totalPages = ref(1)
 const sortOrder = ref(queryStr(route.query.sort_order) === 'asc' ? 'asc' : 'desc')
@@ -644,19 +638,10 @@ const getInitialGroupByThread = () => {
 const groupByThread = ref(getInitialGroupByThread())
 
 const searchQuery = ref(getInitialSearchQuery())
-// Get search mode from localStorage or use default
-const getInitialSearchMode = () => {
-  if (route.query.definition_id) return 'semantic'
-  const mode =
-    (route.query.mode !== undefined ? queryStr(route.query.mode) : '') ||
-    hydratedHomeQuery.mode ||
-    props.urlSearchMode
-  const normalized = mode === 'messages' ? 'comments' : mode
-  if (normalized === 'muplis') return 'semantic'
-  return normalized
+function homeMode(mode: string): string {
+  return mode === 'comments' || mode === 'messages' ? 'comments' : 'dictionary'
 }
-
-const searchMode = ref(getInitialSearchMode())
+const searchMode = ref(homeMode(hydratedHomeQuery.mode || props.urlSearchMode))
 // Child filter controls can emit while their initial URL/default state is
 // being hydrated. Do not turn that setup event into a search URL; a bare home
 // route should remain the activity feed.
@@ -712,7 +697,7 @@ const isLoading = ref(true) // Loading state for search results
 const showFirstLoadSkeleton = computed(
   () =>
     isLoading.value &&
-    (searchMode.value === 'dictionary' || searchMode.value === 'semantic') &&
+    searchMode.value === 'dictionary' &&
     definitions.value.length === 0 &&
     collectionMatches.value.length === 0
 )
@@ -782,14 +767,7 @@ const waveSourceTriggerLabel = computed(() => waveSourceLabels.value[waveSource.
 
 // Filter state
 const languages = ref([])
-const urlFilters = combinedFiltersFromQuery(hydratedHomeQuery)
-const filters = ref({
-  ...urlFilters,
-  isSemantic:
-    searchMode.value === 'semantic' || searchMode.value === 'dictionary'
-      ? searchMode.value !== 'dictionary'
-      : true,
-})
+const filters = ref(combinedFiltersFromQuery(hydratedHomeQuery))
 
 // Search queues to prevent race conditions
 const definitionsSearchQueue = new SearchQueue()
@@ -807,7 +785,7 @@ const fetchDefinitions = async (page, search = '') => {
     const similarId = similarDefinitionId.value
     const trimmedSearch = similarId ? '' : String(search ?? '').trim()
     // Semantic search needs text (or a definition_id). Empty box + filters → lexical browse.
-    const useSemantic = !!similarId || (searchMode.value === 'semantic' && trimmedSearch.length > 0)
+    const useSemantic = !!similarId || (filters.value.isSemantic && trimmedSearch.length > 0)
     const response = await fetchDictionaryPage({
       filters: filters.value,
       page,
@@ -1012,13 +990,13 @@ const loadAllDefinitionIdsFromDictionary = async (
 const loadAllDefinitionIdsForCurrentSearch = async (
   onProgress?: LoadAllProgress
 ): Promise<number[]> => {
-  if (searchMode.value !== 'dictionary' && searchMode.value !== 'semantic') {
+  if (searchMode.value !== 'dictionary') {
     return []
   }
 
   const trimmedSearch = similarDefinitionId.value ? '' : (searchQuery.value || '').trim()
   const useSemantic =
-    !!similarDefinitionId.value || (searchMode.value === 'semantic' && trimmedSearch.length > 0)
+    !!similarDefinitionId.value || (filters.value.isSemantic && trimmedSearch.length > 0)
 
   const collectionIds = (filters.value.selectedCollections || []).filter(
     (n: number) => Number.isFinite(n) && n > 0
@@ -1187,7 +1165,7 @@ const fetchData = async () => {
   isLoading.value = true
 
   try {
-    if (searchMode.value === 'dictionary' || searchMode.value === 'semantic') {
+    if (searchMode.value === 'dictionary') {
       await fetchDefinitions(currentPage.value, searchQuery.value)
     }
   } catch (error) {
@@ -1204,14 +1182,6 @@ const fetchData = async () => {
 const handleFilterChange = () => {
   if (isHydratingHomeFilters.value) return
 
-  // Keep searchMode in sync with the isSemantic toggle before building the URL,
-  // so updateUrlWithFilters writes the correct mode in a single push.
-  if (searchMode.value === 'semantic' || searchMode.value === 'dictionary') {
-    const targetMode = filters.value.isSemantic ? 'semantic' : 'dictionary'
-    if (searchMode.value !== targetMode) {
-      searchMode.value = targetMode
-    }
-  }
   updateUrlWithFilters()
 }
 
@@ -1257,8 +1227,7 @@ const updateUrlWithFilters = () => {
 // Search handling
 
 const performSearch = ({ query, mode }: { query: string; mode: string }) => {
-  // Use semantic mode if we're in dictionary mode and semantic search is enabled
-  const effectiveMode = mode === 'dictionary' && filters.value.isSemantic ? 'semantic' : mode
+  const effectiveMode = homeMode(mode)
 
   // Text search exits find-similar mode
   similarDefinitionId.value = null
@@ -1301,9 +1270,7 @@ const performSearch = ({ query, mode }: { query: string; mode: string }) => {
   searchQuery.value = normalizedQuery
   searchMode.value = effectiveMode
   // groupByThread is handled by its own watcher now
-  // Store mode and query in localStorage
   if (typeof window !== 'undefined') {
-    localStorage.setItem('searchMode', effectiveMode)
     localStorage.setItem('searchQuery', normalizedQuery)
   }
 
@@ -1314,17 +1281,11 @@ const performSearch = ({ query, mode }: { query: string; mode: string }) => {
 usePageSearch(performSearch)
 
 const goToSearchExport = () => {
-  const mode =
-    searchMode.value === 'dictionary' || searchMode.value === 'semantic'
-      ? searchMode.value
-      : filters.value.isSemantic
-        ? 'semantic'
-        : 'dictionary'
   router.push({
     path: '/export/search',
     query: compactQuery({
       q: searchQuery.value || undefined,
-      mode,
+      mode: 'dictionary',
       ...combinedFiltersToQuery(filters.value),
     }),
   })
@@ -1397,26 +1358,18 @@ const syncFromRoute = () => {
   const query = route.query
 
   searchQuery.value = normalizeSearchQuery(queryStr(query.q)) as string
-  searchMode.value = queryStr(query.mode) || 'dictionary'
+  searchMode.value = homeMode(queryStr(query.mode))
   if (query.q !== undefined) {
     const normalized = normalizeSearchQuery(queryStr(query.q)) as string
     searchQuery.value = normalized
     if (typeof window !== 'undefined') localStorage.setItem('searchQuery', normalized)
   }
 
-  if (query.mode !== undefined) {
-    let mode = queryStr(query.mode) === 'messages' ? 'comments' : queryStr(query.mode)
-    if (mode === 'muplis') mode = 'semantic'
-    searchMode.value = mode
-    if (typeof window !== 'undefined') localStorage.setItem('searchMode', mode)
-  }
-
   if (query.definition_id !== undefined && query.definition_id !== '') {
     const id = parseInt(queryStr(query.definition_id), 10)
     similarDefinitionId.value = Number.isFinite(id) && id > 0 ? id : null
     if (similarDefinitionId.value) {
-      searchMode.value = 'semantic'
-      filters.value.isSemantic = true
+      searchMode.value = 'dictionary'
       searchQuery.value = ''
     }
   } else {
@@ -1436,13 +1389,8 @@ const syncFromRoute = () => {
     : 'relevance'
   sortOrder.value = queryStr(query.sort_order) === 'asc' ? 'asc' : 'desc'
 
-  // URL keys override stored filters; omitted keys keep the hydrated localStorage state
+  // The merged route is complete. Missing filters here have been cleared.
   Object.assign(filters.value, combinedFiltersFromQuery(query))
-
-  // Sync isSemantic from searchMode which was synced from route mode above
-  if (searchMode.value === 'semantic' || searchMode.value === 'dictionary') {
-    filters.value.isSemantic = searchMode.value === 'semantic'
-  }
 
   if (query.wave_source !== undefined) {
     const w = queryStr(query.wave_source)
@@ -1456,13 +1404,15 @@ const syncFromRoute = () => {
   }
 }
 
+const isInitialHomeRoute = typeof route.name === 'string' && route.name.startsWith('Home')
+const restored = isInitialHomeRoute ? restorableHomeQuery(route.query) : null
+let awaitingRestoredQuery = restored !== null
+
 onMounted(async () => {
   // A bare/partial home URL is rendered (SSG + hydration) from the URL alone, then the saved
   // preferences are merged in here: stored keys fill gaps, URL keys win. router.replace keeps the
   // same component instance; the route-query watcher syncs state and fetches.
-  const restored = restorableHomeQuery(route.query)
-  const isHomeRoute = typeof route.name === 'string' && route.name.startsWith('Home')
-  if (isHomeRoute) {
+  if (isInitialHomeRoute) {
     // Persist the merged state so the next bare/partial URL starts from it.
     if (restored) void router.replace({ query: commitHomeQuery(restored) })
     else commitHomeQuery(route.query)
@@ -1514,23 +1464,6 @@ watch(
   { deep: true }
 )
 
-watch(
-  () => filters.value.isSemantic,
-  (newVal) => {
-    if (isHydratingHomeFilters.value) {
-      searchMode.value = newVal ? 'semantic' : 'dictionary'
-      return
-    }
-    if (searchMode.value === 'semantic' || searchMode.value === 'dictionary') {
-      const newMode = newVal ? 'semantic' : 'dictionary'
-      if (searchMode.value !== newMode) {
-        searchMode.value = newMode
-        updateUrlWithFilters()
-      }
-    }
-  }
-)
-
 watch(groupByThread, (newVal, oldVal) => {
   if (newVal !== oldVal && searchMode.value === 'messages') {
     if (typeof window !== 'undefined') {
@@ -1542,10 +1475,14 @@ watch(groupByThread, (newVal, oldVal) => {
 watch(
   () => route.query,
   async (newQuery, oldQuery) => {
+    // Wait for the merged URL before issuing the first request, even on a typed search.
+    if (!oldQuery && awaitingRestoredQuery) return
     const relevantParamsChanged =
+      awaitingRestoredQuery ||
       newQuery.scope !== oldQuery?.scope ||
       newQuery.q !== oldQuery?.q ||
       newQuery.mode !== oldQuery?.mode ||
+      newQuery.semantic !== oldQuery?.semantic ||
       newQuery.page !== oldQuery?.page ||
       newQuery.langs !== oldQuery?.langs ||
       newQuery.collections !== oldQuery?.collections ||
@@ -1562,6 +1499,7 @@ watch(
       newQuery.definition_id !== oldQuery?.definition_id ||
       newQuery.expand_ci !== oldQuery?.expand_ci
 
+    awaitingRestoredQuery = false
     const groupByThreadChanged = newQuery.group_by_thread !== oldQuery?.group_by_thread
     if (groupByThreadChanged) {
       groupByThread.value = newQuery.group_by_thread === 'true'
@@ -1569,6 +1507,9 @@ watch(
 
     if (newQuery.isExpanded !== oldQuery?.isExpanded) {
       filters.value.isExpanded = queryStr(newQuery.isExpanded) === 'true'
+      // The panel replaces its URL directly without triggering a search.
+      if (oldQuery && !isHydratingHomeFilters.value && !showTrendingHome.value)
+        commitHomeQuery(newQuery)
     }
 
     // Update currentPage based on the new query *before* fetching
@@ -1617,7 +1558,7 @@ watch(
          * `fast_search_definitions`). After auth resolves, refetch so dictionary search uses full
          * `searchDefinitions` with `include_comments` and discussion links show stable counts.
          */
-        await fetchData()
+        if (!awaitingRestoredQuery) await fetchData()
       }
     }
   }

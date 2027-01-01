@@ -69,6 +69,13 @@ IDs. The `recent_changes:wave_counts` namespace stores only `source_counts` and 
 The key includes viewer, trimmed term, semantic mode, source, collection, thread grouping
 and date range. Pagination and sort do not change these counts. Older keys expire unused.
 
+## Dictionary search preferences
+
+The Home query snapshot in `lensisku:lastHomeQuery` stores the same string values as the URL.
+Dictionary uses `mode=dictionary` and a separate `semantic=true` or `semantic=false` filter.
+An explicit URL value takes precedence over the snapshot. By meaning defaults on when neither
+supplies a value. Switching sources keeps the live search text and starts at page one.
+
 ## All events and My feed
 
 The local storage key `lensisku:eventMode:v1` stores `events` or `news`. Missing, invalid

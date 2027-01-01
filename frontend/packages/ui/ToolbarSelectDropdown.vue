@@ -66,3 +66,10 @@ withDefaults(
   }
 )
 </script>
+
+<style scoped>
+/* The compact label is an icon. Center it independently of the text baseline. */
+.compact-toolbar-action > .dropdown-trigger-label {
+  @apply max-sm:flex max-sm:items-center;
+}
+</style>

@@ -1,7 +1,7 @@
 <template>
   <!-- Mirror CombinedFilters.vue collapsed bar (`filters-bar-row`) for matching bounding box. -->
   <div class="filters space-y-4" aria-hidden="true">
-    <div class="filters-bar-row">
+    <FilterPanel class="filters-bar-row">
       <div
         class="filters-primary-selects"
         :class="{ '!grid-cols-1 sm:max-w-80': !showCollectionFilter }"
@@ -50,11 +50,12 @@
           </div>
         </div>
       </div>
-    </div>
+    </FilterPanel>
   </div>
 </template>
 
 <script setup lang="ts">
+import FilterPanel from '@/components/FilterPanel.vue'
 import { useI18n } from 'vue-i18n'
 
 withDefaults(

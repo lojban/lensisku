@@ -226,11 +226,7 @@ const languages = ref<
   Array<{ id: number; real_name: string; english_name: string; tag: string; lojban_name?: string }>
 >([])
 
-const urlFilters = combinedFiltersFromQuery(route.query)
-const combinedFiltersModel = ref({
-  ...urlFilters,
-  isSemantic: querySearchToString(route.query.mode) !== 'dictionary',
-})
+const combinedFiltersModel = ref(combinedFiltersFromQuery(route.query))
 
 const graphBuildParams = ref<SemanticGraphBuildParams>({
   minVote: 1,
@@ -554,7 +550,7 @@ watch(
         ...combinedFiltersModel.value,
         selectedCollections: combinedFiltersModel.value.selectedCollections ?? [],
       }),
-      mode: combinedFiltersModel.value.isSemantic === false ? 'dictionary' : 'semantic',
+      mode: 'dictionary',
     })
     const current = compactQuery({ ...route.query })
     if (JSON.stringify(next) === JSON.stringify(current)) return

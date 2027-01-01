@@ -2,7 +2,7 @@
   <div class="filters space-y-4">
     <!-- Language row: top by default; on semantic graph page (`languagesInExpandedPanel`) it lives inside the expanded panel. -->
 
-    <div class="filters-bar-row" :class="{ 'sm:!justify-end': languagesInExpandedPanel }">
+    <FilterPanel class="filters-bar-row" :class="{ 'sm:!justify-end': languagesInExpandedPanel }">
       <div
         v-if="!languagesInExpandedPanel"
         class="filters-primary-selects"
@@ -129,7 +129,7 @@
           </Button>
         </div>
       </div>
-    </div>
+    </FilterPanel>
 
     <div
       v-show="expanded"
@@ -359,6 +359,7 @@
 </template>
 
 <script setup lang="ts">
+import FilterPanel from '@/components/FilterPanel.vue'
 import { X } from '@lucide/vue'
 import {
   Button,
@@ -643,20 +644,6 @@ const PICKER_SEARCH_PER_KIND = 20
 let userSearchTimer: ReturnType<typeof setTimeout> | null = null
 let collectionSearchTimer: ReturnType<typeof setTimeout> | null = null
 
-function getInitialIsSemantic(): boolean {
-  const mode = route.query.mode
-  if (mode !== undefined) {
-    return mode === 'semantic'
-  }
-  if (typeof window !== 'undefined') {
-    const stored = localStorage.getItem('searchMode')
-    if (stored !== null) {
-      return stored === 'semantic'
-    }
-  }
-  return props.modelValue.isSemantic !== false
-}
-
 function getInitialSearchInPhrases(): boolean {
   const urlVal = route.query.searchInPhrases
   if (urlVal !== undefined) {
@@ -671,7 +658,7 @@ function getInitialSearchInPhrases(): boolean {
   return props.modelValue.searchInPhrases !== false
 }
 
-const isSemantic = ref<boolean>(getInitialIsSemantic())
+const isSemantic = ref<boolean>(props.modelValue.isSemantic !== false)
 const searchInPhrases = ref<boolean>(getInitialSearchInPhrases())
 
 const filters = ref({
@@ -1201,7 +1188,6 @@ const resetAllFilters = () => {
   isSemantic.value = true
   searchInPhrases.value = true
   if (typeof window !== 'undefined') {
-    localStorage.setItem('searchMode', 'semantic')
     localStorage.setItem('searchInPhrases', 'true')
   }
 
@@ -1236,9 +1222,6 @@ function togglePopularCollections() {
 
 const toggleSemanticSearch = () => {
   isSemantic.value = !isSemantic.value
-  if (typeof window !== 'undefined') {
-    localStorage.setItem('searchMode', isSemantic.value ? 'semantic' : 'dictionary')
-  }
   emitUpdate()
 }
 

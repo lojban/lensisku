@@ -33,51 +33,37 @@
       :aria-label="t('activityFeed.filter')"
       @submit.prevent="apply()"
     >
-      <div class="toolbar-panel space-y-2">
-        <div class="flex flex-wrap items-center gap-2 max-sm:[&>:first-child]:grow">
-          <div class="flex max-w-full items-center gap-2 max-sm:grow max-sm:[&>:first-child]:grow">
-            <ToolbarSelectDropdown
-              trigger-class="!w-full max-sm:!gap-1 max-sm:!px-2 max-sm:!text-xs"
-              :aria-label="[t('sort.sortByLabel'), sortLabel(sort)].join(', ')"
-            >
-              <template #label>{{ sortLabel(sort) }}</template>
-              <ToolbarSelectDropdownItem
-                v-for="key in sorts"
-                :key="key"
-                :aria-pressed="sort === key"
-                :class="{ 'bg-gray-100': sort === key }"
-                @click="changeSort(key)"
-              >
-                {{ sortLabel(key) }}
-              </ToolbarSelectDropdownItem>
-            </ToolbarSelectDropdown>
-            <ActivityDateFilter :from="from" :until="until" @apply="apply" />
-            <FilterResetButton
-              v-if="term || from || until || threads || sort !== 'newest' || page > 1"
-              class="shrink-0 max-sm:!px-2"
-              @click="reset"
-            />
-          </div>
-          <div
-            v-if="isDiscussion"
-            class="ui-view-selector btn-group-forced flex max-sm:w-full sm:ml-auto !p-0 !my-0"
-            role="group"
-            :aria-label="t('wiki.discussions')"
+      <ActivityFilterPanel
+        :label="t('wiki.discussions')"
+        :active="discussionView"
+        :views="discussionViews"
+        @select="apply({ group_by_thread: $event === 'threads' ? 'true' : undefined })"
+      >
+        <ToolbarSelectDropdown
+          trigger-class="!w-full max-sm:!gap-1 max-sm:!px-2 max-sm:!text-xs"
+          :aria-label="[t('sort.sortByLabel'), sortLabel(sort)].join(', ')"
+        >
+          <template #label>{{ sortLabel(sort) }}</template>
+          <ToolbarSelectDropdownItem
+            v-for="key in sorts"
+            :key="key"
+            :aria-pressed="sort === key"
+            :class="{ 'bg-gray-100': sort === key }"
+            @click="changeSort(key)"
           >
-            <Button
-              v-for="view in ['messages', 'threads']"
-              :key="view"
-              :variant="discussionView === view ? 'neutral' : 'toolbar'"
-              class="ui-btn--group-item flex-1 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-blue-500"
-              :aria-pressed="discussionView === view"
-              @click="apply({ group_by_thread: view === 'threads' ? 'true' : undefined })"
-            >
-              {{ t(`listing.${view}`) }}
-            </Button>
-          </div>
-        </div>
-        <p v-if="threads" class="text-sm text-slate-600">{{ t('listing.threadHint') }}</p>
-      </div>
+            {{ sortLabel(key) }}
+          </ToolbarSelectDropdownItem>
+        </ToolbarSelectDropdown>
+        <ActivityDateFilter :from="from" :until="until" @apply="apply" />
+        <FilterResetButton
+          v-if="term || from || until || threads || sort !== 'newest' || page > 1"
+          class="shrink-0 max-sm:!px-2"
+          @click="reset"
+        />
+        <template #hint>
+          <p v-if="threads" class="text-sm text-slate-600">{{ t('listing.threadHint') }}</p>
+        </template>
+      </ActivityFilterPanel>
     </form>
     <div v-if="failed" role="alert" class="rounded-lg bg-red-50 p-4 text-red-800">
       {{ t('activityFeed.error') }}
@@ -206,6 +192,7 @@
 </template>
 
 <script setup lang="ts">
+import ActivityFilterPanel from './ActivityFilterPanel.vue'
 import { computed, onMounted, ref, watch, type ObjectDirective } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
@@ -325,6 +312,11 @@ const sort = computed(() => {
 })
 const isDiscussion = computed(() => source.value !== 'wiki' && source.value !== 'definitions')
 const threads = computed(() => isDiscussion.value && route.query.group_by_thread === 'true')
+const discussionViews = computed(() =>
+  isDiscussion.value
+    ? ['messages', 'threads'].map((key) => ({ key, label: t(`listing.${key}`) }))
+    : []
+)
 const discussionView = computed(() => (threads.value ? 'threads' : 'messages'))
 const term = computed(() => queryStr(route.query.q).slice(0, 256))
 const semantic = computed(() => route.query.semantic === 'true')

@@ -12,7 +12,7 @@
         <SearchForm
           ref="searchFormRef"
           :initial-query="searchQuery"
-          :initial-mode="'semantic'"
+          initial-mode="dictionary"
           class="w-full"
           @search="performSearch"
         />
@@ -437,7 +437,7 @@ const performSearch = ({ query, mode }: { query: string; mode: string }) => {
   })
 
   if (mode !== 'dictionary') {
-    // If we're on FastSearch and mode is semantic, waves, mail, etc., redirect to Home
+    // Other search sources open on Home.
     const currentLocale = route.path.split('/')[1] || 'en'
     router.push({ path: `/${currentLocale}`, query: updateParams })
     return
