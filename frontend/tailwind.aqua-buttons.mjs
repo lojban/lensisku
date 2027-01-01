@@ -6,8 +6,8 @@
 /** Controls in a button bar (segment joins). */
 export const btnGroupControlOfList = 'button, a'
 
-/** Toggle “off” shadow (`buttonUiThemeLayer` + `btn-aqua-white`). */
-export const aquaToggleOffShadow =
+/** Standalone switch track. */
+const aquaToggleOffShadow =
   '0 0.375em 0.5em rgba(0, 0, 0, 0.3),' +
   '0 0.125em 0.125em hsla(0, 0%, 36.7%, 0.5),' +
   'inset 0 0.15em 0.35em rgba(255, 255, 255, 0.7),' +
@@ -33,174 +33,58 @@ export function buildAquaUiBtnGroupItemGeometry(list = btnGroupControlOfList) {
   }
 }
 
+function aquaToolbar(surface, pressed) {
+  return {
+    ...surface,
+    '@apply relative flex h-6 cursor-pointer select-none items-center justify-center gap-2 whitespace-nowrap rounded-full font-sans text-sm font-medium':
+      {},
+    borderWidth: '1px',
+    paddingInline: 'calc(0.75rem - 1px)',
+    '&:not(:disabled):is(:active, [aria-expanded="true"], [aria-pressed="true"], .active)': pressed,
+    '&:focus-visible': { '@apply outline outline-2 outline-offset-2 outline-blue-500': {} },
+    '&:disabled, &.disabled': { '@apply cursor-not-allowed opacity-50': {} },
+  }
+}
+
 /** Glossy chrome bases (Tailwind `addBase`). */
 export function buildAquaBaseLayer() {
   return {
     '.aqua-base': {
-      '@apply flex items-center justify-center h-6 select-none whitespace-nowrap text-black select-none text-sm font-medium font-sans transition-all px-3 gap-2':
+      '@apply relative flex h-6 cursor-pointer select-none items-center justify-center gap-2 whitespace-nowrap rounded-full font-sans text-sm font-medium text-black':
         {},
-      textOverflow: 'ellipsis',
-      gridRow: '1',
-      borderRadius: '1000px',
-      position: 'relative',
-      /* Visible so the outer drop shadow is not cut by this pill. Gloss stays inside via the inset pseudos. */
-      overflow: 'visible',
-      cursor: 'default',
-      outline: 'none',
+      isolation: 'isolate',
+      paddingInline: '0.75rem',
+      // Tint the inset glass with the action hue. Only the cast shadow is neutral.
       boxShadow:
-        '0 0.375em 0.5em rgba(0, 0, 0, 0.3),' +
-        '0 0.125em 0.125em hsla(var(--aqua-hue, 215), 100%, 36.7%, 0.5),' +
-        'inset 0 0.25em 0.5em hsla(calc(var(--aqua-hue, 215) + 4), 100%, 9.6%, 0.8),' +
-        'inset 0 0.375em 0.5em 0.25em hsla(var(--aqua-hue, 215), 100%, 36.7%, 0.75)',
-      '&:not(:disabled)': {
-        '@apply hover:brightness-105 hover:saturate-150 active:scale-x-[1.02]': {},
-      },
-      '& span:not(.sr-only)': {
-        position: 'relative',
-        top: 0,
-        zIndex: 1,
-        whiteSpace: 'nowrap',
-        overflow: 'hidden',
-        textOverflow: 'ellipsis',
-        maxWidth: '100%',
-      },
-      '&:before': {
+        '0 0.3em 0.45em #0004,' +
+        '0 0.1em 0.12em hsl(var(--aqua-hue, 215) var(--aqua-saturation, 100%) 37% / 50%),' +
+        'inset 0 0.25em 0.5em hsl(var(--aqua-hue, 215) var(--aqua-saturation, 100%) var(--aqua-rim, 12%) / 80%),' +
+        'inset 0 0.375em 0.5em 0.25em hsl(var(--aqua-hue, 215) var(--aqua-saturation, 100%) 37% / var(--aqua-depth, 75%))',
+      '&::before, &::after': {
         content: "''",
         position: 'absolute',
-        left: '50%',
-        transform: 'translateX(-50%)',
+        pointerEvents: 'none',
+        zIndex: '-1',
         height: '33%',
-        background: 'linear-gradient(rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0.3))',
-        width: 'calc(100% - 0.875em)',
-        borderRadius: '2em 2em 0.5em 0.5em',
+      },
+      '&::before': {
+        insetInline: '0.4375em',
         top: '5%',
-        zIndex: '2',
+        borderRadius: '2em 2em 0.5em 0.5em',
+        background: 'linear-gradient(#ffffffe6, #ffffff4d)',
       },
-      '&.rounded-corner:before': {
-        borderRadius: '30em 30em 2em 2em',
-      },
-      '&:after': {
-        content: "''",
-        position: 'absolute',
-        left: '50%',
-        transform: 'translateX(-50%)',
-        height: '33%',
-        background: 'linear-gradient(rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.5))',
-        width: 'calc(100% - 1.25em)',
-        borderRadius: '0.75em',
+      '&::after': {
+        insetInline: '0.625em',
         bottom: '10%',
+        borderRadius: '0.75em',
+        background: 'linear-gradient(#ffffff26, #ffffff73)',
         filter: 'blur(0.75px)',
       },
-      '&:focus, &:active': {
-        boxShadow:
-          '0 0.35em 0.45em rgba(2, 10, 26, 0.28),' +
-          '0 0.08em 0.18em hsla(var(--aqua-hue, 215), 85%, 46%, 0.42),' +
-          'inset 0 0.22em 0.45em hsla(calc(var(--aqua-hue, 215) - 8), 75%, 22%, 0.65),' +
-          'inset 0 0.4em 0.55em 0.2em hsla(var(--aqua-hue, 215), 95%, 68%, 0.28),' +
-          '0 0 0.5em hsla(var(--aqua-hue, 215), 78%, 58%, 0.45)',
-        '&:disabled': {
-          boxShadow:
-            '0 0.375em 0.5em rgba(0, 0, 0, 0.2), 0 0.125em 0.125em rgba(0, 0, 0, 0.3), inset 0 0.25em 0.25em rgba(0, 0, 0, 0.4), inset 0 0.375em 0.5em 0.25em #BBBBBB',
-        },
-      },
-      '&[disabled]:not([disabled="false"]), .disabled': {
-        opacity: 0.5,
-        background:
-          'linear-gradient(rgba(160, 160, 160, 0.625), rgba(255, 255, 255, 0.625)) !important',
-        boxShadow:
-          '0 0.375em 0.5em rgba(0, 0, 0, 0.2), 0 0.125em 0.125em rgba(0, 0, 0, 0.3), inset 0 0.25em 0.25em rgba(0, 0, 0, 0.4), inset 0 0.375em 0.5em 0.25em #BBBBBB !important',
-        '&:hover, &:focus, &:active': {
-          transform: 'none !important',
-          filter: 'none !important',
-          background:
-            'linear-gradient(rgba(160, 160, 160, 0.625), rgba(255, 255, 255, 0.625)) !important',
-          boxShadow:
-            '0 0.375em 0.5em rgba(0, 0, 0, 0.2), 0 0.125em 0.125em rgba(0, 0, 0, 0.3), inset 0 0.25em 0.25em rgba(0, 0, 0, 0.4), inset 0 0.375em 0.5em 0.25em #BBBBBB !important',
-        },
-      },
-    },
-    '.aqua-base-secondary': {
-      '@apply flex items-center justify-center h-6 select-none whitespace-nowrap text-black select-none text-sm font-medium font-sans transition-all px-3 gap-2':
-        {},
-      textOverflow: 'ellipsis',
-      gridRow: '1',
-      borderRadius: '1000px',
-      position: 'relative',
-      overflow: 'visible',
-      cursor: 'default',
-      outline: 'none',
-      boxShadow:
-        '0 0.375em 0.5em rgba(0, 0, 0, 0.2),' +
-        '0 0.125em 0.125em rgba(0, 0, 0, 0.3),' +
-        'inset 0 0.25em 0.25em rgba(0, 0, 0, 0.4),' +
-        'inset 0 0.375em 0.5em 0.25em #BBBBBB',
-      '&:not(:disabled)': {
-        '@apply hover:brightness-110 active:scale-x-[1.02]': {},
-      },
-      '& span:not(.sr-only)': {
-        position: 'relative',
-        zIndex: 1,
-        textShadow: '0 0.25em 0.2em rgba(0, 0, 0, 0.25)',
-        whiteSpace: 'nowrap',
-        overflow: 'hidden',
-        textOverflow: 'ellipsis',
-        maxWidth: '100%',
-      },
-      '&:before': {
-        content: "''",
-        position: 'absolute',
-        left: '50%',
-        transform: 'translateX(-50%)',
-        height: '33%',
-        background: 'linear-gradient(rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0.3))',
-        width: 'calc(100% - 0.875em)',
-        borderRadius: '2em 2em 0.5em 0.5em',
-        top: '5%',
-        filter: 'blur(1px)',
-        zIndex: '2',
-      },
-      '&.rounded-corner:before': {
-        borderRadius: '30em 30em 2em 2em',
-      },
-      '&:after': {
-        content: "''",
-        position: 'absolute',
-        left: '50%',
-        transform: 'translateX(-50%)',
-        height: '33%',
-        background: 'linear-gradient(rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.5))',
-        width: 'calc(100% - 1.25em)',
-        borderRadius: '0.75em',
-        bottom: '10%',
-        filter: 'blur(3px)',
-      },
-      '&:focus, &:active': {
-        boxShadow:
-          '0 0.375em 0.5em rgba(0, 0, 0, 0.2),' +
-          '0 0.125em 0.125em rgba(0, 0, 0, 0.3),' +
-          'inset 0 0.25em 0.25em rgba(0, 0, 0, 0.4),' +
-          'inset 0 0.375em 0.5em 0.25em #BBBBBB,' +
-          '0 0 0.5em rgba(0, 0, 0, 0.25)',
-        '&:disabled': {
-          boxShadow:
-            '0 0.375em 0.5em rgba(0, 0, 0, 0.2), 0 0.125em 0.125em rgba(0, 0, 0, 0.3), inset 0 0.25em 0.25em rgba(0, 0, 0, 0.4), inset 0 0.375em 0.5em 0.25em #BBBBBB',
-        },
-      },
-      '&[disabled]:not([disabled="false"]), .disabled': {
-        opacity: 0.5,
-        background:
-          'linear-gradient(rgba(160, 160, 160, 0.625), rgba(255, 255, 255, 0.625)) !important',
-        boxShadow:
-          '0 0.375em 0.5em rgba(0, 0, 0, 0.2), 0 0.125em 0.125em rgba(0, 0, 0, 0.3), inset 0 0.25em 0.25em rgba(0, 0, 0, 0.4), inset 0 0.375em 0.5em 0.25em #BBBBBB !important',
-        '&:hover, &:focus, &:active': {
-          transform: 'none !important',
-          filter: 'none !important',
-          background:
-            'linear-gradient(rgba(160, 160, 160, 0.625), rgba(255, 255, 255, 0.625)) !important',
-          boxShadow:
-            '0 0.375em 0.5em rgba(0, 0, 0, 0.2), 0 0.125em 0.125em rgba(0, 0, 0, 0.3), inset 0 0.25em 0.25em rgba(0, 0, 0, 0.4), inset 0 0.375em 0.5em 0.25em #BBBBBB !important',
-        },
-      },
+      '&:not(:disabled):hover': { filter: 'brightness(1.05)' },
+      '&:not(:disabled):active': { filter: 'brightness(0.9)' },
+      '&:focus-visible': { '@apply outline outline-2 outline-offset-2 outline-blue-500': {} },
+      '&:disabled, &.disabled': { '@apply cursor-not-allowed opacity-50': {} },
+      '& span:not(.sr-only)': { '@apply max-w-full truncate': {} },
     },
   }
 }
@@ -208,18 +92,10 @@ export function buildAquaBaseLayer() {
 /** Semantic `btn-aqua-*` fills (`addComponents`). */
 export function buildAquaButtonPrimitives() {
   return {
-    '.btn-aqua': {
-      '@apply aqua-base': {},
-    },
-    '.btn-aqua-primary': {
-      '@apply aqua-base': {},
-      background:
-        'linear-gradient(rgba(0, 65, 184, 0.625), rgba(45, 115, 199, 0.625), rgba(33, 160, 196, 0.625))',
-      '--aqua-hue': '217',
-    },
+    '.btn-aqua': { '@apply btn-aqua-silver': {} },
+    '.btn-aqua-primary': { '@apply btn-aqua-blue': {} },
     '.btn-aqua-secondary': {
-      '@apply aqua-base-secondary': {},
-      background: 'linear-gradient(rgba(160, 160, 160, 0.625), rgba(255, 255, 255, 0.625))',
+      '@apply btn-aqua-silver': {},
     },
     '.btn-aqua-yellow': {
       '@apply aqua-base bg-yellow-500': {},
@@ -233,13 +109,32 @@ export function buildAquaButtonPrimitives() {
       '@apply aqua-base bg-sky-400': {},
       '--aqua-hue': '199',
     },
+    '.btn-aqua-toolbar': aquaToolbar(aquaSilverSurface, aquaBlueSurface),
+    '.btn-aqua-toolbar-pink': aquaToolbar(
+      {
+        color: '#fff',
+        background: 'linear-gradient(#f75caa 0%, #db2777 42%, #ed4894 80%, #fa85bc)',
+        borderColor: '#db2777 #c82069 #ad1859',
+        boxShadow: 'inset 0 4px 3px -2px #fffd, inset 0 0 3px #93124c66',
+        '&:hover': { borderColor: '#a30b52' },
+      },
+      {
+        background: 'linear-gradient(#be185d, #db2777 60%, #f75caa)',
+        boxShadow: 'inset 0 2px 4px #83184399',
+      }
+    ),
     '.btn-aqua-silver': {
-      ...aquaRoundAction,
-      '@apply relative flex h-6 cursor-pointer select-none items-center justify-center gap-2 whitespace-nowrap rounded-full font-sans text-sm font-medium':
-        {},
-      // Keep the previous outer width, including 40px controls with a 16px icon.
-      paddingInline: 'calc(0.75rem - 1px)',
-      '&:disabled': { '@apply cursor-not-allowed opacity-50': {} },
+      '@apply aqua-base': {},
+      backgroundColor: '#d0d0d0',
+      '--aqua-saturation': '0%',
+      '--aqua-rim': '55%',
+      '--aqua-depth': '20%',
+      '&:not(:disabled):is(:active, [aria-expanded="true"], [aria-pressed="true"], .active)': {
+        backgroundColor: '#63a1df',
+        '--aqua-saturation': '100%',
+        '--aqua-rim': '25%',
+        '--aqua-depth': '50%',
+      },
     },
     '.btn-aqua-purple': {
       '@apply aqua-base bg-purple-400': {},
@@ -299,7 +194,7 @@ export function buildAquaButtonPrimitives() {
     },
     '.btn-aqua-zinc': {
       '@apply aqua-base bg-zinc-300': {},
-      '--aqua-hue': '240',
+      '--aqua-saturation': '5%',
     },
     '.btn-aqua-slate': {
       '@apply aqua-base bg-slate-400': {},
@@ -307,27 +202,10 @@ export function buildAquaButtonPrimitives() {
     },
     '.btn-aqua-gray': {
       '@apply aqua-base bg-gray-800 !text-white': {},
-      boxShadow:
-        '0 0.375em 0.5em rgba(0, 0, 0, 0.4),' +
-        '0 0.125em 0.125em rgba(0, 0, 0, 0.3),' +
-        'inset 0 0.25em 0.5em rgba(0, 0, 0, 0.8),' +
-        'inset 0 0.375em 0.5em 0.25em rgba(255, 255, 255, 0.1)',
-      '&:focus, &:active': {
-        boxShadow:
-          '0 0.375em 0.5em rgba(0, 0, 0, 0.4),' +
-          '0 0.125em 0.125em rgba(0, 0, 0, 0.3),' +
-          'inset 0 0.25em 0.5em rgba(0, 0, 0, 0.8),' +
-          'inset 0 0.375em 0.5em 0.25em rgba(255, 255, 255, 0.15),' +
-          '0 0 0.5em rgba(255, 255, 255, 0.2)',
-      },
+      '--aqua-saturation': '0%',
     },
     '.btn-aqua-white': {
-      '@apply aqua-base-secondary': {},
-      boxShadow: aquaToggleOffShadow,
-      background: 'linear-gradient(rgba(180, 180, 180, 1), rgba(255, 255, 255, 0.625))',
-      '&::after': {
-        background: 'none',
-      },
+      '@apply btn-aqua-silver': {},
     },
   }
 }
@@ -376,8 +254,7 @@ export function buildAquaButtonGroupLayer() {
     },
     '.btn-aqua-toggle': {
       '&.active': {
-        '@apply aqua-base bg-red-400': {},
-        '--aqua-hue': '0',
+        '@apply btn-aqua-red': {},
       },
       '&:not(.active)': {
         '@apply btn-aqua-white': {},
@@ -430,26 +307,11 @@ const aquaRaisedSurface = {
   '&:hover': { borderColor: '#6984a0' },
 }
 const aquaSilverSurface = { ...aquaRaisedSurface, background: 'linear-gradient(#d0d0d0 40%, #fff)' }
-const aquaRoundAction = {
-  ...aquaSilverSurface,
-  borderWidth: '1px',
-  '&:focus-visible': { '@apply outline outline-2 outline-offset-2 outline-blue-500': {} },
-  '&:not(:disabled):is(:active, [aria-expanded="true"], [aria-pressed="true"], .active)':
-    aquaBlueSurface,
-}
-
 /** Cheetah GTK notebook surfaces and linked buttons for route selectors. */
 export function buildAquaChoiceThemeRules() {
   return {
-    'ui-btn--fab-create': {
-      '@apply aqua-base bg-pink-400 !h-12 !w-12 cursor-pointer rounded-full !text-lg !text-white':
-        {},
-      '--aqua-hue': '330',
-      '&:focus-visible': { '@apply outline outline-2 outline-offset-2 outline-blue-500': {} },
-    },
-    'ui-btn--fab:not(.ui-btn--fab-create)': {
-      ...aquaRoundAction,
-      '@apply h-12 w-12 cursor-pointer rounded-full text-lg': {},
+    'ui-btn--fab': {
+      '@apply btn-aqua-silver !h-12 !w-12 !text-lg': {},
     },
     'fab-elevation-shell': {
       boxShadow: '0 4px 10px #0f172a33',
@@ -488,15 +350,44 @@ const aquaMenuHighlight = {
 /** Cheetah's 5px menu stripes under an AquaOS-style translucent popover. */
 export function buildAquaDropdownThemeRules() {
   const panel = {
+    borderColor: '#8b94a0',
+    boxShadow: 'inset 0 1px white, 0 2px 4px #0002, 0 9px 18px #14233b40',
     backgroundColor: 'rgb(255 255 255 / 94%)',
     backgroundImage: 'linear-gradient(transparent 35%, #61758c1a 40% 64%, transparent 85%)',
     backgroundSize: '100% 5px',
     backdropFilter: 'blur(12px)',
-    borderColor: '#8b94a0',
     borderRadius: '4px 4px 8px 8px',
-    boxShadow: 'inset 0 1px white, 0 2px 4px #0002, 0 9px 18px #14233b40',
   }
   return {
+    'app-nav-drawer': {
+      ...panel,
+      borderWidth: '1px',
+      borderRadius: '0 0 8px 8px',
+      paddingBlock: '4px 0',
+      '& .nav-menu-grid': { gap: '0', paddingInline: '0' },
+      '& .mobile-nav-row': {
+        borderRadius: '0',
+        paddingInline: 'clamp(0.5rem, 3vw, 1.25rem)',
+        fontSize: '0.875rem',
+        fontWeight: '500',
+        gap: '0.5rem',
+        '& svg': { width: '1rem', height: '1rem' },
+        '&:active': aquaMenuHighlight,
+        '&:focus-visible': { outline: '1px solid #082f77', outlineOffset: '-2px' },
+      },
+      '& .mobile-nav-divider': {
+        margin: '4px 8px',
+        borderColor: '#bac1ca',
+        boxShadow: '0 1px white',
+      },
+      '& .mobile-nav-settings': {
+        marginTop: '4px',
+        paddingBlock: '0.625rem',
+        borderTop: '1px solid #aeb5bf',
+        background: 'linear-gradient(#f9fafb, #e2e5e9)',
+        boxShadow: 'inset 0 1px white',
+      },
+    },
     'dropdown-menu-panel': {
       ...panel,
       paddingInline: '0',
@@ -533,12 +424,6 @@ export function buildAquaWidgetThemeRules() {
     background: 'repeating-linear-gradient(#edf4fc 0 2px, #e1ebf7 2px 4px)',
     borderColor: '#98aac1',
     boxShadow: 'inset 0 1px white, 0 4px 12px #20304730',
-  }
-  const current = {
-    background: 'linear-gradient(#467fc7, #215aab)',
-    color: 'white',
-    borderColor: '#2c5e9f',
-    textShadow: '0 1px #183e77',
   }
   const frame = {
     background: '#fafbfc',
@@ -588,7 +473,6 @@ export function buildAquaWidgetThemeRules() {
       },
       '& .input-field-leading-icon': { color: '#47617c' },
     },
-    'app-nav-drawer': sidebar,
     'nav-dropdown-sheet': sidebar,
     'mobile-nav-row': {
       paddingInline: '0.5rem',
@@ -674,12 +558,10 @@ export function buildAquaWidgetThemeRules() {
       },
     },
     'audio-player-btn': {
-      background: metal,
-      border: '1px solid #738092',
-      color: '#24344b',
-      boxShadow: 'inset 0 1px 1px white, 0 1px 2px #14213555',
+      ...aquaSilverSurface,
+      borderWidth: '1px',
       '&::before, &::after': { display: 'none' },
-      '&:is([aria-pressed="true"], :active)': current,
+      '&:not(:disabled):is([aria-pressed="true"], :active)': aquaBlueSurface,
       '&:focus-visible': { outline: '2px solid #3674bd', outlineOffset: '2px' },
     },
     'audio-preview': {

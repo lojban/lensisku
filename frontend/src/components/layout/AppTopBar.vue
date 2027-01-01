@@ -26,7 +26,7 @@
           <RouterLink
             v-if="!route.meta.lingoShell"
             class="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full hover:bg-blue-50"
-            :to="homePath"
+            :to="homeTarget ?? homePath"
             :aria-label="t('quickSearch.title')"
             :title="t('quickSearch.title')"
             @click="emit('logo', $event)"
@@ -76,7 +76,7 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
 import { Menu, X } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import SearchForm from '@/components/SearchForm.vue'
@@ -87,6 +87,7 @@ import logoSvgRaw from '../../../public/assets/icons/favicon.svg?raw'
 const { t } = useI18n()
 const props = defineProps<{
   homePath: string
+  homeTarget?: RouteLocationRaw
   menuId: string
   open: boolean
   dialog?: boolean

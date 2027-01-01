@@ -1,29 +1,24 @@
 <template>
   <Button
     v-if="auth.state.isLoggedIn"
-    variant="toggle"
-    :class="[
-      isSubscribed ? 'ui-btn--toggle active' : 'ui-btn--toggle inactive',
-      { 'cursor-wait': isLoading },
-    ]"
+    :variant="toolbar ? 'toolbar' : 'toggle'"
+    :aria-pressed="isSubscribed"
+    :title="alertLabel"
+    size="md"
+    :class="[toolbar ? '' : isSubscribed ? 'active' : 'inactive', isLoading ? 'cursor-wait' : '']"
     :disabled="isLoading"
     @click="toggleSubscription"
   >
-    <span class="inline-block align-middle">
-      <BellRing v-if="isSubscribed" class="h-4 w-4" /> <BellOff v-else class="h-4 w-4" />
-    </span>
-    <span :class="{ 'sr-only md:not-sr-only': compact }">{{
-      isSubscribed
-        ? t('components.subscriptionControls.gettingAlerts')
-        : t('components.subscriptionControls.notGettingAlerts')
-    }}</span>
+    <BellRing v-if="isSubscribed" class="h-4 w-4" aria-hidden="true" />
+    <BellOff v-else class="h-4 w-4" aria-hidden="true" />
+    <span :class="{ 'sr-only md:not-sr-only': compact }">{{ alertLabel }}</span>
   </Button>
 </template>
 
 <script setup lang="ts">
 import { Button } from '@packages/ui'
 import { BellOff, BellRing } from '@lucide/vue'
-import { ref, onMounted } from 'vue'
+import { computed, ref, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { getSubscriptionState, subscribeToValsi, unsubscribeFromValsi } from '@/api'
@@ -32,6 +27,7 @@ const { t } = useI18n()
 
 const props = defineProps({
   compact: Boolean,
+  toolbar: Boolean,
   valsiId: {
     type: Number,
     required: true,
@@ -43,6 +39,11 @@ const props = defineProps({
 })
 
 const isSubscribed = ref(false)
+const alertLabel = computed(() =>
+  isSubscribed.value
+    ? t('components.subscriptionControls.gettingAlerts')
+    : t('components.subscriptionControls.notGettingAlerts')
+)
 const isLoading = ref(false)
 const error = ref(null)
 

@@ -30,6 +30,7 @@
       v-if="!route.meta.hideTopBar"
       ref="topBar"
       :home-path="homePath"
+      :home-target="homeTarget"
       menu-id="mobile-navigation"
       :open="isMenuOpen"
       :animate="showPyro"
@@ -319,6 +320,7 @@ import AppMobileNavMenu from './components/layout/AppMobileNavMenu.vue'
 import ButtonThemeSelect from './components/layout/ButtonThemeSelect.vue'
 import LocaleSelect from './components/layout/LocaleSelect.vue'
 import NavLink from './components/NavLink.vue'
+import { useLastSourceView } from '@/composables/useLastSourceView'
 import { provideTopbarSearch } from '@/composables/useTopbarSearch'
 import { provideAuth } from './composables/useAuth'
 import { useCollectionsCache } from './composables/useCollectionsCache'
@@ -432,6 +434,7 @@ function metaProps(p: unknown): Record<string, unknown> {
 }
 const auth = provideAuth()
 provideTopbarSearch(() => auth.state.userId)
+const homeTarget = useLastSourceView(homePath)
 const { preload: preloadCollections, clear: clearCollectionsCache } = useCollectionsCache()
 useDocumentButtonTheme(() => Boolean(route.meta.lingoShell))
 const { error, clearError } = provideError()

@@ -33,6 +33,7 @@
             </div>
             <div class="flex items-center gap-2 flex-wrap ml-auto">
               <ClipboardButton
+                variant="toolbar"
                 :content="
                   (
                     definition.definition + (definition.notes ? ' Notes: ' + definition.notes : '')

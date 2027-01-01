@@ -100,17 +100,22 @@
       </PageHeader>
       <!-- Discussion Section -->
       <div class="flex flex-wrap gap-2 w-full lg:w-auto justify-center">
-        <RouterLink :to="`/comments?valsi_id=${valsi.valsiid}`" class="ui-btn--neutral-slate">
-          <MessagesSquare class="h-4 w-4" />
+        <Button
+          :to="`/comments?valsi_id=${valsi.valsiid}`"
+          variant="toolbar"
+          size="md"
+          :title="t('entryPage.discussEntry')"
+        >
+          <MessagesSquare class="h-4 w-4" aria-hidden="true" />
           <span
             v-if="(valsi.comment_count ?? 0) > 0"
-            class="text-xs font-medium bg-white/40 px-1.5 rounded-md border border-white/30"
+            class="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-black/10 px-1 text-xs font-semibold leading-none tabular-nums"
           >
             {{ valsi.comment_count }}
           </span>
           <span>{{ t('entryPage.discussEntry') }}</span>
-        </RouterLink>
-        <SubscriptionControls :valsi-id="valsi.valsiid" :auth="auth" />
+        </Button>
+        <SubscriptionControls toolbar :valsi-id="valsi.valsiid" :auth="auth" />
       </div>
       <!-- Definitions Section -->
       <div class="space-y-4">

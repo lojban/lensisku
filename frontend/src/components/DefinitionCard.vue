@@ -117,7 +117,7 @@
                 <RouterLink
                   v-if="!disableDiscussionButton && definition.definitionid && definition.valsiid"
                   :to="definitionDiscussionLink"
-                  class="ui-btn--empty inline-flex items-center gap-2"
+                  class="ui-btn--toolbar inline-flex items-center gap-2"
                   :title="t('components.definitionCard.discussDefinitionButton')"
                 >
                   <MessageSquarePlus v-if="!definition.comment_count" class="h-4 w-4 shrink-0" />
@@ -138,7 +138,7 @@
               <div class="flex items-center gap-2 flex-wrap">
                 <Button
                   v-if="showEditButton"
-                  variant="empty"
+                  variant="toolbar"
                   class="inline-flex items-center gap-2"
                   :title="t('components.definitionCard.editItemTitle')"
                   @click.stop="$emit('edit-item')"
@@ -148,7 +148,7 @@
                 </Button>
                 <Button
                   v-if="canFindSimilar"
-                  variant="empty"
+                  variant="toolbar"
                   class="inline-flex items-center gap-2"
                   :title="t('components.definitionCard.findSimilarTitle')"
                   @click.stop="findSimilar"
@@ -157,6 +157,7 @@
                   <span class="sr-only">{{ t('components.definitionCard.findSimilarTitle') }}</span>
                 </Button>
                 <ClipboardButton
+                  variant="toolbar"
                   :content="
                     (
                       definition.definition +
@@ -187,7 +188,7 @@
                 <Button
                   variant="group-item"
                   :disabled="isFirstItem || isReordering"
-                  class="ui-btn--empty inline-flex items-center gap-2"
+                  class="ui-btn--toolbar inline-flex items-center gap-2"
                   :title="t('components.definitionCard.moveUpTitle')"
                   @click.stop="$emit('move-up')"
                 >
@@ -197,7 +198,7 @@
                 <Button
                   variant="group-item"
                   :disabled="isLastItem || isReordering"
-                  class="ui-btn--empty inline-flex items-center gap-2"
+                  class="ui-btn--toolbar inline-flex items-center gap-2"
                   :title="t('components.definitionCard.moveDownTitle')"
                   @click.stop="$emit('move-down')"
                 >
@@ -206,7 +207,7 @@
                 </Button>
                 <Button
                   variant="group-item"
-                  class="ui-btn--empty inline-flex items-center gap-2 hover:text-red-600"
+                  class="ui-btn--toolbar inline-flex items-center gap-2 hover:text-red-600"
                   :title="t('components.definitionCard.removeItemTitle')"
                   @click.stop="$emit('remove')"
                 >
@@ -221,7 +222,7 @@
                 role="group"
               >
                 <Button
-                  variant="empty"
+                  variant="toolbar"
                   class="inline-flex items-center gap-2 hover:text-red-600"
                   :title="t('components.definitionCard.removeFromLevelTitle')"
                   @click.stop="$emit('delete-item')"
@@ -585,7 +586,7 @@
             <MessagesSquare class="h-4 w-4 shrink-0" />
             <span
               v-if="definition.comment_count && definition.comment_count > 0"
-              class="bg-gray-100 px-1.5 rounded-md border"
+              class="inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-black/10 px-1 text-xs font-semibold leading-none tabular-nums ring-1 ring-inset ring-black/15"
             >
               {{ definition.comment_count }}
             </span>

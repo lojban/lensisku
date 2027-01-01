@@ -1,6 +1,5 @@
 import { buildFlatButtonLayer, buildFlatToggleSwitchThemeRules } from './tailwind.flat-buttons.mjs'
 import {
-  aquaToggleOffShadow,
   buildAquaBaseLayer,
   buildAquaButtonGroupLayer,
   buildAquaButtonPrimitives,
@@ -211,10 +210,7 @@ export default {
         '.page-fab-clearance': {
           '@apply pb-24': {},
         },
-        /**
-         * FAB outer shell: `aqua-base` sets `overflow:hidden` (gloss), which clips the button’s own
-         * outer `box-shadow` in browsers — elevation lives on this wrapper instead (ui-ux-pro-max).
-         */
+        /** The shell adds elevation independently of the shared button surface. */
         // --- FAB & toggles (chrome-adjacent) ---
         '.fab-elevation-shell': {
           '@apply inline-flex cursor-pointer rounded-full ring-1 ring-slate-900/10 transition-[box-shadow] duration-200':
@@ -1726,8 +1722,9 @@ export default {
           'ui-btn--amber': { aqua: 'btn-aqua-amber', flat: 'btn-warning' },
           /** Flat: neutral embossed `btn-empty` (not blue `btn-get`) — filter toggles, toolbars. */
           'ui-btn--aqua-default': { aqua: 'btn-aqua-silver', flat: 'btn-empty' },
-          /** Role: default toolbar / filter chrome — synonym of `aqua-default`. */
-          'ui-btn--toolbar': { aqua: 'btn-aqua-silver', flat: 'btn-empty' },
+          /** Role: toolbar and filter controls use the flatter silver surface. */
+          'ui-btn--toolbar': { aqua: 'btn-aqua-toolbar', flat: 'btn-empty' },
+          'ui-btn--toolbar-pink': { aqua: 'btn-aqua-toolbar-pink', flat: 'btn-fab' },
           'ui-btn--auth-login': { aqua: 'btn-aqua-orange', flat: 'btn-warning' },
           'ui-btn--auth-signup': { aqua: 'btn-aqua-teal', flat: 'btn-create' },
           'ui-btn--cancel': { aqua: 'btn-aqua-silver', flat: 'btn-cancel' },
@@ -1816,12 +1813,10 @@ export default {
           },
         }
         aquaRules[selectorFor('aqua', 'ui-btn--toggle.active')] = {
-          '@apply aqua-base bg-red-400': {},
-          '--aqua-hue': '0',
+          '@apply btn-aqua-red': {},
         }
         aquaRules[selectorFor('aqua', 'ui-btn--toggle:not(.active)')] = {
-          '@apply btn-aqua-white': {},
-          boxShadow: aquaToggleOffShadow,
+          '@apply btn-aqua-silver': {},
         }
         flatRules[selectorFor('flat', 'ui-btn--toggle.active')] = {
           '@apply btn-error': {},

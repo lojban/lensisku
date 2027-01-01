@@ -1,7 +1,7 @@
 <template>
   <div
     v-show="show"
-    class="app-nav-drawer fixed lg:hidden top-12 max-h-[calc(100dvh-3rem)] overflow-y-auto left-0 right-0 bg-white shadow-md py-2 space-y-2 z-50"
+    class="app-nav-drawer fixed lg:hidden top-12 max-h-[calc(100dvh-3rem)] overflow-y-auto left-0 right-0 bg-white shadow-md py-2 z-50"
   >
     <div class="nav-menu-grid">
       <NavLink to="/lingo/courses" class="mobile-nav-row" @click="$emit('close')">
@@ -28,7 +28,7 @@
         <LogOut class="h-5 w-5" /> {{ t('nav.logout') }}
       </Button>
     </div>
-    <div class="my-2 border-t border-gray-200" />
+    <div class="mobile-nav-divider my-2 border-t border-gray-200" />
     <div class="nav-menu-grid">
       <NavLink to="/create" class="mobile-nav-row" @click="$emit('close')">
         <FilePlus class="h-5 w-5" /> {{ t('creation.create') }}
@@ -77,8 +77,10 @@
         <ImportIcon class="h-5 w-5" /> {{ t('nav.bulkImport') }}
       </NavLink>
     </div>
-    <div class="my-2 border-t border-gray-200" />
-    <div v-if="show" class="mobile-nav-settings flex flex-wrap items-center gap-2 px-2">
+    <div
+      v-if="show"
+      class="mobile-nav-settings flex flex-wrap items-center justify-center gap-2 px-2 pt-2 mt-2 border-t border-gray-200"
+    >
       <LocaleSelect class="!w-fit max-w-full" />
       <ButtonThemeSelect class="!w-fit max-w-full" />
     </div>

@@ -28,7 +28,7 @@ export type CombinedFiltersUrlState = {
 
 const HOME_SEARCH_MODES = new Set(['dictionary', 'comments', 'messages'])
 
-/** Query keys restored when navigating home via the logo (filters + search, not page chrome). */
+/** Dictionary preferences shared by Home and the source selector. */
 const HOME_PRESERVED_QUERY_KEYS = [
   'q',
   'mode',
@@ -51,6 +51,55 @@ const HOME_PRESERVED_QUERY_KEYS = [
 ] as const
 
 const LAST_HOME_QUERY_KEY = 'lensisku:lastHomeQuery'
+
+// Capture the current source view. Keep this separate from filter defaults
+// so a new search never inherits a previous term, tab or page.
+const SOURCE_VIEW_QUERY_KEYS = [
+  ...HOME_PRESERVED_QUERY_KEYS,
+  'scope',
+  'page',
+  'expand_ci',
+  'feed',
+  'source',
+  'from',
+  'until',
+] as const
+
+function sourceViewQuery(input: Record<string, unknown>): LocationQuery {
+  const query: LocationQuery = {}
+  for (const key of SOURCE_VIEW_QUERY_KEYS) {
+    const value = input[key]
+    if (typeof value === 'string') query[key] = value
+    else if (Array.isArray(value) && value.every((item) => typeof item === 'string'))
+      query[key] = value
+  }
+  return query
+}
+
+export function sourceView(home: string, path: string, query: LocationQuery) {
+  const current = path.replace(/\/$/, '')
+  const activity = current === home + '/activity'
+  if (current !== home && !activity) return null
+  return { version: 1, activity, query: sourceViewQuery(query) }
+}
+
+export function parseSourceView(raw: string | null): ReturnType<typeof sourceView> {
+  if (!raw || raw.length > 32768) return null
+  try {
+    const value = JSON.parse(raw)
+    if (
+      value?.version !== 1 ||
+      typeof value.activity !== 'boolean' ||
+      !value.query ||
+      typeof value.query !== 'object' ||
+      Array.isArray(value.query)
+    )
+      return null
+    return { version: 1, activity: value.activity, query: sourceViewQuery(value.query) }
+  } catch {
+    return null
+  }
+}
 
 function splitCsv(value: string): string[] {
   return value

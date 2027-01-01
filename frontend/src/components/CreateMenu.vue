@@ -2,18 +2,20 @@
   <ToolbarSelectDropdown>
     <template v-if="floating" #trigger="{ open }">
       <span class="fab-elevation-shell">
-        <FabButton
-          class="ui-btn--fab-create"
+        <Button
+          variant="toolbar-pink"
+          size="lg"
+          class="compact-toolbar-action !w-10 !p-0"
           :aria-label="t('creation.create')"
           aria-haspopup="menu"
           :aria-expanded="open"
         >
           <Plus
-            class="h-8 w-8 shrink-0 transition-transform duration-200"
+            class="h-6 w-6 shrink-0 transition-transform duration-200"
             stroke-width="2.75"
             :class="{ 'rotate-45': open }"
           />
-        </FabButton>
+        </Button>
       </span>
     </template>
     <template #icon>
@@ -46,7 +48,7 @@ import { useI18n } from 'vue-i18n'
 import { Plus } from '@lucide/vue'
 import {
   DefinitionCreateIcon,
-  FabButton,
+  Button,
   ToolbarSelectDropdown,
   ToolbarSelectDropdownItem,
   WaveCreateIcon,

@@ -33,7 +33,7 @@ const props = defineProps({
   variant: {
     type: String,
     default: 'button',
-    validator: (value: string) => ['button', 'ghost', 'unstyled'].indexOf(value) !== -1,
+    validator: (value: string) => ['button', 'toolbar', 'ghost', 'unstyled'].indexOf(value) !== -1,
   },
   /** When false, only the icon flips to Check (no success toast). */
   announceSuccess: {
@@ -56,6 +56,7 @@ const currentTitle = computed(() =>
 )
 
 const buttonVariant = computed(() => {
+  if (props.variant === 'toolbar') return 'toolbar'
   if (props.variant === 'ghost') return 'assistant-bubble-action'
   if (props.variant === 'unstyled') return 'neutral'
   return 'empty'

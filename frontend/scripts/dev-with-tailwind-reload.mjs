@@ -4,14 +4,19 @@
  * layers) change, kill and respawn Vite in a fresh Node process so ESM-cached
  * `addComponents` exports are not stale. Plain `vite` HMR cannot clear that cache.
  */
-import { execFileSync, spawn } from 'node:child_process'
+import { spawn } from 'node:child_process'
 import { watchFile } from 'node:fs'
-import net from 'node:net'
+import { createRequire } from 'node:module'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { configChanged } from './config-changes.mjs'
 
 const frontendRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const require = createRequire(import.meta.url)
+const viteBin = path.resolve(
+  path.dirname(require.resolve('vite/package.json')),
+  require('vite/package.json').bin.vite
+)
 const PORT = Number(process.env.PORT || 5173)
 
 const watchFiles = [
@@ -29,35 +34,6 @@ const watchFiles = [
 let child = null
 let restartTimer = null
 let shuttingDown = false
-
-function portFree(port) {
-  return new Promise((resolve) => {
-    const s = net.createServer()
-    s.once('error', () => resolve(false))
-    s.once('listening', () => {
-      s.close(() => resolve(true))
-    })
-    s.listen(port, '127.0.0.1')
-  })
-}
-
-async function waitPortFree(port, timeoutMs = 10000) {
-  const start = Date.now()
-  while (Date.now() - start < timeoutMs) {
-    if (await portFree(port)) return true
-    await new Promise((r) => setTimeout(r, 100))
-  }
-  return false
-}
-
-/** Last resort on Linux when the previous Vite child did not release the port. */
-function forceFreePort(port) {
-  try {
-    execFileSync('fuser', ['-k', `${port}/tcp`], { stdio: 'ignore' })
-  } catch {
-    /* nothing listening or fuser unavailable */
-  }
-}
 
 function killChild() {
   return new Promise((resolve) => {
@@ -82,7 +58,7 @@ function killChild() {
     }
     setTimeout(() => {
       try {
-        if (prev.exitCode === null) prev.kill('SIGKILL')
+        if (!settled && prev.exitCode === null && prev.signalCode === null) prev.kill('SIGKILL')
       } catch {
         /* already gone */
       }
@@ -91,37 +67,34 @@ function killChild() {
   })
 }
 
-async function start() {
-  await killChild()
-  if (!(await waitPortFree(PORT, 3000))) {
-    forceFreePort(PORT)
-    await waitPortFree(PORT, 5000)
-  }
-  child = spawn(
-    'pnpm',
-    ['exec', 'vite', '--host', '--strictPort', '--port', String(PORT), ...process.argv.slice(2)],
-    {
-      cwd: frontendRoot,
-      stdio: 'inherit',
-      env: process.env,
-    }
+function start() {
+  // Own the listener directly. Stopping a pnpm intermediary can leave Vite serving stale CSS.
+  if (shuttingDown) return
+  const server = spawn(
+    process.execPath,
+    [viteBin, '--host', '--strictPort', '--port', String(PORT), ...process.argv.slice(2)],
+    { cwd: frontendRoot, stdio: 'inherit' }
   )
-  child.on('exit', (code, signal) => {
+  child = server
+  server.on('exit', (code) => {
+    if (child !== server) return
     child = null
-    if (shuttingDown) {
-      process.exit(code ?? (signal ? 1 : 0))
-    }
+    if (code) process.exitCode = code
   })
 }
 
+let restarting = false
 function scheduleRestart(reason) {
   if (shuttingDown) return
+  if (restarting) return
   clearTimeout(restartTimer)
   restartTimer = setTimeout(() => {
     void (async () => {
       console.log(`\n  ➜  ${reason}; restarting Vite (clears Tailwind ESM cache)…\n`)
+      restarting = true
       await killChild()
-      await start()
+      restarting = false
+      start()
     })()
   }, 200)
 }
@@ -144,4 +117,4 @@ function shutdown() {
 process.on('SIGINT', shutdown)
 process.on('SIGTERM', shutdown)
 
-void start()
+start()

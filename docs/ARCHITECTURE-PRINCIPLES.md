@@ -161,7 +161,10 @@ These are the rules the lensisku backend follows, why, and where they are (or ar
   preferences. Dictionary uses `mode=dictionary` for both search strategies. By meaning is
   the independent `semantic` filter. Explicit URL values take precedence over the saved filter,
   and missing values default to true. An empty query browses without running a semantic search.
-  The logo opens Home without changing the saved search mode. Activity defaults to Discussions, including legacy All links.
+  The logo returns to the last Home or Activity view in the current browser tab. Keep the
+  source, search, filters and page in a versioned session snapshot separate from dictionary
+  preferences. Build the link with the current locale and only known source query keys.
+  Detail pages leave the snapshot unchanged. Activity defaults to Discussions, including legacy All links.
   Other sources open Activity with wave_source and default to relevance for a nonempty query.
   Reuse counts from ranked results when they cover every forum. Reserve a fixed space for each count
   so the source labels stay in place during loading. Retain the last total for each source

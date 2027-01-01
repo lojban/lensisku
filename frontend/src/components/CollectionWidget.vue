@@ -2,7 +2,7 @@
   <div class="collection-widget">
     <!-- Add to Collection Button -->
     <Button
-      variant="empty"
+      variant="toolbar"
       class="flex items-center gap-2 hover:text-yellow-600"
       :title="t('collectionWidget.addToCollection')"
       @click.stop="openModal"

@@ -6,6 +6,8 @@ import {
   combinedFiltersToQuery,
   commitHomeQuery,
   restorableHomeQuery,
+  sourceView,
+  parseSourceView,
   topbarSearchState,
 } from '../src/utils/routeQuery.ts'
 
@@ -46,7 +48,7 @@ test('thread grouping follows all discussion sources and stops at Wiki or Dictio
     assert.equal(activityResultQuery(scope, search.q, false, search).group_by_thread, undefined)
 })
 
-test('Dictionary distinguishes empty browsing from the logo feed', () => {
+test('Dictionary distinguishes empty browsing from the default feed', () => {
   assert.deepEqual(activityResultQuery('dictionary', '', false), {
     mode: 'dictionary',
     semantic: 'true',
@@ -173,4 +175,51 @@ test('By meaning defaults on and round-trips independently of Dictionary mode', 
     assert.equal(query.semantic, String(isSemantic))
     assert.equal(combinedFiltersFromQuery({ ...query, mode: 'dictionary' }).isSemantic, isSemantic)
   }
+})
+
+test('logo remembers the exact source view, including empty Dictionary and both News modes', () => {
+  for (const [path, query] of [
+    ['/en/', { mode: 'dictionary', scope: 'dictionary', langs: '2,1', popular_collections: '0' }],
+    ['/en', { ...search, semantic: 'false', expand_ci: '8' }],
+    ['/en', {}],
+    ['/en/activity', { feed: 'news' }],
+    ['/en/activity', { feed: 'events' }],
+    [
+      '/en/activity',
+      {
+        wave_source: 'mail',
+        group_by_thread: 'true',
+        page: '4',
+        sort_by: 'oldest',
+        from: '2026-01-01',
+        until: '2026-01-31',
+      },
+    ],
+    ['/en/activity', { wave_source: 'wiki', q: 'coi', semantic: 'true', sort_by: 'relevance' }],
+  ]) {
+    const view = sourceView('/en', path, { ...query, unrelated: 'ignored' })
+    assert.deepEqual(parseSourceView(JSON.stringify(view)), {
+      version: 1,
+      activity: path === '/en/activity',
+      query,
+    })
+  }
+  assert.equal(sourceView('/en', '/en/valsi/jbo/abu', { langid: '2' }), null)
+  assert.equal(sourceView('/en', '/en/activity/details', {}), null)
+})
+
+test('logo ignores malformed storage and cannot restore arbitrary destinations', () => {
+  for (const raw of [null, 'bad', '{}', '{"version":2,"activity":true,"query":{}}'])
+    assert.equal(parseSourceView(raw), null)
+  assert.deepEqual(
+    parseSourceView(
+      JSON.stringify({
+        version: 1,
+        activity: true,
+        path: '/other',
+        query: { wave_source: 'wiki', q: {}, stray: 'ignored' },
+      })
+    ),
+    { version: 1, activity: true, query: { wave_source: 'wiki' } }
+  )
 })
