@@ -122,6 +122,16 @@ pub struct ReactionResponse {
 }
 
 #[derive(Debug, Serialize, ToSchema)]
+pub struct ThreadCommentsResponse {
+    /// Null for linked discussions. An untitled free discussion has an empty subject.
+    pub free_discussion_subject: Option<String>,
+    pub comments: Vec<Comment>,
+    pub total: i64,
+    pub page: i64,
+    pub per_page: i64,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
 pub struct PaginatedCommentsResponse {
     pub comments: Vec<Comment>,
     pub total: i64,

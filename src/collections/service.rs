@@ -6814,6 +6814,12 @@ mod security_media_tests {
         let (bytes, mime) = super::normalize_collection_image(data.get_ref(), "image/png").unwrap();
         assert_eq!(mime, "image/webp");
         assert!(image::load_from_memory(&bytes).is_ok());
+        assert!(super::normalize_collection_image(&bytes, &mime).is_ok());
+        let cover = super::ProfileImageRequest {
+            data: base64::Engine::encode(&base64::engine::general_purpose::STANDARD, &bytes),
+            mime_type: mime,
+        };
+        assert_eq!(super::validate_collection_logo(&cover).unwrap(), bytes);
     }
 }
 

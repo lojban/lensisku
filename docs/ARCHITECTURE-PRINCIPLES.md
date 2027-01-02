@@ -81,7 +81,10 @@ These are the rules the lensisku backend follows, why, and where they are (or ar
   a revision. Background and on-demand generation replace the whole artifact after success,
   and a generation for an older revision cannot overwrite a newer artifact.
 - **Cap input-derived sizes**: actix payload limits, `pagination.rs` caps, clamp every
-  user-controlled limit.
+  user-controlled limit. Image upload routes use `ImageJson` to allow for base64 expansion
+  (8 MiB per JSON request, 30 MiB for collection items with two images and audio).
+  Keep decoded file limits in the validators. WebP is accepted for definitions, collection
+  items, covers and avatars.
 - Justify performance changes with before/after measurements.
 - Use typed binds that match column types (`$1::int`, `f64` for DOUBLE PRECISION); mismatches
   surface as runtime 500s.
@@ -271,6 +274,11 @@ These are the rules the lensisku backend follows, why, and where they are (or ar
   must stay out of shared caches.
 - Comment Markdown retains bare `<br>` tags during sanitization so empty paragraphs from
   the editor survive posting. The comment renderer recognizes those tags as line breaks.
+  Keep a quoted selection and the reply in one Markdown body. Preserve blockquote markers
+  through sanitization. Type into the paragraph immediately after the quote so the
+  submitted Markdown needs only a paragraph separator before the reply. Accept raw and
+  HTML-escaped quote markers in comment bodies. Toggling Reply hides its editor in place
+  so reopening it on the same comment preserves the draft.
 - Assistant citations use the sanitized Wiki renderer for Wiki bodies. The shared Markdown
   renderer adds extra vertical spacing from whitespace tokens after parsing, which preserves
   blank lines inside code blocks and protected math without inserting HTML into the source.
@@ -292,7 +300,11 @@ These are the rules the lensisku backend follows, why, and where they are (or ar
   webhook content, cancellation reasons and upstream error bodies out of logs and errors.
 - Both discussion URLs read the same validated identifiers. A scroll target alone
   cannot select a thread. Empty views skip the thread request, and only the latest
-  response may populate the discussion after navigation.
+  response may populate the discussion after navigation. Wave root keeps the resolved
+  thread ID, clears reply and scroll targets and returns to page one. Hide it at the root.
+  Free discussions share the entry discussion header without a sidebar. Resolve the opening
+  subject before pagination for a single thread with no linked context. An empty subject
+  shows the label alone. Linked threads return null for this field.
 - Direct, fill-in, word-bank and quiz grading use one database connection per answer.
   Check access and commit answer history, review history and scheduling in the same
   transaction. Preview requests leave progress unchanged. Retention refresh runs after commit.

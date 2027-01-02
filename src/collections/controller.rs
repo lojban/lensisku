@@ -13,6 +13,7 @@ use serde_json::json;
 use super::{dto::*, service};
 use crate::auth::Claims;
 use crate::middleware::cache::RedisCache;
+use crate::middleware::image::ImageJson;
 use crate::middleware::limiter::KokoroTtsLimiter;
 use crate::users::dto::{ProfileImageRequest, ProfileImageResponse};
 use crate::utils::MAX_ITEM_IMAGE_BYTES;
@@ -446,7 +447,7 @@ pub async fn post_collection_image(
     redis: web::Data<RedisCache>,
     claims: Claims,
     id: web::Path<i32>,
-    req: web::Json<ProfileImageRequest>,
+    req: ImageJson<ProfileImageRequest>,
 ) -> impl Responder {
     match service::upsert_collection_image(&pool, &redis, id.into_inner(), claims.sub, &req).await {
         Ok(()) => HttpResponse::Ok().json(ProfileImageResponse {
@@ -533,7 +534,7 @@ pub async fn upsert_item(
     redis_cache: web::Data<RedisCache>,
     claims: Claims,
     id: web::Path<i32>,
-    req: web::Json<AddItemRequest>,
+    req: ImageJson<AddItemRequest, 30>,
 ) -> impl Responder {
     match service::upsert_item(&pool, &redis_cache, id.into_inner(), claims.sub, &req).await {
         Ok(item_response) => HttpResponse::Ok().json(item_response),
@@ -1617,7 +1618,7 @@ pub async fn update_item_media(
     pool: web::Data<Pool>,
     claims: Claims,
     path: web::Path<(i32, i32)>,
-    req: web::Json<UpdateItemRequest>,
+    req: ImageJson<UpdateItemRequest, 30>,
 ) -> impl Responder {
     let (collection_id, item_id) = path.into_inner();
     match service::update_item_images(&pool, collection_id, item_id, claims.sub, &req).await {

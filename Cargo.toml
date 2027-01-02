@@ -131,7 +131,7 @@ actix-web-grants = "4.1.2"
 actix = "0.13"
 actix-web-actors = "4.3"
 fsrs = "6.6"
-image = { version = "0.25.10", features = ["jpeg", "png"] }
+image = { version = "0.25.10", features = ["jpeg", "png", "webp"] }
 webp = "0.3.1"
 async-trait = "0.1.92"
 validator = { version = "0.20.0", features = ["derive"] }

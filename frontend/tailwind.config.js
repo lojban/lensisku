@@ -838,17 +838,6 @@ export default {
         '.discussion-main__header-actions': {
           '@apply flex shrink-0 flex-nowrap items-center justify-end gap-2': {},
         },
-        /** Compact threaded control — avoid full-width button primitives on a toolbar label. */
-        '.discussion-threaded-toggle': {
-          '@apply inline-flex h-6 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-gray-200 bg-white px-2.5 text-sm text-gray-700 select-none hover:bg-gray-50':
-            {},
-        },
-        '.discussion-threaded-toggle--on': {
-          '@apply border-slate-300 bg-slate-100 text-slate-800': {},
-        },
-        '.discussion-threaded-toggle--disabled': {
-          '@apply cursor-not-allowed opacity-40': {},
-        },
         /** Tight stacked RecentChangeItem / CommentItem rows (home landing feeds). */
         '.home-feed-list': {
           '@apply flex flex-col gap-1': {},

@@ -108,7 +108,7 @@
     "changePhoto": "Change photo",
     "uploadPhoto": "Upload photo",
     "removePhoto": "Remove photo",
-    "fileTypes": "PNG, JPG, GIF up to 5MB",
+    "fileTypes": "PNG, JPG, GIF, WebP up to 5MB",
     "selectLanguages": "Select languages",
     "selectCollections": "Filter by collection",
     "selectCollectionsAndUsers": "Authors, collections",
@@ -315,7 +315,9 @@
     "removeImage": "Remove image",
     "uploadPrompt": "Upload an image",
     "dragDrop": "or drag and drop",
-    "fileTypes": "PNG, JPG, GIF up to 5MB"
+    "fileTypes": "PNG, JPG, GIF, WebP up to 5MB",
+    "profileFileTypes": "PNG, JPG, WebP up to 5MB",
+    "coverFileTypes": "PNG, JPG, WebP, SVG up to 5MB"
   },
   "soundUpload": {
     "sound": "Custom audio",
@@ -432,6 +434,7 @@
     "closeButton": "Close"
   },
   "commentList": {
+    "freeDiscussion": "Free discussion",
     "discussingEntry": "Discussing entry",
     "discussingDefinition": "Discussing definition",
     "definitionPanel": "Definition",

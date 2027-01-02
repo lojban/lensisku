@@ -10,7 +10,7 @@ use crate::middleware::cloudflare_cache::CloudflareCachePurger;
 use super::{
     dto::{
         CommentStats, CreateOpinionRequest, NewCommentRequest, OpinionVoteRequest,
-        PaginatedCommentsResponse, ThreadQuery, TrendingHashtag,
+        PaginatedCommentsResponse, ThreadCommentsResponse, ThreadQuery, TrendingHashtag,
     },
     models::{Comment, CommentOpinion},
     service,
@@ -86,7 +86,7 @@ async fn validate_flashcard_thread_context(
         ("target_user_id" = Option<i32>, Query, description = "Target User ID for profile comments")
     ),
     responses(
-        (status = 200, description = "Comments thread", body = Vec<Comment>),
+        (status = 200, description = "Comments thread", body = ThreadCommentsResponse),
         (status = 400, description = "Invalid request"),
         (status = 500, description = "Internal server error")
     ),

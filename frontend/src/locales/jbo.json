@@ -108,7 +108,7 @@
     "changePhoto": "cuxna lo drata pixra",
     "uploadPhoto": "kibdu'a lo pixra",
     "removePhoto": "vimcu lo pixra",
-    "fileTypes": "PNG, JPG, GIF ≤ 5 MB",
+    "fileTypes": "PNG, JPG, GIF, WebP ≤ 5 MB",
     "selectLanguages": "cuxna lo bangu",
     "selectCollections": "cuxna ma'i lo liste",
     "selectCollectionsAndUsers": "lo finti .e lo liste",
@@ -315,7 +315,9 @@
     "removeImage": "vimcu lo pixra",
     "uploadPrompt": "kibdu'a lo pixra",
     "dragDrop": "gi'a lacpu gi'e falcru",
-    "fileTypes": "PNG, JPG, GIF ≤ 5 MB"
+    "fileTypes": "PNG, JPG, GIF, WebP ≤ 5 MB",
+    "profileFileTypes": "PNG, JPG, WebP ≤ 5 MB",
+    "coverFileTypes": "PNG, JPG, WebP, SVG ≤ 5 MB"
   },
   "soundUpload": {
     "sound": "sance se cuxna",
@@ -432,6 +434,7 @@
     "closeButton": "ga'orgau"
   },
   "commentList": {
+    "freeDiscussion": "lo zifre casnu",
     "discussingEntry": "casnu lo vreji",
     "discussingDefinition": "casnu lo vlavelcki",
     "definitionPanel": "vlavelcki",

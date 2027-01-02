@@ -242,7 +242,12 @@
               class="cursor-pointer p-2 bg-white border border-gray-300 rounded-full text-blue-600 hover:bg-blue-50 transition-colors shadow-md"
               :title="t('profile.uploadNewPhoto')"
             >
-              <FileInput type="file" class="hidden" accept="image/*" @change="handleFileChange" />
+              <FileInput
+                type="file"
+                class="hidden"
+                :accept="imageAccept('profile')"
+                @change="handleFileChange"
+              />
               <Camera class="h-5 w-5" />
             </label>
             <button
@@ -256,8 +261,7 @@
             </button>
           </div>
         </div>
-        <!-- Spacer to prevent overlap with buttons -->
-        <div class="h-6" />
+        <p class="mt-6 text-xs text-gray-500">{{ t('imageUpload.profileFileTypes') }}</p>
         <!-- Upload Error Message -->
         <p v-if="imageUploadError" class="mt-2 text-sm text-red-600">{{ imageUploadError }}</p>
       </div>
@@ -312,6 +316,7 @@ import { jwtDecode } from 'jwt-decode'
 import { KeyRound, Activity, Pencil, User, Camera, Trash2, LogOut } from '@lucide/vue'
 import { ref, computed, onMounted, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { imageAccept, validateImageFile } from '../utils/imageUpload'
 import { RouterLink, useRoute } from 'vue-router'
 
 import {
@@ -458,20 +463,16 @@ const fetchProfileImageUrl = async () => {
 }
 
 const handleFileChange = async (event: Event) => {
-  const file = (event.target as HTMLInputElement).files?.[0]
-  if (!file) return
+  const selected = (event.target as HTMLInputElement).files?.[0]
+  if (!selected) return
 
   clearError()
   imageUploadError.value = ''
   uploadProgress.value = 0
 
-  if (!file.type.startsWith('image/')) {
-    imageUploadError.value = t('profile.uploadError.invalidType')
-    return
-  }
-  if (file.size > 5 * 1024 * 1024) {
-    // 5MB limit
-    imageUploadError.value = t('profile.uploadError.tooLarge')
+  const file = await validateImageFile(selected, 'profile')
+  if (typeof file === 'string') {
+    imageUploadError.value = t(file)
     return
   }
 

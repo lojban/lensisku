@@ -16,7 +16,8 @@ use tokio_postgres::Row;
 use super::{
     dto::{
         CommentStats, ContentPart, CreateOpinionRequest, NewCommentParams, OpinionVoteRequest,
-        PaginatedCommentsResponse, ReactionResponse, ThreadParams, TrendingHashtag,
+        PaginatedCommentsResponse, ReactionResponse, ThreadCommentsResponse, ThreadParams,
+        TrendingHashtag,
     },
     errors::ReactionError,
     models::{CommentOpinion, TrendingTimespan},
@@ -32,7 +33,15 @@ fn sanitize_comment_body(markdown: &str) -> String {
         builder
     });
 
-    normalize_line_terminators(&SANITIZER.clean(markdown).to_string())
+    // Keep Markdown blockquote markers. Opening angles remain escaped.
+    normalize_line_terminators(&SANITIZER.clean(markdown).to_string().replace("&gt;", ">"))
+}
+
+#[cfg(test)]
+#[test]
+fn comment_body_preserves_markdown_quotes() {
+    let body = "> Second\n>\n> Third\n\n**Reply**";
+    assert_eq!(sanitize_comment_body(body), body);
 }
 
 #[cfg(test)]
@@ -51,7 +60,7 @@ fn bounded_page(page: i64, per_page: i64) -> (i64, i64, i64) {
 pub async fn get_thread_comments(
     pool: &Pool,
     params: ThreadParams,
-) -> Result<PaginatedCommentsResponse, AppError> {
+) -> Result<ThreadCommentsResponse, AppError> {
     let mut client = pool.get().await?;
     let transaction = client.transaction().await?;
 
@@ -89,7 +98,8 @@ pub async fn get_thread_comments(
 
     // Context query with no thread yet (e.g. flashcard never discussed) → empty page, not 500.
     if thread_ids.is_empty() {
-        return Ok(PaginatedCommentsResponse {
+        return Ok(ThreadCommentsResponse {
+            free_discussion_subject: None,
             comments: vec![],
             total: 0,
             page,
@@ -97,15 +107,20 @@ pub async fn get_thread_comments(
         });
     };
 
-    let (comments, total) = {
-        let allowed: bool = transaction
+    let (comments, total, free_discussion_subject) = {
+        let access = transaction
             .query_one(
-                "SELECT bool_and(can_read_comment_thread(id, $2)) FROM unnest($1::int[]) AS ids(id)",
+                "SELECT bool_and(can_read_comment_thread(ids.id, $2)) AS allowed,
+                        count(*) = 1 AND bool_and(t.threadid IS NOT NULL AND t.valsiid IS NULL
+                            AND t.natlangwordid IS NULL AND t.definitionid IS NULL
+                            AND t.definition_link_id IS NULL AND t.target_user_id IS NULL
+                            AND t.collection_id IS NULL) AS is_free
+                 FROM unnest($1::int[]) AS ids(id)
+                 LEFT JOIN threads t ON t.threadid = ids.id",
                 &[&thread_ids, &params.current_user_id],
             )
-            .await?
-            .get(0);
-        if !allowed {
+            .await?;
+        if !access.try_get::<_, bool>("allowed")? {
             return Err(AppError::Auth("Access denied".into()));
         }
         // Get comments across the selected threads in stable hierarchical order.
@@ -177,6 +192,18 @@ pub async fn get_thread_comments(
             )
             .await?;
 
+        // The hierarchical order puts the opening post first, even on a deep link.
+        let free_discussion_subject = if access.try_get::<_, bool>("is_free")? {
+            all_comments
+                .first()
+                .map(|root| {
+                    root.try_get::<_, Option<String>>("subject")
+                        .map(Option::unwrap_or_default)
+                })
+                .transpose()?
+        } else {
+            None
+        };
         let total = all_comments.len() as i64;
 
         // If a specific comment ID was requested, find its page
@@ -201,7 +228,7 @@ pub async fn get_thread_comments(
             .take(per_page as usize)
             .collect();
 
-        (comments, total)
+        (comments, total, free_discussion_subject)
     };
 
     // Get comment IDs and fetch reactions
@@ -246,7 +273,8 @@ pub async fn get_thread_comments(
 
     transaction.commit().await?;
 
-    Ok(PaginatedCommentsResponse {
+    Ok(ThreadCommentsResponse {
+        free_discussion_subject,
         comments: mapped_comments,
         total,
         page,

@@ -584,12 +584,7 @@
             class="ui-btn--read ui-btn--group-item inline-flex items-center justify-center gap-2"
           >
             <MessagesSquare class="h-4 w-4 shrink-0" />
-            <span
-              v-if="definition.comment_count && definition.comment_count > 0"
-              class="inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-black/10 px-1 text-xs font-semibold leading-none tabular-nums ring-1 ring-inset ring-black/15"
-            >
-              {{ definition.comment_count }}
-            </span>
+            <DiscussionCount :count="definition.comment_count" />
             {{ t('components.definitionCard.discussDefinitionButton') }}
           </RouterLink>
         </div>
@@ -835,6 +830,7 @@ interface LanguageOption {
 }
 
 import { deleteDefinition, searchDefinitions, linkDefinitions } from '@/api'
+import DiscussionCount from '@/components/DiscussionCount.vue'
 import ClipboardButton from '@/components/ClipboardButton.vue'
 import AuthorLink from '@/components/AuthorLink.vue'
 import CollectionWidget from '@/components/CollectionWidget.vue'

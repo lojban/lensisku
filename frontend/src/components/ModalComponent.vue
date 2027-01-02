@@ -11,10 +11,15 @@
       >
         <div class="ui-window-title mb-4 flex shrink-0 items-center justify-between">
           <h3 class="text-lg font-medium select-none">{{ title }}</h3>
-          <Button variant="neutral" class="text-gray-400 hover:text-gray-600" @click="close">
-            <span class="text-xl font-medium">
-              <X class="h-6 w-6" :title="t('modal.close')" />
-            </span>
+          <Button
+            variant="toolbar"
+            type="button"
+            class="shrink-0"
+            :aria-label="t('modal.close')"
+            :title="t('modal.close')"
+            @click="close"
+          >
+            <X class="h-4 w-4" aria-hidden="true" />
           </Button>
         </div>
 

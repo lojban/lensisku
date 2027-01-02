@@ -22,7 +22,7 @@
           modelValue?.dataUri ||
           (modelValue ? `data:${modelValue.mime_type};base64,${modelValue.data}` : previewUrl)
         "
-        alt="Preview"
+        :alt="t('upsertDefinition.previewButton')"
         class="max-h-64 rounded-lg object-contain bg-gray-100"
       />
       <div
@@ -46,7 +46,12 @@
             class="relative cursor-pointer rounded-md font-medium text-blue-600 hover:text-blue-500"
           >
             <span>{{ t('imageUpload.uploadPrompt') }}</span>
-            <FileInput type="file" class="sr-only" accept="image/*" @change="handleFileSelect" />
+            <FileInput
+              type="file"
+              class="sr-only"
+              :accept="imageAccept('image')"
+              @change="handleFileSelect"
+            />
           </label>
           <p class="pl-1">{{ t('imageUpload.dragDrop') }}</p>
         </div>
@@ -63,6 +68,7 @@ import { ImagePlus } from '@lucide/vue'
 import { useDropZone } from '@vueuse/core'
 import { ref, watch, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { imageAccept, validateImageFile } from '../utils/imageUpload'
 
 const { t } = useI18n()
 
@@ -176,19 +182,13 @@ const loadExistingImage = async () => {
   }
 }
 
-const validateFile = (file) => {
-  if (!['image/jpeg', 'image/png', 'image/gif', 'image/webp'].includes(file.type)) {
-    throw new Error('Invalid file type. Please upload a PNG, JPG, or GIF image.')
+const processFile = async (selected: File) => {
+  const file = await validateImageFile(selected, 'image')
+  if (typeof file === 'string') {
+    showError(t(file))
+    return
   }
-
-  if (file.size > 5 * 1024 * 1024) {
-    throw new Error('File size exceeds 5MB limit.')
-  }
-}
-
-const processFile = async (file) => {
   try {
-    validateFile(file)
     clearError()
     clearImage() // Clear any existing image data
 
@@ -207,9 +207,10 @@ const processFile = async (file) => {
       }
       emit('update:modelValue', imageObj)
     }
+    reader.onerror = () => showError(t('profile.uploadError.readError'))
     reader.readAsDataURL(file)
-  } catch (e) {
-    showError(e.message)
+  } catch {
+    showError(t('profile.uploadError.readError'))
     emit('update:modelValue', null)
   }
 }

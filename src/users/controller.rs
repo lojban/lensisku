@@ -8,6 +8,7 @@ use deadpool_postgres::Pool;
 use crate::{auth::Claims, comments::models::Comment};
 
 use super::{dto::*, service};
+use crate::middleware::image::ImageJson;
 
 #[utoipa::path(
     get,
@@ -199,7 +200,7 @@ pub async fn get_user_votes(
 pub async fn update_profile_image(
     pool: web::Data<Pool>,
     claims: Claims,
-    req: web::Json<ProfileImageRequest>,
+    req: ImageJson<ProfileImageRequest>,
 ) -> impl Responder {
     match service::update_profile_image(&pool, claims.sub, &req).await {
         Ok(_) => HttpResponse::Ok().json(ProfileImageResponse {

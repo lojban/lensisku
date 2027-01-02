@@ -171,7 +171,7 @@
                 :title="t('collectionDetail.collectionCoverUploadTitle')"
               >
                 <FileInput
-                  accept="image/*"
+                  :accept="imageAccept('cover')"
                   class="hidden"
                   @change="handleCollectionCoverFileChange"
                 />
@@ -189,7 +189,7 @@
             </div>
           </div>
 
-          <div class="h-6" />
+          <p class="mt-6 text-xs text-gray-500">{{ t('imageUpload.coverFileTypes') }}</p>
 
           <p v-if="collectionImageUploadError" class="mt-2 text-sm text-red-600">
             {{ collectionImageUploadError }}
@@ -351,6 +351,7 @@ import { Camera, Copy, Edit3, FileText, GitMerge, Images, PlusCircle, Trash2 } f
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
+import { imageAccept, validateImageFile } from '../utils/imageUpload'
 
 import {
   cloneCollection,
@@ -573,20 +574,17 @@ async function publishCollection(next?: CollectionActionsMenuModel) {
 }
 
 async function handleCollectionCoverFileChange(event: Event) {
-  const file = (event.target as HTMLInputElement).files?.[0]
+  const selected = (event.target as HTMLInputElement).files?.[0]
   const input = event.target as HTMLInputElement
   if (input) input.value = ''
-  if (!file) return
+  if (!selected) return
 
   collectionImageUploadError.value = ''
   collectionImageUploadProgress.value = 0
 
-  if (!file.type.startsWith('image/')) {
-    collectionImageUploadError.value = t('profile.uploadError.invalidType')
-    return
-  }
-  if (file.size > 5 * 1024 * 1024) {
-    collectionImageUploadError.value = t('profile.uploadError.tooLarge')
+  const file = await validateImageFile(selected, 'cover')
+  if (typeof file === 'string') {
+    collectionImageUploadError.value = t(file)
     return
   }
 

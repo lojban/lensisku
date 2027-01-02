@@ -108,7 +108,7 @@
     "changePhoto": "Изменить фото",
     "uploadPhoto": "Загрузить фото",
     "removePhoto": "Удалить фото",
-    "fileTypes": "PNG, JPG, GIF до 5МБ",
+    "fileTypes": "PNG, JPG, GIF, WebP до 5МБ",
     "selectLanguages": "Выберите языки",
     "selectCollections": "Фильтр по коллекции",
     "selectCollectionsAndUsers": "Авторы, коллекции",
@@ -309,7 +309,9 @@
     "removeImage": "Удалить изображение",
     "uploadPrompt": "Загрузите изображение",
     "dragDrop": "или перетащите",
-    "fileTypes": "PNG, JPG, GIF до 5МБ"
+    "fileTypes": "PNG, JPG, GIF, WebP до 5МБ",
+    "profileFileTypes": "PNG, JPG, WebP до 5МБ",
+    "coverFileTypes": "PNG, JPG, WebP, SVG до 5МБ"
   },
   "activity": {
     "noDefinitions": "Определений пока нет",
@@ -396,6 +398,7 @@
     "closeButton": "Закрыть"
   },
   "commentList": {
+    "freeDiscussion": "Свободное обсуждение",
     "discussingEntry": "Обсуждение записи",
     "discussingDefinition": "Обсуждение определения",
     "definitionPanel": "Определение",

@@ -180,12 +180,8 @@
         </div>
 
         <div v-if="auth.state.isLoggedIn" class="relative shrink-0">
-          <Button
-            variant="empty"
-            class="inline-flex items-center gap-2"
-            @click.stop="showReactionPicker = !showReactionPicker"
-          >
-            <ReactionPlusIcon class="shrink-0" />
+          <Button variant="toolbar" @click.stop="showReactionPicker = !showReactionPicker">
+            <ReactionPlusIcon class="!h-4 !w-4 shrink-0" />
             <span class="sr-only">{{ t('components.commentItem.addReaction') }}</span>
           </Button>
           <Teleport to="body">
@@ -241,19 +237,18 @@
       </div>
       <Button
         v-if="auth.state.isLoggedIn"
-        variant="empty"
+        variant="toolbar"
         :disabled="isProcessing"
-        class="gap-1.5"
         :class="[processedComment.is_bookmarked ? 'active' : '']"
         @click.stop="handleBookmarkClick"
       >
         <BookmarkCheck
           v-if="processedComment.is_bookmarked"
-          class="h-5 w-5"
+          class="h-4 w-4"
           :class="{ 'animate-bounce-once': isBookmarkAnimating }"
         />
-        <Bookmark v-else class="h-5 w-5" :class="{ 'animate-bounce-once': isBookmarkAnimating }" />
-        <span class="hidden sm:inline">{{
+        <Bookmark v-else class="h-4 w-4" :class="{ 'animate-bounce-once': isBookmarkAnimating }" />
+        <span class="max-sm:sr-only">{{
           processedComment.is_bookmarked
             ? t('components.commentItem.saved')
             : t('components.commentItem.save')
@@ -265,35 +260,28 @@
           auth.state.username === processedComment.username &&
           (processedComment.total_replies ?? 0) === 0
         "
-        variant="empty"
-        class="inline-flex items-center gap-2 text-red-600 hover:text-red-800"
+        variant="toolbar"
+        class="group"
         :disabled="isProcessing"
         @click="handleDeleteClick"
       >
-        <Trash2 class="h-4 w-4" />
+        <Trash2 class="h-4 w-4 text-red-600 group-hover:text-red-800" aria-hidden="true" />
         <span class="sr-only">{{ t('components.commentItem.delete') }}</span>
       </Button>
-      <Button
-        v-if="auth.state.isLoggedIn"
-        variant="empty"
-        class="inline-flex items-center gap-2"
-        @click.stop="handleCreateWikiClick"
-      >
+      <Button v-if="auth.state.isLoggedIn" variant="toolbar" @click.stop="handleCreateWikiClick">
         <WikiCreateIcon class="wiki-icon h-4 w-4" />
         <span class="hidden sm:inline">{{ t('components.commentItem.createWiki') }}</span>
         <span class="sr-only sm:hidden">{{ t('components.commentItem.createWiki') }}</span>
       </Button>
       <Button
         v-if="auth.state.isLoggedIn && replyEnabled"
-        variant="reply"
-        class="inline-flex items-center gap-2"
-        @click="handleReplyClick"
+        variant="toolbar"
+        :aria-expanded="replyExpanded"
+        @click="emit('reply', processedComment.comment_id)"
       >
-        <Reply class="w-5 h-5" />
-        <span v-if="processedComment.total_replies > 0" class="text-xs font-bold">{{
-          processedComment.total_replies
-        }}</span>
-        <span>{{ t('components.commentItem.reply') }}</span>
+        <Reply class="w-4 h-4" />
+        <DiscussionCount :count="processedComment.total_replies" />
+        <span class="max-sm:sr-only">{{ t('components.commentItem.reply') }}</span>
       </Button>
     </div>
   </div>
@@ -318,6 +306,7 @@ import { useI18n } from 'vue-i18n'
 import { toggleBookmark, toggleReaction, deleteComment } from '@/api'
 import DeleteConfirmationModal from '@/components/DeleteConfirmation.vue'
 import ReactionPlusIcon from '@/components/icons/ReactionPlusIcon.vue'
+import DiscussionCount from '@/components/DiscussionCount.vue'
 import SourceTypeBadge from '@/components/SourceTypeBadge.vue'
 import CommentText from './CommentText.vue'
 import LazyMathJax from '@/components/LazyMathJax.vue'
@@ -360,6 +349,7 @@ const props = defineProps({
     type: Number,
     default: 0,
   },
+  replyExpanded: { type: Boolean, default: undefined },
   replyEnabled: {
     type: Boolean,
     default: false,
@@ -594,21 +584,13 @@ const handleOutsideClick = (e: MouseEvent) => {
   }
 }
 
-const emit = defineEmits(['reply', 'focus-textarea', 'deleted'])
+const emit = defineEmits(['reply', 'deleted'])
 
 onMounted(() => {
   checkProfileImage()
   window.addEventListener('keydown', handleKeyDown)
   document.addEventListener('click', handleOutsideClick)
 })
-
-const handleReplyClick = () => {
-  emit('reply', processedComment.value.comment_id)
-  // Emit focus event after a short delay to allow form to render
-  setTimeout(() => {
-    emit('focus-textarea')
-  }, 50)
-}
 
 const handleCreateWikiClick = () => {
   if (!auth.state.isLoggedIn) return

@@ -90,21 +90,11 @@
       </AlertComponent>
       <!-- Word Type Display -->
       <div v-if="!isEditMode && sourceLangId === 1 && wordType" class="space-y-4">
-        <AlertComponent type="info" :label="t('upsertDefinition.detectedTypeLabel')">
-          <p class="font-semibold">{{ tm('wordTypes')[wordType] }}</p>
-        </AlertComponent>
-        <AlertComponent
-          v-if="recommended"
-          type="tip"
-          :label="t('upsertDefinition.recommendedWordLabel')"
-        >
-          <div class="flex items-center gap-2 justify-start">
-            <h2 class="font-semibold truncate">{{ recommended }}</h2>
-            <Button variant="edit" type="button" @click="useRecommended">
-              <ArrowRight class="h-4 w-4" /> {{ t('upsertDefinition.useThisButton') }}
-            </Button>
-          </div>
-        </AlertComponent>
+        <WordAnalysisSummary
+          :word-type="wordType"
+          :recommended="recommended"
+          @accept="useRecommended"
+        />
         <div v-if="problems" class="space-y-4">
           <div v-for="(issues, category) in problems" :key="category">
             <AlertComponent
@@ -247,9 +237,8 @@
               <span class="text-red-500">{{ t('upsertDefinition.required') }}</span></label
             >
             <Button
-              variant="empty"
+              variant="toolbar"
               type="button"
-              class="inline-flex items-center gap-1 text-xs py-0.5 px-2"
               :title="t('upsertDefinition.previewDefinitionTitle')"
               @click="openDefinitionPreview"
             >
@@ -301,9 +290,8 @@
             <span class="text-gray-500 font-normal">{{ t('upsertDefinition.optional') }}</span>
           </label>
           <Button
-            variant="empty"
+            variant="toolbar"
             type="button"
-            class="inline-flex items-center gap-1 text-xs py-0.5 px-2"
             :title="t('upsertDefinition.previewNotesTitle')"
             @click="openNotesPreview"
           >
@@ -370,21 +358,12 @@
             :placeholder="t('upsertDefinition.meaningPlaceholder')"
             class="flex-1 input-field w-full min-w-0"
           />
-          <div class="btn-group-forced flex flex-nowrap w-full sm:w-auto shrink-0" role="group">
-            <Button
-              variant="delete"
-              type="button"
-              class="ui-btn--group-item"
-              @click="removeGlossKeyword(index)"
-            >
-              <CircleMinus class="h-4 w-4" /> {{ t('upsertDefinition.removeButton') }}
+          <div class="flex flex-wrap items-center gap-2">
+            <Button variant="toolbar" type="button" @click="removeGlossKeyword(index)">
+              <CircleMinus class="h-4 w-4 text-red-600" aria-hidden="true" />
+              {{ t('upsertDefinition.removeButton') }}
             </Button>
-            <Button
-              variant="neutral"
-              type="button"
-              class="ui-btn--group-item"
-              @click="addGlossKeyword"
-            >
+            <Button variant="toolbar" type="button" @click="addGlossKeyword">
               <CirclePlus class="h-4 w-4" /> {{ t('upsertDefinition.addGlossButton') }}
             </Button>
           </div>
@@ -413,21 +392,12 @@
             :placeholder="t('upsertDefinition.meaningPlaceholder')"
             class="flex-1 input-field w-full min-w-0"
           />
-          <div class="btn-group-forced flex flex-nowrap w-full sm:w-auto shrink-0" role="group">
-            <Button
-              variant="delete"
-              type="button"
-              class="ui-btn--group-item"
-              @click="removePlaceKeyword(index)"
-            >
-              <CircleMinus class="h-4 w-4" /> {{ t('upsertDefinition.removeButton') }}
+          <div class="flex flex-wrap items-center gap-2">
+            <Button variant="toolbar" type="button" @click="removePlaceKeyword(index)">
+              <CircleMinus class="h-4 w-4 text-red-600" aria-hidden="true" />
+              {{ t('upsertDefinition.removeButton') }}
             </Button>
-            <Button
-              variant="neutral"
-              type="button"
-              class="ui-btn--group-item"
-              @click="addPlaceKeyword"
-            >
+            <Button variant="toolbar" type="button" @click="addPlaceKeyword">
               <CirclePlus class="h-4 w-4" /> {{ t('upsertDefinition.addPlaceButton') }}
             </Button>
           </div>
@@ -470,7 +440,7 @@
 </template>
 
 <script setup lang="ts">
-import { ArrowRight, Search, CirclePlus, CircleMinus, Eye } from '@lucide/vue'
+import { Search, CirclePlus, CircleMinus, Eye } from '@lucide/vue'
 import { isAxiosError } from 'axios'
 import { useLocalePath } from '@/composables/useLocalePath'
 import { useCreationAccess } from '@/composables/useCreationAccess'
@@ -492,6 +462,7 @@ import {
   checkRafsiOverlap,
 } from '@/api'
 import { Button, Checkbox, Input, MultiSelectDropdown, Textarea } from '@packages/ui'
+import WordAnalysisSummary from '@/components/WordAnalysisSummary.vue'
 import AlertComponent from '@/components/AlertComponent.vue'
 import AnimatedDots from '@/components/AnimatedDots.vue'
 import DynamicInput from '@/components/DynamicInput.vue'
@@ -523,7 +494,7 @@ const localePath = useLocalePath()
 const auth = useAuth()
 const { showError, clearError } = useError()
 const { showSuccess } = useSuccessToast()
-const { t, tm } = useI18n()
+const { t } = useI18n()
 
 /** Format API warning/error codes; e.g. RAFSI_OVERLAP|word|type -> translated message; LaTeX field errors -> localized */
 function formatRafsiOverlapMessage(code: string): string {

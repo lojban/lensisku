@@ -8,6 +8,7 @@ use serde_json::json;
 use super::dto::{ClientIdGroup, EntrySources, EntrySourcesQuery};
 use super::{BulkImportRequest, SearchDefinitionsQuery, SemanticGraphQuery, UserVoteResponse};
 use crate::auth::Claims;
+use crate::middleware::image::ImageJson;
 // Removed unused Permission import
 use crate::jbovlaste::broadcast::Broadcaster;
 use crate::jbovlaste::dto::{ListDefinitionsQuery, NonLojbanDefinitionsQuery};
@@ -1032,7 +1033,7 @@ pub async fn add_definition(
     claims: Claims,
     parsers: web::Data<Arc<HashMap<i32, Peg>>>,
     redis_cache: web::Data<RedisCache>,
-    request: web::Json<AddDefinitionRequest>,
+    request: ImageJson<AddDefinitionRequest>,
 ) -> impl Responder {
     if let Some(image) = &request.image {
         if let Err(e) = validate_image(image) {
@@ -1235,7 +1236,7 @@ pub async fn update_definition(
     cloudflare_cache: web::Data<CloudflareCachePurger>,
     claims: Claims,
     redis_cache: web::Data<RedisCache>,
-    req: web::Json<UpdateDefinitionRequest>,
+    req: ImageJson<UpdateDefinitionRequest>,
     id: web::Path<i32>,
 ) -> impl Responder {
     let definition_id = id.into_inner();
@@ -1793,7 +1794,7 @@ pub async fn upload_definition_image(
     pool: web::Data<Pool>,
     id: web::Path<i32>,
     claims: Claims,
-    req: web::Json<ImageUploadRequest>,
+    req: ImageJson<ImageUploadRequest>,
 ) -> impl Responder {
     if let Err(e) = validate_image(&req.image) {
         return HttpResponse::BadRequest().json(json!({

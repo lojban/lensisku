@@ -803,21 +803,11 @@
             </div>
             <!-- Word Type Display -->
             <div v-if="newDefinitionWordType" class="space-y-4">
-              <AlertComponent type="info" :label="t('upsertDefinition.detectedTypeLabel')">
-                <p class="font-semibold">{{ tm('wordTypes')[newDefinitionWordType] }}</p>
-              </AlertComponent>
-              <AlertComponent
-                v-if="newDefinitionRecommended"
-                type="tip"
-                :label="t('upsertDefinition.recommendedWordLabel')"
-              >
-                <div class="flex items-center gap-2 justify-start">
-                  <h2 class="font-semibold truncate">{{ newDefinitionRecommended }}</h2>
-                  <Button variant="edit" type="button" @click="useNewDefinitionRecommended">
-                    <ArrowRight class="h-4 w-4" /> {{ t('upsertDefinition.useThisButton') }}
-                  </Button>
-                </div>
-              </AlertComponent>
+              <WordAnalysisSummary
+                :word-type="newDefinitionWordType"
+                :recommended="newDefinitionRecommended"
+                @accept="useNewDefinitionRecommended"
+              />
               <div
                 v-if="newDefinitionProblems && Object.keys(newDefinitionProblems).length > 0"
                 class="space-y-4"
@@ -1129,7 +1119,6 @@ import {
   HelpCircle,
   Search as SearchIcon,
   Loader,
-  ArrowRight,
   MessagesSquare,
   MessageSquare,
 } from '@lucide/vue'
@@ -1153,6 +1142,7 @@ import {
   analyzeWord,
   validateMathJax,
 } from '@/api'
+import WordAnalysisSummary from '@/components/WordAnalysisSummary.vue'
 import AlertComponent from '@/components/AlertComponent.vue'
 import CommentItem from '@/components/CommentItem.vue'
 import CommentList from '@/pages/CommentList.vue'
@@ -1227,7 +1217,7 @@ interface CollectionDetailListItem {
   auto_progress?: boolean
 }
 
-const { t, tm } = useI18n()
+const { t } = useI18n()
 const { showSuccess } = useSuccessToast()
 
 const props = defineProps({

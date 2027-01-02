@@ -52,12 +52,12 @@
             </div>
             <Button
               v-if="!hideSubmit"
-              variant="insert"
+              variant="toolbar"
               type="submit"
+              :loading="isSubmitting"
               :disabled="submitDisabled"
               class="milkdown-top-bar-action inline-flex items-center text-sm"
             >
-              <Loader v-if="isSubmitting" class="animate-spin -ml-1 mr-2 h-4 w-4" />
               {{ submitButtonText }}
             </Button>
           </div>
@@ -66,12 +66,12 @@
         <div v-else ref="editor" class="milkdown-editor z-index-1" />
         <Teleport v-if="!rawMode && !hideSubmit && submitBar" :to="submitBar">
           <Button
-            variant="insert"
+            variant="toolbar"
             type="submit"
+            :loading="isSubmitting"
             :disabled="submitDisabled"
             class="milkdown-top-bar-action inline-flex items-center text-sm"
           >
-            <Loader v-if="isSubmitting" class="animate-spin -ml-1 mr-2 h-4 w-4" />
             {{ submitButtonText }}
           </Button>
         </Teleport>
@@ -84,7 +84,7 @@
 import { Button, Input } from '@packages/ui'
 import { Crepe } from '@milkdown/crepe'
 import { editorViewCtx } from '@milkdown/core'
-import { Loader } from '@lucide/vue'
+import { commentParts } from '@/utils/commentMarkdown'
 import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import { insert } from '@milkdown/utils'
 import '@milkdown/crepe/theme/common/style.css'
@@ -117,6 +117,14 @@ let topBarToggleCleanup = null
 onMounted(() => {
   void mountCrepe()
 })
+
+// Markdown parsers discard trailing blank lines. Give the reply its own editable paragraph.
+function focusAfterQuote(view) {
+  const { state } = view
+  const tr = state.tr.insert(state.doc.content.size, state.schema.nodes.paragraph.create())
+  view.dispatch(tr.setSelection(state.selection.constructor.atEnd(tr.doc)).scrollIntoView())
+  view.focus()
+}
 
 async function mountCrepe() {
   await nextTick()
@@ -168,7 +176,9 @@ async function mountCrepe() {
   crepe.editor.action((ctx) => {
     const view = ctx.get(editorViewCtx)
     if (!view?.dom) return
-    if (props.autofocus) view.focus()
+    if (props.isReply && view.state.doc.lastChild?.type.name === 'blockquote') {
+      focusAfterQuote(view)
+    } else if (props.autofocus) view.focus()
     const linkMarkType = view.state.schema.marks.link
     if (!linkMarkType) return
     const handler = (e) => {
@@ -318,6 +328,7 @@ watch(
       markdown.value = `${markdown.value}\n\n${newValues.content}`
     } else if (crepe && newValues.content) {
       crepe.editor.action(insert('\n\n' + newValues.content))
+      if (props.isReply) crepe.editor.action((ctx) => focusAfterQuote(ctx.get(editorViewCtx)))
     }
   },
   { deep: true }
@@ -334,15 +345,7 @@ const handleSubmit = () => {
     .replace(/(https?:)(\\_){2}/g, '$1//')
     .replace(/(https?)__(?=[^\s\]])/g, '$1://')
     .replace(/<(https?:\/\/[^\s>]+)>/g, '[$1]($1)')
-  const content = normalized
-    .split(/(^>.*$)/gm)
-    .filter((line) => line.trim())
-    .map((line) => {
-      line = line.trim()
-      return line.startsWith('# ')
-        ? { type: 'header', data: line.substring(2).trim() }
-        : { type: 'text', data: line }
-    })
+  const content = commentParts(normalized)
   if (!content.length && !form.value.subject.trim()) return
   const encoder = new TextEncoder()
   if (
@@ -378,6 +381,11 @@ defineExpose({
 .milkdown-editor :deep(.milkdown .ProseMirror) {
   @apply p-2;
   min-height: calc(3lh + 1rem);
+}
+
+.milkdown-editor :deep(.milkdown .ProseMirror blockquote) {
+  border-inline-start: 0;
+  padding-left: 1rem;
 }
 
 .comment-source {

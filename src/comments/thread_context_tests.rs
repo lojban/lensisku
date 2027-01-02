@@ -92,6 +92,7 @@ async fn definition_discussion_includes_all_threads_but_not_other_definitions() 
     .await
     .unwrap();
     assert_eq!(result.total, 1);
+    assert!(result.free_discussion_subject.is_none());
     let result = get_thread_comments(
         &pool,
         params(None, Some(definitions[0]), Some(comments[1]), Some(1)),
@@ -121,4 +122,81 @@ async fn definition_discussion_includes_all_threads_but_not_other_definitions() 
             .comment_count,
         Some(2)
     );
+}
+
+#[tokio::test]
+#[ignore = "requires FLASHCARDS_TEST_DATABASE_URL (disposable lensisku database)"]
+async fn quoted_reply_round_trips_as_one_markdown_body() {
+    let url = crate::test_db_guard::disposable_database_url("FLASHCARDS_TEST_DATABASE_URL");
+    let pool = deadpool_postgres::Pool::builder(deadpool_postgres::Manager::new(
+        url.parse().unwrap(),
+        tokio_postgres::NoTls,
+    ))
+    .build()
+    .unwrap();
+    let name = format!("quote_test_{}", uuid::Uuid::new_v4());
+    let user_id = pool.get().await.unwrap().query_one(
+        "INSERT INTO users (username, password, email, created_at, role) VALUES ($1, 'fake-password', 'fake@example.invalid', now(), 'user') RETURNING userid",
+        &[&name],
+    ).await.unwrap().get(0);
+    let post = |parent_id, body: &str| {
+        super::service::add_comment(super::dto::NewCommentParams {
+            pool: pool.clone(),
+            user_id,
+            valsi_id: None,
+            natlang_word_id: None,
+            definition_id: None,
+            definition_link_id: None,
+            target_user_id: None,
+            collection_id: None,
+            parent_id,
+            subject: if parent_id.is_none() {
+                "Test topic".to_owned()
+            } else {
+                String::new()
+            },
+            content: serde_json::json!([{"type":"text","data":body}]).to_string(),
+        })
+    };
+    let parent = post(None, "First\n\nSecond\n\nThird").await.unwrap();
+    for body in ["> Second\n\nok", "> Second\n>\n> Third\n\n**Reply**"] {
+        let reply = post(Some(parent.comment_id), body).await.unwrap();
+        assert_eq!(reply.thread_id, parent.thread_id);
+        assert_eq!(reply.parent_id, Some(parent.comment_id));
+        assert_eq!(reply.content[0].data, body);
+        let saved: serde_json::Value = pool
+            .get()
+            .await
+            .unwrap()
+            .query_one(
+                "SELECT content FROM comments WHERE commentid = $1 AND parentid = $2",
+                &[&reply.comment_id, &parent.comment_id],
+            )
+            .await
+            .unwrap()
+            .get(0);
+        assert_eq!(saved, serde_json::json!([{"type":"text","data":body}]));
+    }
+
+    let page = get_thread_comments(
+        &pool,
+        ThreadParams {
+            thread_id: Some(parent.thread_id),
+            page: Some(2),
+            per_page: Some(1),
+            valsi_id: None,
+            definition_id: None,
+            natlang_word_id: None,
+            definition_link_id: None,
+            target_user_id: None,
+            collection_id: None,
+            comment_id: None,
+            current_user_id: None,
+            scroll_to: None,
+        },
+    )
+    .await
+    .unwrap();
+    assert_eq!(page.comments[0].parent_id, Some(parent.comment_id));
+    assert_eq!(page.free_discussion_subject.as_deref(), Some("Test topic"));
 }

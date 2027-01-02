@@ -5,7 +5,7 @@
     Embedded / no definition: simple stacked layout.
   -->
   <div :class="embedded ? undefined : useDefinitionSidebar ? 'discussion-page' : 'feed-page'">
-    <h1 v-if="!embedded && !useDefinitionSidebar" class="sr-only">{{ pageTitle }}</h1>
+    <h1 v-if="!embedded && !showDiscussionHeader" class="sr-only">{{ pageTitle }}</h1>
     <!-- Definition sidebar (standalone only) -->
     <template v-if="useDefinitionSidebar">
       <div
@@ -42,7 +42,7 @@
         <div v-if="showTopLevelComposer && isDesktop" class="discussion-sidebar__composer">
           <CommentForm
             :key="composerKey"
-            :is-submitting="isSubmitting"
+            :is-submitting="submittingParent === null"
             :initial-values="newComment"
             :disable-border="true"
             @submit="submitComment"
@@ -94,14 +94,17 @@
       "
     >
       <header
-        v-if="!embedded && useDefinitionSidebar"
+        v-if="showDiscussionHeader"
         class="discussion-main__header"
         :class="{
-          'discussion-main__header--tap-open': !isDesktop && !definitionSidebarOpen,
+          'max-[480px]:flex-wrap': showFreeHeader,
+          'discussion-main__header--tap-open':
+            useDefinitionSidebar && !isDesktop && !definitionSidebarOpen,
         }"
         @click="onDiscussionHeaderClick"
       >
         <Button
+          v-if="useDefinitionSidebar"
           variant="assistant-icon-header"
           type="button"
           class="discussion-sidebar-toggle"
@@ -113,8 +116,14 @@
           <PanelLeft class="h-5 w-5" />
         </Button>
 
-        <h1 class="discussion-main__title">
-          <template v-if="!definitionId">
+        <h1 class="discussion-main__title" :class="{ 'max-[480px]:basis-full': showFreeHeader }">
+          <template v-if="showFreeHeader">
+            <span class="discussion-main__title-label">{{ t('commentList.freeDiscussion') }}</span>
+            <span v-if="freeSubject" class="discussion-main__title-word" :title="freeSubject">{{
+              freeSubject
+            }}</span>
+          </template>
+          <template v-else-if="!definitionId">
             <span class="discussion-main__title-label">{{ t('commentList.discussingEntry') }}</span>
             <RouterLink
               v-if="valsiDetails?.valsiid"
@@ -145,41 +154,35 @@
           </template>
         </h1>
 
-        <div class="discussion-main__header-actions" @click.stop>
-          <label
-            :class="[
-              'discussion-threaded-toggle',
-              !flatStyle && !flatStyleEnforced ? 'discussion-threaded-toggle--on' : null,
-              flatStyleEnforced ? 'discussion-threaded-toggle--disabled' : null,
-            ]"
+        <div class="discussion-main__header-actions ml-auto" @click.stop>
+          <Checkbox
+            checkbox-class="ui-btn--toolbar shrink-0"
+            class="checkmark-aqua"
+            :model-value="!flatStyle && !flatStyleEnforced"
+            :disabled="flatStyleEnforced"
+            @update:model-value="toggleFlatStyle"
           >
-            <Checkbox
-              class="checkmark-aqua"
-              :checked="!flatStyle && !flatStyleEnforced"
-              :disabled="flatStyleEnforced"
-              @change="toggleFlatStyle"
-            />
             <span>{{ t('commentList.threaded') }}</span>
-          </label>
-
+          </Checkbox>
           <Button
-            v-if="commentId > 0 && !!currentComment?.parent_id"
-            variant="accent-purple"
-            class="inline-flex shrink-0 items-center ui-btn--accent-purple"
+            v-if="currentComment?.parent_id"
+            variant="toolbar"
+            :aria-label="t('commentList.parent')"
+            class="shrink-0"
             @click="goToParent"
           >
-            <ArrowLeft class="h-5 w-5" />
+            <ArrowLeft class="h-4 w-4" />
             <span class="hidden sm:inline">{{ t('commentList.parent') }}</span>
           </Button>
           <Button
-            v-if="commentId > 0"
-            variant="neutral-slate"
+            v-if="rootQuery"
+            variant="toolbar"
             type="button"
-            class="inline-flex shrink-0 items-center ui-btn--neutral-slate"
+            class="shrink-0"
             :aria-label="t('commentList.waveRoot')"
             @click="goToRoot"
           >
-            <Home class="h-5 w-5" />
+            <Home class="h-4 w-4" />
             <span class="hidden sm:inline">{{ t('commentList.waveRoot') }}</span>
           </Button>
         </div>
@@ -191,48 +194,41 @@
           v-if="showBodyActionBar"
           class="mb-4 flex w-full flex-wrap justify-center gap-2 lg:w-auto"
         >
-          <label
+          <Checkbox
             v-if="showThreadedInBody"
-            class="inline-flex items-center"
+            checkbox-class="ui-btn--toolbar shrink-0"
+            class="checkmark-aqua"
+            :model-value="!flatStyle && !flatStyleEnforced"
             :disabled="flatStyleEnforced"
-            :class="[
-              !flatStyle && !flatStyleEnforced ? ' ui-btn--neutral-slate' : 'ui-btn--neutral',
-            ]"
+            @update:model-value="toggleFlatStyle"
           >
-            <Checkbox
-              class="checkmark-aqua"
-              :checked="!flatStyle && !flatStyleEnforced"
-              :disabled="flatStyleEnforced"
-              @change="toggleFlatStyle"
-            />
-            <span class="text-sm select-none" :class="{ 'text-gray-400': flatStyleEnforced }">{{
-              t('commentList.threaded')
-            }}</span>
-          </label>
+            <span>{{ t('commentList.threaded') }}</span>
+          </Checkbox>
           <Button
-            v-if="commentId > 0 && !!currentComment?.parent_id"
-            variant="accent-purple"
-            class="inline-flex items-center ui-btn--accent-purple"
+            v-if="currentComment?.parent_id"
+            variant="toolbar"
+            :aria-label="t('commentList.parent')"
+            class="shrink-0"
             @click="goToParent"
           >
-            <ArrowLeft class="h-5 w-5" /> {{ t('commentList.parent') }}
+            <ArrowLeft class="h-4 w-4" /> {{ t('commentList.parent') }}
           </Button>
           <Button
-            v-if="commentId > 0"
-            variant="neutral-slate"
+            v-if="rootQuery"
+            variant="toolbar"
             type="button"
-            class="inline-flex items-center ui-btn--neutral-slate"
+            class="shrink-0"
             :aria-label="t('commentList.waveRoot')"
             @click="goToRoot"
           >
-            <Home class="h-5 w-5" /> {{ t('commentList.waveRoot') }}
+            <Home class="h-4 w-4" /> {{ t('commentList.waveRoot') }}
           </Button>
         </div>
 
         <div v-if="showTopLevelComposer && !composerInSidebar" class="mb-4">
           <CommentForm
             :key="composerKey"
-            :is-submitting="isSubmitting"
+            :is-submitting="submittingParent === null"
             :initial-values="newComment"
             class="border border-blue-200 rounded-lg shadow-sm"
             @submit="submitComment"
@@ -275,16 +271,21 @@
                     :natlang-word-id="natlangWordId"
                     :definition-id="definitionId"
                     :reply-enabled="true"
+                    :reply-expanded="replyToId === comment.comment_id && !replyCollapsed"
                     :flat-style="flatStyle"
-                    @reply="handleReply"
+                    @reply="toggleReply"
                   />
-                  <div v-if="replyToId === comment.comment_id" class="ml-4">
+                  <div
+                    v-if="replyToId === comment.comment_id"
+                    v-show="!replyCollapsed"
+                    class="ml-4"
+                  >
                     <CommentForm
                       autofocus
-                      :is-submitting="isSubmitting"
-                      :initial-values="newComment"
+                      :is-submitting="submittingParent === comment.comment_id"
+                      :initial-values="replyDraft"
                       :is-reply="true"
-                      @submit="submitComment"
+                      @submit="submitComment($event, comment.comment_id)"
                       @cancel="cancelReply"
                     />
                   </div>
@@ -304,16 +305,21 @@
                     :natlang-word-id="natlangWordId"
                     :definition-id="definitionId"
                     :reply-enabled="true"
+                    :reply-expanded="replyToId === comment.comment_id && !replyCollapsed"
                     :flat-style="flatStyle"
-                    @reply="handleReply"
+                    @reply="toggleReply"
                   />
-                  <div v-if="replyToId === comment.comment_id" class="ml-4">
+                  <div
+                    v-if="replyToId === comment.comment_id"
+                    v-show="!replyCollapsed"
+                    class="ml-4"
+                  >
                     <CommentForm
                       autofocus
-                      :is-submitting="isSubmitting"
-                      :initial-values="newComment"
+                      :is-submitting="submittingParent === comment.comment_id"
+                      :initial-values="replyDraft"
                       :is-reply="true"
-                      @submit="submitComment"
+                      @submit="submitComment($event, comment.comment_id)"
                       @cancel="cancelReply"
                     />
                   </div>
@@ -335,7 +341,7 @@
 
           <div
             v-if="quotePosition.visible"
-            class="fixed z-50 bg-white border border-gray-300 rounded-md shadow-sm p-1"
+            class="fixed z-50"
             :style="{
               left: `${quotePosition.x}px`,
               top: `${quotePosition.y}px`,
@@ -381,6 +387,7 @@ import {
   getLanguages,
 } from '@/api'
 import AppSidebarHeader from '@/components/AppSidebarHeader.vue'
+import { quoteSelection } from '@/utils/commentMarkdown'
 import CommentForm from '@/components/CommentForm.vue'
 import CommentItem from '@/components/CommentItem.vue'
 import SkeletonActivityItem from '@/components/activity/SkeletonActivityItem.vue'
@@ -391,7 +398,7 @@ import PaginationComponent from '@/components/PaginationComponent.vue'
 import { useAuth } from '@/composables/useAuth'
 import { useError } from '@/composables/useError'
 import { useSeoHead } from '@/composables/useSeoHead'
-import { hasThreadScope } from '@/utils/discussion'
+import { freeDiscussionSubject, hasThreadScope, waveRootQuery } from '@/utils/discussion'
 import { queryStr } from '@/utils/routeQuery'
 
 // Props
@@ -456,10 +463,13 @@ const levelMap = new Map()
 // State
 const lastBuildQuery = ref('')
 const comments = ref([])
+const freeSubject = ref<string | null>(null)
 const isLoading = ref(hasThreadScope(props))
-const replyToId = ref(null)
+const replyToId = ref<number | null>(null)
+const replyCollapsed = ref(false)
 const composerKey = ref(0)
-const isSubmitting = ref(false)
+// undefined is idle, null is a top-level post, a comment ID is a reply.
+const submittingParent = ref<number | null>()
 const newComment = ref({
   subject: '',
   content: '',
@@ -589,7 +599,7 @@ function openDefinitionSidebar() {
 
 /** Mobile: tap header (outside actions) to open the definition drawer. */
 function onDiscussionHeaderClick() {
-  openDefinitionSidebar()
+  if (useDefinitionSidebar.value) openDefinitionSidebar()
 }
 
 /** Mobile: title word opens the drawer instead of navigating away. */
@@ -611,15 +621,15 @@ watch(isDesktop, (desktop) => {
 
 const handleTextSelection = (commentId: number, event: MouseEvent) => {
   const selection = window.getSelection()
-  if (selection.toString().trim() && selection.rangeCount > 0) {
+  if (selection?.toString().trim() && selection.rangeCount > 0) {
     const range = selection.getRangeAt(0)
     if ((event.currentTarget as Node).contains(range.commonAncestorContainer)) {
       selectedText.value = selection.toString().trim()
       selectedCommentId.value = commentId
       const rect = range.getBoundingClientRect()
       quotePosition.value = {
-        x: rect.left + window.pageXOffset,
-        y: rect.top + window.pageYOffset - 60,
+        x: rect.left,
+        y: Math.max(4, rect.top - 40),
         visible: true,
       }
     } else {
@@ -630,51 +640,29 @@ const handleTextSelection = (commentId: number, event: MouseEvent) => {
   }
 }
 
+const replyDraft = ref({ subject: '', content: '' })
+
 const handleQuote = () => {
   if (!selectedText.value || !selectedCommentId.value) return
-  replyToId.value = selectedCommentId.value
-  newComment.value.content = `> ${selectedText.value.split('\n').join('\n> ')}\n\n`
+  openReply(selectedCommentId.value, quoteSelection(selectedText.value))
   selectedText.value = ''
   quotePosition.value.visible = false
-  nextTick(() => {
-    const formComponent = document.querySelector('.milkdown-editor')
-    if (formComponent) {
-      const observer = new MutationObserver(() => {
-        const editorElement = formComponent.querySelector('.ProseMirror')
-        if (editorElement) {
-          ;(editorElement as HTMLElement).focus()
-          observer.disconnect()
-        }
-      })
-
-      observer.observe(formComponent, {
-        childList: true,
-        subtree: true,
-      })
-    }
-  })
 }
 
-const handleReply = (commentId: number) => {
+const openReply = (commentId: number, content = '') => {
   replyToId.value = commentId
-  newComment.value = { subject: '', content: '' }
-  nextTick(() => {
-    const formComponent = document.querySelector('.milkdown-editor')
-    if (formComponent) {
-      const observer = new MutationObserver(() => {
-        const editorElement = formComponent.querySelector('.ProseMirror')
-        if (editorElement) {
-          ;(editorElement as HTMLElement).focus()
-          observer.disconnect()
-        }
-      })
+  replyCollapsed.value = false
+  replyDraft.value = { subject: '', content }
+}
 
-      observer.observe(formComponent, {
-        childList: true,
-        subtree: true,
-      })
-    }
-  })
+const toggleReply = (commentId: number) => {
+  if (replyToId.value !== commentId) {
+    openReply(commentId)
+    return
+  }
+  // Keep the mounted editor and its selection while the draft is hidden.
+  replyCollapsed.value = !replyCollapsed.value
+  quotePosition.value.visible = false
 }
 
 let fetchVersion = 0
@@ -700,7 +688,9 @@ const performFetchComments = async (isInitialLoad = false) => {
       if (version !== fetchVersion) return
       lastBuildQuery.value = buildQuery
       comments.value = response.data.comments
+      freeSubject.value = freeDiscussionSubject(response.data)
       total.value = response.data.total
+      currentPage.value = response.data.page ?? currentPage.value
 
       const unflattenedComments = processComments(response.data.comments, false)
       const maxLevel = unflattenedComments.reduce((max, comment) => Math.max(max, comment.level), 0)
@@ -730,7 +720,7 @@ const performFetchComments = async (isInitialLoad = false) => {
     if (isInitialLoad && route.query.reply_to) {
       const replyTo = Number(queryStr(route.query.reply_to)) || 0
       if (replyTo > 0) {
-        handleReply(replyTo)
+        openReply(replyTo)
       }
     }
   } catch (error) {
@@ -744,7 +734,13 @@ const currentPage = ref(1)
 const perPage = ref(10)
 const total = ref(0)
 
-const currentComment = computed(() => comments.value.find((c) => c.comment_id === props.commentId))
+const currentComment = computed(() =>
+  comments.value.find((c) => c.comment_id === (props.scrollTo || props.commentId))
+)
+const rootQuery = computed(() => {
+  if (!props.threadId && !props.commentId) return
+  return waveRootQuery(route.query, currentComment.value ?? comments.value[0], currentPage.value)
+})
 
 const totalPages = computed(() => Math.ceil(total.value / perPage.value))
 
@@ -773,16 +769,20 @@ const changePage = (page: number) => {
   scrollCommentsBodyToTop()
 }
 
-const submitComment = async (formData: { subject: string; content: string }) => {
+const submitComment = async (
+  formData: { subject: string; content: { type: string; data: string }[] },
+  parentId: number | null = null
+) => {
+  if (submittingParent.value !== undefined) return
   try {
-    isSubmitting.value = true
+    submittingParent.value = parentId
     const response = await addComment({
       valsi_id: props.valsiId || undefined,
       natlang_word_id: props.natlangWordId || undefined,
       definition_id: props.definitionId || undefined,
       definition_link_id: props.definitionLinkId || undefined,
       collection_id: props.collectionId || undefined,
-      parent_id: replyToId.value || undefined,
+      parent_id: parentId ?? undefined,
       subject: formData.subject,
       content: formData.content,
     })
@@ -790,7 +790,8 @@ const submitComment = async (formData: { subject: string; content: string }) => 
       const newCommentId = response.data.comment_id
       lastBuildQuery.value = ''
       await performFetchComments(false)
-      resetComposerState()
+      if (parentId === null) resetComposerState()
+      else if (replyToId.value === parentId) cancelReply()
       router.replace({
         query: {
           ...route.query,
@@ -809,12 +810,11 @@ const submitComment = async (formData: { subject: string; content: string }) => 
       error.response?.data?.details
     )
   } finally {
-    isSubmitting.value = false
+    submittingParent.value = undefined
   }
 }
 
 const resetComposerState = () => {
-  replyToId.value = null
   newComment.value = { subject: '', content: '' }
   quotePosition.value.visible = false
   composerKey.value += 1
@@ -826,24 +826,18 @@ const cancelReply = () => {
 }
 
 const goToParent = () => {
-  const currentComment = comments.value.find((c) => c.comment_id === props.commentId)
-  if (currentComment) {
-    router.push({
-      query: {
-        ...route.query,
-        comment_id: currentComment.parent_id || 0,
-      },
-    })
-  }
+  const parent = currentComment.value?.parent_id
+  if (!parent) return
+  router.push({
+    query: { ...route.query, comment_id: parent, scroll_to: parent, reply_to: undefined },
+  })
 }
 
-const goToRoot = () => {
-  router.push({
-    query: {
-      ...route.query,
-      comment_id: 0,
-    },
-  })
+const goToRoot = async () => {
+  if (!rootQuery.value) return
+  await router.push({ query: rootQuery.value })
+  if (currentPage.value > 1) changePage(1)
+  else scrollCommentsBodyToTop()
 }
 
 const languages = ref([])
@@ -861,21 +855,32 @@ const expectsDefinitionPanel = computed(() => !!(props.valsiId || props.definiti
 
 /** Show definition UI when route expects it, or once details have arrived. */
 const showDefinitionPanel = computed(
-  () => expectsDefinitionPanel.value || !!(valsiDetails.value || definitionDetails.value)
+  () =>
+    expectsDefinitionPanel.value ||
+    (props.embedded && !!(valsiDetails.value || definitionDetails.value))
 )
 
 /** Standalone page with a definition sidebar (AssistantChat drawer pattern). */
 const useDefinitionSidebar = computed(() => !props.embedded && showDefinitionPanel.value)
 
+const showFreeHeader = computed(
+  () =>
+    !props.embedded &&
+    !hasDiscussionContext.value &&
+    !!(props.threadId || props.commentId) &&
+    freeSubject.value !== null
+)
+const showDiscussionHeader = computed(() => useDefinitionSidebar.value || showFreeHeader.value)
+
 /** Top-level composer sits in the sidebar on desktop when that panel is in-flow. */
 const composerInSidebar = computed(() => useDefinitionSidebar.value && isDesktop.value)
 
 /** Threaded in the body when there is no definition sidebar to host toolbar controls. */
-const showThreadedInBody = computed(() => !useDefinitionSidebar.value && hasThreadScope(props))
+const showThreadedInBody = computed(() => !showDiscussionHeader.value && hasThreadScope(props))
 
 /** Parent/root / Threaded in body when sidebar is not hosting them. */
 const showBodyActionBar = computed(
-  () => showThreadedInBody.value || (!useDefinitionSidebar.value && props.commentId > 0)
+  () => showThreadedInBody.value || (!showDiscussionHeader.value && props.commentId > 0)
 )
 
 watch(flatStyle, () => {
@@ -884,6 +889,7 @@ watch(flatStyle, () => {
 
 // SEO: title and description at least as informative as the page content
 const pageTitle = computed(() => {
+  if (showFreeHeader.value) return freeSubject.value || t('commentList.freeDiscussion')
   if (valsiDetails.value?.word) {
     if (definitionDetails.value) {
       return t('commentList.titleDefinition', { word: valsiDetails.value.word })
@@ -957,6 +963,7 @@ if (!props.embedded) {
     () => buildQueryString(false),
     () => {
       currentPage.value = 1
+      freeSubject.value = null
       void performFetchComments(true)
     },
     { immediate: true }
