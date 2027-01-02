@@ -507,47 +507,47 @@
       </div>
       <!-- Control Section -->
       <div v-if="!disableToolbar" class="mt-3">
-        <div class="btn-group" role="group">
+        <div class="flex flex-wrap items-center gap-2" role="group">
           <!-- Edit button -->
           <Button
             v-if="auth.state.isLoggedIn && definition.can_edit"
-            variant="edit"
-            class="ui-btn--group-item inline-flex items-center justify-center gap-2"
+            variant="toolbar"
             @click="router.push(`/definition/${definition.definitionid}/edit`)"
           >
-            <Pencil class="h-4 w-4 shrink-0" /> {{ t('components.definitionCard.editButton') }}
+            <Pencil class="h-4 w-4 shrink-0 text-yellow-600" aria-hidden="true" />
+            {{ t('components.definitionCard.editButton') }}
           </Button>
           <!-- Delete button -->
           <Button
             v-if="auth.state.isLoggedIn && auth.state.username === definition.username"
-            variant="delete"
-            class="ui-btn--group-item inline-flex items-center justify-center gap-2"
+            variant="toolbar"
             @click="handleDeleteClick"
           >
-            <Trash2 class="h-4 w-4 shrink-0" /> {{ t('components.definitionCard.deleteButton') }}
+            <Trash2 class="h-4 w-4 shrink-0 text-red-600" aria-hidden="true" />
+            {{ t('components.definitionCard.deleteButton') }}
           </Button>
           <!-- Version History -->
-          <RouterLink
+          <Button
             v-if="auth.state.isLoggedIn && !props.hideHistory"
             :to="`/definition/${definition.definitionid}/history?valsi_id=${definition.valsiid}`"
-            class="ui-btn--history ui-btn--group-item inline-flex items-center justify-center gap-2"
+            variant="toolbar"
           >
-            <Clock class="h-4 w-4 shrink-0" /> {{ t('components.definitionCard.historyButton') }}
-          </RouterLink>
+            <Clock class="h-4 w-4 shrink-0 text-purple-600" aria-hidden="true" />
+            {{ t('components.definitionCard.historyButton') }}
+          </Button>
           <!-- Comment -->
-          <RouterLink
+          <Button
             v-if="auth.state.isLoggedIn && props.showCommentButton"
             :to="definitionDiscussionLink"
-            class="ui-btn--create ui-btn--group-item inline-flex items-center justify-center gap-2"
+            variant="toolbar"
           >
-            <MessageSquarePlus class="h-4 w-4 shrink-0" />
+            <MessageSquarePlus class="h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
             {{ t('components.definitionCard.commentButton') }}
-          </RouterLink>
+          </Button>
           <!-- Translate -->
           <Button
             v-if="auth.state.isLoggedIn"
-            variant="create"
-            class="ui-btn--group-item inline-flex items-center justify-center gap-2"
+            variant="toolbar"
             :title="
               canLink
                 ? t('components.definitionCard.translateButtonTitlePhrase')
@@ -564,29 +564,29 @@
               })
             "
           >
-            <Languages class="h-4 w-4 shrink-0" />
+            <Languages class="h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
             {{ t('components.definitionCard.translateButton') }}
           </Button>
           <!-- Link existing -->
           <Button
             v-if="auth.state.isLoggedIn && canLink"
-            variant="link"
-            class="ui-btn--group-item inline-flex items-center justify-center gap-2"
+            variant="toolbar"
             :title="t('components.definitionCard.linkExistingTitle')"
             @click="showLinkModal = true"
           >
-            <LinkIcon class="h-4 w-4 shrink-0" /> {{ t('components.definitionCard.linkExisting') }}
+            <LinkIcon class="h-4 w-4 shrink-0 text-sky-600" aria-hidden="true" />
+            {{ t('components.definitionCard.linkExisting') }}
           </Button>
           <!-- Discussions -->
-          <RouterLink
+          <Button
             v-if="disableDiscussionButton && !disableDiscussionToolbarButton"
             :to="definitionDiscussionLink"
-            class="ui-btn--read ui-btn--group-item inline-flex items-center justify-center gap-2"
+            variant="toolbar"
           >
-            <MessagesSquare class="h-4 w-4 shrink-0" />
+            <MessagesSquare class="h-4 w-4 shrink-0 text-slate-600" aria-hidden="true" />
             <DiscussionCount :count="definition.comment_count" />
             {{ t('components.definitionCard.discussDefinitionButton') }}
-          </RouterLink>
+          </Button>
         </div>
       </div>
     </div>
@@ -711,7 +711,8 @@
                 </span>
               </div>
             </div>
-            <Button variant="success" class="ml-2 py-1 px-3 text-sm">
+            <Button variant="toolbar" class="ml-2">
+              <LinkIcon class="h-4 w-4 text-emerald-600" aria-hidden="true" />
               {{ t('components.definitionCard.link') }}
             </Button>
           </div>

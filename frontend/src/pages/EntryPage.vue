@@ -8,7 +8,7 @@
           v-for="source in sources"
           :key="source.valsiid"
           :to="sourcePath(source)"
-          class="ui-btn--neutral-slate"
+          class="ui-btn--toolbar"
           >{{ source.name }}</RouterLink
         >
       </nav>
@@ -127,7 +127,8 @@
         <div v-if="auth.state.isLoggedIn" class="flex flex-wrap gap-3">
           <IconButton
             :label="t('entryPage.addDefinition')"
-            button-classes="ui-btn--create"
+            button-classes="ui-btn--toolbar"
+            icon-classes="h-4 w-4 text-emerald-600"
             @click="
               router.push({
                 path: localePath('/valsi/add'),
@@ -219,23 +220,20 @@
                 <div class="mt-1 text-gray-800">{{ trans.definition }}</div>
 
                 <div class="mt-2 flex items-center space-x-3">
-                  <RouterLink
-                    :to="`/definition_link/${trans.link_id}/discussion`"
-                    class="flex items-center gap-1 rounded bg-blue-50 px-2 py-1 text-xs font-bold text-blue-500 transition-colors hover:text-blue-700"
-                  >
-                    <MessagesSquare class="h-3 w-3 shrink-0" />
+                  <Button :to="`/definition_link/${trans.link_id}/discussion`" variant="toolbar">
+                    <MessagesSquare class="h-4 w-4 shrink-0 text-blue-600" aria-hidden="true" />
                     {{ t('definitionLinkDiscussion.discussion') }}
-                  </RouterLink>
+                  </Button>
                 </div>
               </div>
               <Button
                 v-if="auth.state.isLoggedIn"
-                variant="neutral"
-                class="text-red-500 hover:text-red-700 p-1"
+                variant="toolbar"
+                :aria-label="t('entryPage.unlinkTranslation')"
                 :title="t('entryPage.unlinkTranslation')"
                 @click="unlinkTranslation(trans)"
               >
-                <Trash2 class="h-4 w-4" />
+                <Trash2 class="h-4 w-4 text-red-600" aria-hidden="true" />
               </Button>
             </div>
           </div>
